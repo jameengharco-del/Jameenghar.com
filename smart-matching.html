@@ -35,6 +35,7 @@ input,select,textarea{width:100%;padding:12px;border:1px solid #cdd8cf;border-ra
 <label style="display:flex;align-items:center;gap:6px"><input id="socialFacebook" type="checkbox" checked style="width:auto"> Facebook Page</label>
 <label style="display:flex;align-items:center;gap:6px"><input id="socialYoutube" type="checkbox" checked style="width:auto"> YouTube</label>
 <label style="display:flex;align-items:center;gap:6px"><input id="socialWhatsapp" type="checkbox" checked style="width:auto"> WhatsApp Business</label>
+<label style="display:flex;align-items:center;gap:6px"><input id="socialLinkedin" type="checkbox" checked style="width:auto"> LinkedIn Page</label>
 </div>
 <p class="hint">Social account connection and API authorization are required before a queued post can be delivered. Private owner details, exact address/map pin and proof documents are never shared.</p>
 <button type="button" id="refreshSocialQueue">Refresh Social Delivery Status</button>
@@ -395,7 +396,7 @@ async function loadMatchesQueue(){
 }
 $("runMatching").onclick=runSmartMatching;
 function selectedSocialChannels(){
- const map={instagram:"socialInstagram",facebook:"socialFacebook",youtube:"socialYoutube",whatsapp:"socialWhatsapp"};
+ const map={instagram:"socialInstagram",facebook:"socialFacebook",youtube:"socialYoutube",whatsapp:"socialWhatsapp",linkedin:"socialLinkedin"};
  return Object.entries(map).filter(([key,id])=>$(id)?.checked).map(([key])=>key);
 }
 async function loadSocialDeliveryQueue(){
@@ -405,7 +406,7 @@ async function loadSocialDeliveryQueue(){
   const snap=await getDocs(collection(db,"socialPublishing"));
   root.innerHTML="";
   if(!snap.size){root.textContent="No approved property social posts yet.";return;}
-  const labels={instagram:"Instagram",facebook:"Facebook",youtube:"YouTube",whatsapp:"WhatsApp"};
+  const labels={instagram:"Instagram",facebook:"Facebook",youtube:"YouTube",whatsapp:"WhatsApp",linkedin:"LinkedIn"};
   snap.docs.sort((a,b)=>String(b.data().updatedAt||"").localeCompare(String(a.data().updatedAt||""))).forEach(item=>{
    const d=item.data(),card=document.createElement("div");card.style.cssText="padding:10px 0;border-bottom:1px solid #e4eae5";
    const title=document.createElement("strong");title.textContent=d.propertyTitle||("Property "+item.id);card.append(title);
@@ -451,7 +452,7 @@ async function reviewProperty(id,p,nextStatus,proofStatus,approve,reject){
    batch.set(publicRef,publicListing);
    const selected=selectedSocialChannels();
    const channels={};
-   ["instagram","facebook","youtube","whatsapp"].forEach(k=>{
+   ["instagram","facebook","youtube","whatsapp","linkedin"].forEach(k=>{
     channels[k]={status:selected.includes(k)?"awaiting_connection":"not_selected",attemptCount:0,postId:""};
    });
    batch.set(socialRef,{
