@@ -463,7 +463,7 @@ async function reviewProperty(id,p,nextStatus,proofStatus,approve,reject){
    });
   }
   await batch.commit();
-  say(nextStatus==="active"?"Property approved and published on JameenGhar Buy/Rent. Selected social posts are queued until accounts are connected.":"Property rejected. It was not published or shared.","success");
+  say(nextStatus==="active"?"Property approved and published on JameenGhar Buy/Rent. Branded video production and mandatory AI voice-over are marked pending renderer; social delivery stays blocked until the free production pipeline and official account connections are configured.":"Property rejected. It was not published or shared.","success");
   await loadOwnerQueue();await loadSocialDeliveryQueue();await runSmartMatching();
  }catch(e){say(e.message,"error");approve.disabled=false;reject.disabled=false;}
 }
