@@ -5,7 +5,7 @@ Status: implementation plan; not deployed.
 ## Confirmed product requirements
 
 - Scope is Real Estate only. WhatsApp Community and WhatsApp posting are out of scope.
-- Publish destinations: official JameenGhar Instagram account (Reel), YouTube channel (Shorts), and LinkedIn company page.
+- Publish destinations: official JameenGhar Facebook Page, Instagram Professional account (Reel), YouTube channel (Shorts), and LinkedIn company page.
 - Use the exact original property video uploaded by the Seller/Broker. Do not generate replacement property footage.
 - Create one vertical 9:16 edit, 15–30 seconds where the source footage permits.
 - Add JameenGhar logo/branding, concise property highlights, and the public JameenGhar property URL.
@@ -43,7 +43,7 @@ Status: implementation plan; not deployed.
 - The Smart Matching social queue currently creates awaiting_connection records only. There is no renderer, AI voice-over, or delivery worker yet.
 - The normal public index.html property submission form currently uploads 4–10 photos and saves a seller/landlord lead; it does not collect an original property video. The normal CRM Owner Dashboard reviews these leads separately.
 - Therefore implementation must unify/cover both Seller/Broker entry paths (normal website/CRM lead and Smart Matching) before claiming the feature is complete.
-- Existing branch UI includes Facebook and WhatsApp options; remove these from the final Real Estate social workflow. The only requested channels are Instagram, YouTube, and LinkedIn.
+- Existing branch UI includes Facebook and WhatsApp options; remove these from the final Real Estate social workflow. The requested channels are Facebook, Instagram, YouTube, and LinkedIn.
 
 ## Engineering gates before release
 
