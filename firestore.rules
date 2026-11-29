@@ -800,6 +800,13 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    // Owner-only social publishing queue and per-platform delivery receipts.
+    // External API credentials must remain in the Cloudflare Worker secrets,
+    // never in Firestore or browser code.
+    match /socialPublishing/{propertyId} {
+      allow read, write: if isAdmin();
+    }
+
     // DENY EVERYTHING ELSE
     match /{document=**} {
       allow read, write: if false;
