@@ -5,7 +5,7 @@ Status: implementation plan; not deployed.
 ## Confirmed product requirements
 
 - Scope is Real Estate only. WhatsApp Community and WhatsApp posting are out of scope.
-- Publish destinations: official JameenGhar Facebook Page, Instagram Professional account (Reel), YouTube channel (Shorts), and LinkedIn company page.
+- Intended publish destinations: official JameenGhar Facebook Page, Instagram Professional account (Reel), YouTube channel (Shorts), and LinkedIn Company Page. User currently has personal Facebook, Instagram, and LinkedIn IDs but says the business Page/Company Page assets do not yet exist. YouTube channel status is still unconfirmed.
 - Use the exact original property video uploaded by the Seller/Broker. Do not generate replacement property footage.
 - Create one vertical 9:16 edit, 15–30 seconds where the source footage permits.
 - Add JameenGhar logo/branding, concise property highlights, and the public JameenGhar property URL.
@@ -50,7 +50,7 @@ Status: implementation plan; not deployed.
 - Choose a no-cost, commercially licensed browser/server video-rendering approach and prove it can produce a real MP4 with the original footage, logo, captions, and voice track.
 - Prove AI voice generation is free for the intended volume and commercially permitted. Browser-native TTS must not be assumed exportable or licensed for commercial redistribution without verification.
 - Keep credentials in server-side secrets only; never in HTML, Firestore documents, or client logs.
-- Verify platform account types, OAuth scopes, app review/authorization requirements, media specifications, quotas, and publishing responses for each destination.
+- First create/prepare the official business assets: create a Facebook Page from the existing Facebook ID; convert the existing Instagram profile to a Professional Business account and connect it to the Facebook Page; create a LinkedIn Company Page from the existing LinkedIn ID; confirm whether a JameenGhar YouTube channel already exists or create one. Then verify platform account types, OAuth scopes, app review/authorization requirements, media specifications, quotas, and publishing responses for each destination.
 - Instagram publishing requires an eligible Professional account and Meta publishing authorization; media must meet supported Reel specifications.
 - Test owner-only approval, privacy screening, retries/idempotency, platform failure isolation, and no-cost quota exhaustion.
 - No production deployment or merge to main until the Owner reviews and approves the tested branch.
