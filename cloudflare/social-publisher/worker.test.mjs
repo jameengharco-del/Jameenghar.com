@@ -163,3 +163,88 @@ test("approved-job verification route rejects missing Firebase configuration", a
   const data = await response.json();
   assert.match(data.error, /configuration is missing/i);
 });
+
+
+test("verify-approved accepts a fully matching Owner-approved and published record set", async () => {
+  const ownerUid = "P46WrdzpVWVHVC4t6vqIOYcZfxC3";
+  const sourceVideoUrl = "https://ik.imagekit.io/5fto8udph/property/original.webm";
+  const fields = {
+    marketplaceProperties: {
+      status: { stringValue: "active" },
+      proofStatus: { stringValue: "approved" },
+      reviewedBy: { stringValue: ownerUid },
+      proofDocumentId: { stringValue: "proof-1" },
+      videoUrl: { stringValue: sourceVideoUrl },
+      videoDurationSeconds: { doubleValue: 20 }
+    },
+    socialPublishing: {
+      websiteStatus: { stringValue: "published" },
+      propertyId: { stringValue: "smart-listing-1" },
+      marketplacePropertyId: { stringValue: "listing-1" },
+      sourceVideoUrl: { stringValue: sourceVideoUrl },
+      sourceVideoDurationSeconds: { doubleValue: 20 },
+      productionStatus: { stringValue: "awaiting_renderer" },
+      channels: { mapValue: { fields: {} } }
+    },
+    marketplacePrivate: {
+      proofStatus: { stringValue: "approved" },
+      recordId: { stringValue: "listing-1" },
+      recordType: { stringValue: "seller_property" },
+      reviewedBy: { stringValue: ownerUid },
+      proofFileId: { stringValue: "private-proof-file-id" }
+    },
+    properties: {
+      isPublished: { booleanValue: true },
+      sourceMarketplacePropertyId: { stringValue: "listing-1" },
+      approvedBy: { stringValue: ownerUid },
+      videoUrl: { stringValue: sourceVideoUrl },
+      videoDurationSeconds: { doubleValue: 20 },
+      title: { stringValue: "Approved Jaipur flat" },
+      city: { stringValue: "Jaipur" },
+      price: { doubleValue: 5000000 },
+      photoUrls: { arrayValue: { values: [{ stringValue: "https://ik.imagekit.io/5fto8udph/property/front.webp" }] } }
+    }
+  };
+
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url.includes("identitytoolkit.googleapis.com")) {
+      return new Response(JSON.stringify({ users: [{ localId: ownerUid, disabled: false }] }), { status: 200 });
+    }
+    const match = url.match(/\\/documents\\/(marketplaceProperties|socialPublishing|marketplacePrivate|properties)\\/([^/?]+)/);
+    if (!match) return new Response("not found", { status: 404 });
+    const [, collection, documentId] = match;
+    const expected = {
+      marketplaceProperties: "listing-1",
+      socialPublishing: "listing-1",
+      marketplacePrivate: "proof-1",
+      properties: "smart-listing-1"
+    };
+    if (documentId !== expected[collection]) return new Response("not found", { status: 404 });
+    return new Response(JSON.stringify({ fields: fields[collection] }), { status: 200 });
+  };
+
+  try {
+    const response = await worker.fetch(
+      new Request("https://social-publisher.test/verify-approved", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: "Bearer valid-owner-test-token"
+        },
+        body: JSON.stringify({ marketplacePropertyId: "listing-1" })
+      }),
+      { FIREBASE_API_KEY: "test-api-key", FIREBASE_PROJECT_ID: "jameenghar-ffdfd" }
+    );
+    assert.equal(response.status, 200);
+    const data = await response.json();
+    assert.equal(data.status, "approved_job_verified");
+    assert.equal(data.publishingEnabled, false);
+    assert.equal(data.sourceVideoUrl, sourceVideoUrl);
+    assert.equal(data.publicData.title, "Approved Jaipur flat");
+    assert.equal("mapPin" in data.publicData, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
