@@ -52,13 +52,37 @@ const OWNER_ADMIN_UID = "P46WrdzpVWVHVC4t6vqIOYcZfxC3";
 
 function firestoreValue(fields, key) {
   const value = fields?.[key];
-  if (!value) return undefined;
+  if (value === undefined || value === null) return undefined;
   if ("stringValue" in value) return value.stringValue;
   if ("booleanValue" in value) return value.booleanValue;
   if ("integerValue" in value) return Number(value.integerValue);
   if ("doubleValue" in value) return Number(value.doubleValue);
+  if ("timestampValue" in value) return value.timestampValue;
   if ("nullValue" in value) return null;
-  return value;
+  if ("arrayValue" in value) {
+    return (value.arrayValue.values || []).map(decodeFirestoreValue);
+  }
+  if ("mapValue" in value) {
+    return decodeFirestoreMap(value.mapValue.fields || {});
+  }
+  return undefined;
+}
+
+function decodeFirestoreValue(value) {
+  if (value === undefined || value === null) return undefined;
+  if ("stringValue" in value) return value.stringValue;
+  if ("booleanValue" in value) return value.booleanValue;
+  if ("integerValue" in value) return Number(value.integerValue);
+  if ("doubleValue" in value) return Number(value.doubleValue);
+  if ("timestampValue" in value) return value.timestampValue;
+  if ("nullValue" in value) return null;
+  if ("arrayValue" in value) return (value.arrayValue.values || []).map(decodeFirestoreValue);
+  if ("mapValue" in value) return decodeFirestoreMap(value.mapValue.fields || {});
+  return undefined;
+}
+
+function decodeFirestoreMap(fields) {
+  return Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, decodeFirestoreValue(value)]));
 }
 
 async function verifyFirebaseOwnerToken(idToken, env) {
@@ -183,7 +207,7 @@ async function verifyApprovedJob(request, env) {
       publicPropertyUrl: "https://jameenghar.com/index.html",
       publicData: safe,
       productionStatus: firestoreValue(j, "productionStatus") || "awaiting_renderer",
-      channels: j.channels || { mapValue: { fields: {} } },
+      channels: firestoreValue(j, "channels") || {},
       publishingEnabled: false
     });
   } catch (error) {
