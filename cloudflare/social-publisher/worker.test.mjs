@@ -87,3 +87,18 @@ test("preflight never publishes even when media checks pass", async () => {
   assert.equal(data.status, "ready_for_platform_integration");
   assert.equal(data.publishingEnabled, false);
 });
+
+
+test("approved-job verification route rejects missing Firebase configuration", async () => {
+  const response = await worker.fetch(
+    new Request("https://social-publisher.test/verify-approved", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ marketplacePropertyId: "test-123" })
+    }),
+    {}
+  );
+  assert.equal(response.status, 401);
+  const data = await response.json();
+  assert.match(data.error, /configuration is missing/i);
+});
