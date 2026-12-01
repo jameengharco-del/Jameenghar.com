@@ -38,7 +38,7 @@ Returns service health and confirms `publishingEnabled: false`.
 
 ### `POST /verify-approved`
 
-Requires `Authorization: Bearer <Firebase ID token>` and JSON containing `marketplacePropertyId`. Verifies the fixed Owner/Admin Firebase UID, active marketplace status, approved proof status, Owner review UID, private proof record, published public property document, and matching social queue. It returns a public-safe field allowlist plus the original ImageKit video URL. It does not modify Firestore or publish. The current website document does not expose a verified canonical property-detail URL, so the returned URL is only the public site entry point until routing is confirmed.
+Requires `Authorization: Bearer <Firebase ID token>` and JSON containing `marketplacePropertyId`. Verifies the fixed Owner/Admin Firebase UID, active marketplace status, approved proof status, Owner review UID, private proof record, published public property document, and matching social queue. It returns a public-safe field allowlist plus the original ImageKit video URL. It does not modify Firestore or publish. The current website document does not expose a verified canonical property-detail URL, so the route does not invent a property URL.
 
 ### `POST /preflight`
 
@@ -56,14 +56,22 @@ Accepts a strict public-safe payload. It returns a blocked/pending state unless 
 
 Even when preflight passes, the endpoint returns `ready_for_platform_integration`; it does not publish. The flags are not authoritative proof of approval. Before enabling publishing, the caller must be a trusted server-side workflow that verifies the Firestore approval/publication state directly. Never call this endpoint from a public browser.
 
+## Implemented in this branch
+
+- Firebase Identity Toolkit validation for the fixed Owner/Admin UID.
+- Firestore read-only verification of the marketplace listing, Owner-only proof record, public published property, and social queue.
+- Public field allowlist and original ImageKit source-video reference retrieval.
+- Preflight-only endpoint with approval flags and private-field denylist.
+- Node safety tests plus GitHub Actions workflow to run them on pull requests.
+
 ## Not yet implemented
 
-1. Server-side Firebase/Firestore verification of the approved and published property.
-2. Free and commercially permitted video render + voice-over pipeline, with quota-exhaustion blocking.
+1. A trusted, authenticated server-side invocation from the Owner approval workflow (the current verification route is callable by the signed-in fixed Owner, but is not yet wired to a production queue trigger).
+2. Free and commercially permitted video rendering + mandatory AI voice-over pipeline, with quota-exhaustion blocking.
 3. Meta publishing adapters for the official Facebook Page and Instagram Professional account.
 4. LinkedIn Company Page publishing adapter and YouTube Shorts adapter.
 5. Per-platform idempotency, retry isolation, external post IDs/URLs, and Owner Dashboard status integration.
-6. Automated tests for authorization, privacy filtering, approval gating, duplicate prevention, and platform failures.
+6. End-to-end tests using a Firebase emulator or isolated test project.
 
 ## Deployment
 
