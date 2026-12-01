@@ -309,18 +309,21 @@ export default {
         reason: "publicData contains an unapproved field."
       }, 422);
     }
+    const textKeys = new Set(["title", "purpose", "transactionType", "propertyType", "city", "locality", "approxArea", "area", "facing", "roadWidth"]);
     for (const [key, value] of Object.entries(publicData)) {
       if (key === "photoUrls") {
         if (!Array.isArray(value) || value.length > 10 ||
             value.some(item => typeof item !== "string" || !isImageKitUrl(item))) {
           return json({ ok: false, status: "blocked", reason: "photoUrls must contain only approved ImageKit HTTPS URLs." }, 422);
         }
-      } else if (typeof value === "string") {
-        if (value.length > 240 || /[\r\n\u0000-\u001f]/.test(value)) {
+      } else if (key === "price") {
+        if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+          return json({ ok: false, status: "blocked", reason: "price must be a non-negative number." }, 422);
+        }
+      } else if (textKeys.has(key)) {
+        if (typeof value !== "string" || value.length > 240 || /[\r\n\u0000-\u001f]/.test(value)) {
           return json({ ok: false, status: "blocked", reason: "publicData contains an invalid text value." }, 422);
         }
-      } else if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
-        return json({ ok: false, status: "blocked", reason: "publicData contains an unsupported value." }, 422);
       }
     }
 
@@ -351,8 +354,10 @@ export default {
     }
 
     let renderedVideoUrl;
-    try { renderedVideoUrl = safeHttpsUrl(body.renderedVideoUrl, "renderedVideoUrl"); }
-    catch (e) { return json({ error: e.message }, 400); }
+    try {
+      renderedVideoUrl = safeHttpsUrl(body.renderedVideoUrl, "renderedVideoUrl");
+      if (!isImageKitUrl(renderedVideoUrl)) throw new Error("renderedVideoUrl must use the approved ImageKit host.");
+    } catch (e) { return json({ error: e.message }, 400); }
 
     return json({
       ok: true,
