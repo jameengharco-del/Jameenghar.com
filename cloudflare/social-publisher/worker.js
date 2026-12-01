@@ -325,8 +325,13 @@ export default {
     }
 
     let propertyUrl;
-    try { propertyUrl = safeHttpsUrl(body.propertyUrl, "propertyUrl"); }
-    catch (e) { return json({ error: e.message }, 400); }
+    try {
+      propertyUrl = safeHttpsUrl(body.propertyUrl, "propertyUrl");
+      const propertyHost = new URL(propertyUrl).hostname;
+      if (propertyHost !== "jameenghar.com" && propertyHost !== "www.jameenghar.com") {
+        throw new Error("propertyUrl must use the official JameenGhar domain.");
+      }
+    } catch (e) { return json({ error: e.message }, 400); }
 
     // Social publishing is deliberately held until the approved original video
     // has a verified 9:16 render with the required voice-over and privacy review.
