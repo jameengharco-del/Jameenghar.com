@@ -62,7 +62,9 @@ Even when preflight passes, the endpoint returns `ready_for_platform_integration
 - Firestore read-only verification of the marketplace listing, Owner-only proof record, public published property, and social queue.
 - Public field allowlist and original ImageKit source-video reference retrieval.
 - Preflight-only endpoint with exact public-field allowlist, strict value types, official-domain property URLs, and exact ImageKit host checks.
-- Node safety tests, including a mocked full Owner-approval/Firestore verification flow, plus GitHub Actions workflow to run them on pull requests.
+- Node safety tests, including a mocked full Owner-approval/Firestore verification flow.
+- Firestore Emulator integration tests for the Owner's atomic approval batch: verifies marketplace + private-proof approval, public listing creation, and social queue creation; also verifies a non-Owner is denied and no partial writes remain.
+- GitHub Actions runs both the Node safety suite and Firestore Emulator integration suite. The latest workflow run completed successfully: `46601941592`.
 
 ## Not yet implemented
 
@@ -71,7 +73,7 @@ Even when preflight passes, the endpoint returns `ready_for_platform_integration
 3. Meta publishing adapters for the official Facebook Page and Instagram Professional account.
 4. LinkedIn Company Page publishing adapter and YouTube Shorts adapter.
 5. Per-platform idempotency, retry isolation, external post IDs/URLs, and Owner Dashboard status integration.
-6. Real Firestore/Firebase emulator tests and a production-like test listing (the current automated approval-flow test uses mocked Identity Toolkit and Firestore responses).
+6. A production-like end-to-end test using the actual signed-in Owner account and an isolated, non-public test listing. The Firestore Emulator tests validate security rules and the atomic batch, while `/verify-approved` currently has mocked Identity Toolkit/Firestore tests; live Firebase authentication and real Firestore reads have not yet been exercised.
 
 ## Deployment
 
