@@ -191,4 +191,5 @@ test("Smart Matching Owner UI approval handler uses the same four-document publi
   ]) {
     assert.ok(handler.includes(required), "Owner approval handler is missing expected field/write: " + required);
   }
+  assert.ok(!handler.includes("subtleLicensedInstrumentalEffectsAllowed:true"), "Owner approval must not permit instrumental/background music");
 });
