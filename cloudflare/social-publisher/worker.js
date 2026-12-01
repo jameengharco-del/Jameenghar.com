@@ -204,7 +204,11 @@ export default {
       });
     }
 
-    if (url.pathname === "/verify-approved" && request.method === "POST") {\n      return verifyApprovedJob(request, env);\n    }\n\n    if (url.pathname !== "/preflight" || request.method !== "POST") {
+    if (url.pathname === "/verify-approved" && request.method === "POST") {
+      return verifyApprovedJob(request, env);
+    }
+
+    if (url.pathname !== "/preflight" || request.method !== "POST") {
       return json({ error: "Not found." }, 404);
     }
 
