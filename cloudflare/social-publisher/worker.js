@@ -176,7 +176,10 @@ async function verifyApprovedJob(request, env) {
     if (!privateProof ||
         firestoreValue(privateProof.fields, "proofStatus") !== "approved" ||
         firestoreValue(privateProof.fields, "recordId") !== marketplaceId ||
-        firestoreValue(privateProof.fields, "recordType") !== "seller_property") {
+        firestoreValue(privateProof.fields, "recordType") !== "seller_property" ||
+        firestoreValue(privateProof.fields, "reviewedBy") !== ownerUid ||
+        typeof firestoreValue(privateProof.fields, "proofFileId") !== "string" ||
+        !firestoreValue(privateProof.fields, "proofFileId").trim()) {
       return json({ ok: false, status: "blocked", reason: "Owner-only proof document has not been approved." }, 409);
     }
 
@@ -191,7 +194,9 @@ async function verifyApprovedJob(request, env) {
 
     if (firestoreValue(j, "websiteStatus") !== "published" ||
         firestoreValue(j, "propertyId") !== publicId ||
-        firestoreValue(j, "marketplacePropertyId") !== marketplaceId) {
+        firestoreValue(j, "marketplacePropertyId") !== marketplaceId ||
+        firestoreValue(publicListing.fields, "videoUrl") !== firestoreValue(p, "videoUrl") ||
+        firestoreValue(publicListing.fields, "videoDurationSeconds") !== firestoreValue(p, "videoDurationSeconds")) {
       return json({ ok: false, status: "blocked", reason: "Social job is not linked to the published listing." }, 409);
     }
 
@@ -208,14 +213,26 @@ async function verifyApprovedJob(request, env) {
     }
 
     const safe = {};
-    for (const key of ["title", "purpose", "transactionType", "propertyType", "city", "locality", "approxArea", "price", "area", "facing", "roadWidth", "photoUrls"]) {
+    const safeKeys = ["title", "purpose", "transactionType", "propertyType", "city", "locality", "approxArea", "price", "area", "facing", "roadWidth", "photoUrls"];
+    for (const key of safeKeys) {
       const value = firestoreValue(publicListing.fields, key);
-      if (value !== undefined) safe[key] = value;
+      if (value === undefined || value === null) continue;
+      if (key === "photoUrls") {
+        if (!Array.isArray(value) || value.length > 10 || value.some(item => !isImageKitUrl(item))) {
+          return json({ ok: false, status: "blocked", reason: "Published listing contains an invalid public photo reference." }, 409);
+        }
+      } else if (typeof value === "string") {
+        if (value.length > 240 || /[\\r\\n\\u0000-\\u001f]/.test(value)) {
+          return json({ ok: false, status: "blocked", reason: "Published listing contains invalid public text." }, 409);
+        }
+      } else if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+        return json({ ok: false, status: "blocked", reason: "Published listing contains an unsupported public field value." }, 409);
+      }
+      safe[key] = value;
     }
     return json({
       ok: true,
       status: "approved_job_verified",
-      ownerUid,
       marketplacePropertyId: marketplaceId,
       propertyId: publicId,
       sourceVideoUrl,
