@@ -28,7 +28,7 @@ Set these non-token Worker variables before testing:
 
 The `/verify-approved` route validates the Firebase ID token against Firebase Identity Toolkit and requires the fixed Owner/Admin UID used by `firestore.rules`. It then reads the marketplace property, Owner-only proof record, public property document, and social queue using the caller's Firebase ID token. It cross-checks the Owner-reviewed private proof, the public listing's approval and original video, and the social queue's property/video references. It returns only typed allowlisted public listing fields and the original approved video reference. It never writes Firestore or publishes.
 
-Do not add Instagram/Facebook tokens yet. No platform publishing code is enabled.
+The Meta readiness-only check is implemented for the confirmed Instagram account. It uses the Facebook Login / Graph API token path expected for a Meta system-user token with the legacy `instagram_basic` and `instagram_content_publish` permissions. This is not proof that the live token is valid; the Worker must verify it after secure configuration. No platform publishing code is enabled.
 
 ## Worker endpoints
 
@@ -61,7 +61,7 @@ Even when preflight passes, the endpoint returns `ready_for_platform_integration
 - Firebase Identity Toolkit validation for the fixed Owner/Admin UID.
 - Firestore read-only verification of the marketplace listing, Owner-only proof record, public published property, and social queue.
 - Public field allowlist and original ImageKit source-video reference retrieval.
-- Preflight-only endpoint with exact public-field allowlist, strict value types, official-domain property URLs, and exact ImageKit host checks.
+- Preflight-only endpoint with exact public-field allowlist, strict value types, official-domain property URLs, and exact ImageKit host checks.\n- Meta Instagram credential readiness-only endpoint with account ID/username and granted publishing permission verification; no publishing calls.
 - Node safety tests, including a mocked full Owner-approval/Firestore verification flow.
 - Firestore Emulator integration tests for the Owner's atomic approval batch: verifies marketplace + private-proof approval, public listing creation, and social queue creation; also verifies a non-Owner is denied and no partial writes remain.
 - GitHub Actions runs both the Node safety suite and Firestore Emulator integration suite. The latest workflow run completed successfully: `46601941592`.
