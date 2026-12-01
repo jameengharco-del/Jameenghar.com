@@ -132,6 +132,82 @@ async function readFirestoreDocument(projectId, path, idToken) {
   return response.json();
 }
 
+async function verifyMetaInstagramReadiness(request, env) {
+  if (!(await authorized(request, env))) {
+    return json({ error: "Unauthorized." }, 401);
+  }
+  const token = env.META_ACCESS_TOKEN;
+  const instagramUserId = env.META_INSTAGRAM_USER_ID;
+  if (!token || !instagramUserId) {
+    return json({
+      ok: false,
+      status: "not_configured",
+      missing: [
+        ...(!token ? ["META_ACCESS_TOKEN secret"] : []),
+        ...(!instagramUserId ? ["META_INSTAGRAM_USER_ID variable"] : [])
+      ],
+      publishingEnabled: false
+    }, 409);
+  }
+  if (String(instagramUserId) !== "17841430214352696") {
+    return json({ ok: false, status: "blocked", reason: "Configured Instagram account ID does not match the confirmed JameenGhar account.", publishingEnabled: false }, 409);
+  }
+
+  const version = env.META_GRAPH_API_VERSION || "v27.0";
+  const base = "https://graph.facebook.com/" + encodeURIComponent(version);
+  async function metaGet(path) {
+    const url = new URL(base + "/" + path);
+    url.searchParams.set("access_token", token);
+    const response = await fetch(url.toString(), { method: "GET" });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || data.error) {
+      // Never return provider request URLs or credential-bearing details.
+      throw new Error("Meta credential verification failed. Check token validity, asset assignment, and granted permissions.");
+    }
+    return data;
+  }
+
+  try {
+    const [account, permissionResult] = await Promise.all([
+      metaGet(encodeURIComponent(instagramUserId) + "?fields=id,username,account_type"),
+      metaGet("me/permissions")
+    ]);
+    const granted = new Set((permissionResult.data || [])
+      .filter(item => item.status === "granted")
+      .map(item => item.permission));
+    const required = ["instagram_basic", "instagram_content_publish"];
+    const missingPermissions = required.filter(permission => !granted.has(permission));
+    if (account.id !== instagramUserId || account.username !== "jameenghar.co") {
+      return json({ ok: false, status: "blocked", reason: "Meta token did not resolve to the confirmed JameenGhar Instagram account.", publishingEnabled: false }, 409);
+    }
+    if (missingPermissions.length) {
+      return json({
+        ok: false,
+        status: "missing_permissions",
+        account: { id: account.id, username: account.username, accountType: account.account_type || null },
+        missingPermissions,
+        publishingEnabled: false
+      }, 409);
+    }
+    return json({
+      ok: true,
+      status: "instagram_credentials_verified",
+      platform: "instagram",
+      account: { id: account.id, username: account.username, accountType: account.account_type || null },
+      permissionsVerified: required,
+      publishingEnabled: false,
+      nextStep: "Complete a private/unpublished media-container test and Owner-authorized publishing adapter review."
+    });
+  } catch {
+    return json({
+      ok: false,
+      status: "verification_failed",
+      reason: "Meta could not verify this credential/account combination. Confirm the token type, expiration, app access, and Instagram asset assignment.",
+      publishingEnabled: false
+    }, 401);
+  }
+}
+
 async function verifyApprovedJob(request, env) {
   const authorization = request.headers.get("authorization") || "";
   const idToken = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
@@ -258,6 +334,10 @@ export default {
         mode: "preflight-only",
         publishingEnabled: false
       });
+    }
+
+    if (url.pathname === "/meta/instagram/readiness" && request.method === "POST") {
+      return verifyMetaInstagramReadiness(request, env);
     }
 
     if (url.pathname === "/verify-approved" && request.method === "POST") {
