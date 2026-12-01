@@ -261,7 +261,8 @@ test("Meta Instagram readiness verifies only the confirmed account and required 
     if (url.pathname.endsWith("/me/permissions")) {
       return new Response(JSON.stringify({ data: [
         { permission: "instagram_basic", status: "granted" },
-        { permission: "instagram_content_publish", status: "granted" }
+        { permission: "instagram_content_publish", status: "granted" },
+        { permission: "pages_read_engagement", status: "granted" }
       ] }), { status: 200 });
     }
     return new Response(JSON.stringify({
@@ -294,7 +295,8 @@ test("Meta Instagram readiness fails closed when publishing permission is absent
     const url = new URL(String(input));
     if (url.pathname.endsWith("/me/permissions")) {
       return new Response(JSON.stringify({ data: [
-        { permission: "instagram_basic", status: "granted" }
+        { permission: "instagram_basic", status: "granted" },
+        { permission: "pages_read_engagement", status: "granted" }
       ] }), { status: 200 });
     }
     return new Response(JSON.stringify({
