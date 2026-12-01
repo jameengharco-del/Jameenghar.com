@@ -179,7 +179,7 @@ test("verify-approved accepts a fully matching Owner-approved and published reco
     },
     socialPublishing: {
       websiteStatus: { stringValue: "published" },
-      propertyId: { stringValue: "smart-listing-1" },
+      propertyId: { stringValue: "smart_listing-1" },
       marketplacePropertyId: { stringValue: "listing-1" },
       sourceVideoUrl: { stringValue: sourceVideoUrl },
       sourceVideoDurationSeconds: { doubleValue: 20 },
@@ -221,7 +221,7 @@ test("verify-approved accepts a fully matching Owner-approved and published reco
       marketplaceProperties: "listing-1",
       socialPublishing: "listing-1",
       marketplacePrivate: "proof-1",
-      properties: "smart-listing-1"
+      properties: "smart_listing-1"
     };
     if (documentId !== expected[collection]) return new Response("not found", { status: 404 });
     return new Response(JSON.stringify({ fields: fields[collection] }), { status: 200 });
