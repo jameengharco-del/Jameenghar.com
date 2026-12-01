@@ -1,0 +1,26 @@
+name: Social Publisher Safety Tests
+
+on:
+  pull_request:
+    paths:
+      - "cloudflare/social-publisher/**"
+      - ".github/workflows/social-publisher-tests.yml"
+  push:
+    branches:
+      - "feature/social-publisher-foundation-20261201"
+    paths:
+      - "cloudflare/social-publisher/**"
+      - ".github/workflows/social-publisher-tests.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cloudflare/social-publisher
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm test
