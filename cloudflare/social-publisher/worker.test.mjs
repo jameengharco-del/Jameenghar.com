@@ -104,7 +104,7 @@ test("preflight never publishes even when media checks pass", async () => {
     body: {
       ownerApproved: true, websitePublished: true, propertyId: "test-1",
       propertyUrl: "https://jameenghar.com/property/test-1",
-      renderedVideoUrl: "https://cdn.example.com/rendered/test-1.mp4",
+      renderedVideoUrl: "https://ik.imagekit.io/5fto8udph/rendered/test-1.mp4",
       audioVoiceoverVerified: true, privacyPreflightPassed: true,
       publicData: { title: "Jaipur plot", city: "Jaipur" }
     }
@@ -116,6 +116,29 @@ test("preflight never publishes even when media checks pass", async () => {
 });
 
 
+test("preflight rejects non-numeric prices and unapproved rendered-video hosts", async () => {
+  const invalidPrice = await call("/preflight", {
+    method: "POST", token: env.SOCIAL_PUBLISHER_SECRET,
+    body: {
+      ownerApproved: true, websitePublished: true, propertyId: "test-1",
+      propertyUrl: "https://jameenghar.com/property/test-1",
+      publicData: { title: "Jaipur flat", price: "call for price" }
+    }
+  });
+  assert.equal(invalidPrice.status, 422);
+
+  const invalidVideo = await call("/preflight", {
+    method: "POST", token: env.SOCIAL_PUBLISHER_SECRET,
+    body: {
+      ownerApproved: true, websitePublished: true, propertyId: "test-1",
+      propertyUrl: "https://jameenghar.com/property/test-1",
+      renderedVideoUrl: "https://cdn.example.com/video.mp4",
+      audioVoiceoverVerified: true, privacyPreflightPassed: true,
+      publicData: { title: "Jaipur flat", price: 5000000 }
+    }
+  });
+  assert.equal(invalidVideo.status, 400);
+});
 test("preflight rejects lookalike ImageKit asset hosts", async () => {
   const response = await call("/preflight", {
     method: "POST", token: env.SOCIAL_PUBLISHER_SECRET,
