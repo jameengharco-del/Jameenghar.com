@@ -105,6 +105,17 @@ test("preflight never publishes even when media checks pass", async () => {
 });
 
 
+test("preflight rejects lookalike ImageKit asset hosts", async () => {
+  const response = await call("/preflight", {
+    method: "POST", token: env.SOCIAL_PUBLISHER_SECRET,
+    body: {
+      ownerApproved: true, websitePublished: true, propertyId: "test-1",
+      propertyUrl: "https://jameenghar.com/property/test-1",
+      publicData: { title: "Jaipur flat", photoUrls: ["https://ik.imagekit.io.evil.example/photo.jpg"] }
+    }
+  });
+  assert.equal(response.status, 422);
+});
 test("approved-job verification route rejects missing Firebase configuration", async () => {
   const response = await worker.fetch(
     new Request("https://social-publisher.test/verify-approved", {
