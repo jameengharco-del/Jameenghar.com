@@ -239,8 +239,8 @@ test("verify-approved accepts a fully matching Owner-approved and published reco
       }),
       { FIREBASE_API_KEY: "test-api-key", FIREBASE_PROJECT_ID: "jameenghar-ffdfd" }
     );
-    assert.equal(response.status, 200);
-    const data = await response.json();
+    const data = await response.clone().json();
+    assert.equal(response.status, 200, JSON.stringify(data));
     assert.equal(data.status, "approved_job_verified");
     assert.equal(data.publishingEnabled, false);
     assert.equal(data.sourceVideoUrl, sourceVideoUrl);
