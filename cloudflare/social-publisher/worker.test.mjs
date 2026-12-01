@@ -72,6 +72,17 @@ test("preflight rejects unapproved address and location fields", async () => {
     assert.equal(response.status, 422);
   }
 });
+test("preflight rejects property links outside the official JameenGhar domain", async () => {
+  const response = await call("/preflight", {
+    method: "POST", token: env.SOCIAL_PUBLISHER_SECRET,
+    body: {
+      ownerApproved: true, websitePublished: true, propertyId: "test-1",
+      propertyUrl: "https://jameenghar.example/property/test-1",
+      publicData: { title: "Jaipur flat" }
+    }
+  });
+  assert.equal(response.status, 400);
+});
 test("approved listing stays blocked until voice-over and privacy checks pass", async () => {
   const response = await call("/preflight", {
     method: "POST", token: env.SOCIAL_PUBLISHER_SECRET,
