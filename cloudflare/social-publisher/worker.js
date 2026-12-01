@@ -33,6 +33,16 @@ function safeHttpsUrl(value, label) {
   if (parsed.username || parsed.password) throw new Error(label + " must not contain embedded credentials.");
   return parsed.toString();
 }
+function isImageKitUrl(value) {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "https:" &&
+      parsed.hostname === "ik.imagekit.io" &&
+      !parsed.username && !parsed.password;
+  } catch {
+    return false;
+  }
+}
 
 async function authorized(request, env) {
   const expected = env.SOCIAL_PUBLISHER_SECRET;
@@ -192,7 +202,7 @@ async function verifyApprovedJob(request, env) {
       return json({ ok: false, status: "blocked", reason: "Social job source video does not match the Owner-approved original." }, 409);
     }
     if (typeof sourceVideoUrl !== "string" ||
-        !sourceVideoUrl.startsWith("https://ik.imagekit.io/") ||
+        !isImageKitUrl(sourceVideoUrl) ||
         !(videoDurationSeconds > 0 && videoDurationSeconds <= 60)) {
       return json({ ok: false, status: "blocked", reason: "Approved original property video is missing or invalid." }, 409);
     }
@@ -285,7 +295,7 @@ export default {
     for (const [key, value] of Object.entries(publicData)) {
       if (key === "photoUrls") {
         if (!Array.isArray(value) || value.length > 10 ||
-            value.some(item => typeof item !== "string" || !item.startsWith("https://ik.imagekit.io/"))) {
+            value.some(item => typeof item !== "string" || !isImageKitUrl(item))) {
           return json({ ok: false, status: "blocked", reason: "photoUrls must contain only approved ImageKit HTTPS URLs." }, 422);
         }
       } else if (typeof value === "string") {
