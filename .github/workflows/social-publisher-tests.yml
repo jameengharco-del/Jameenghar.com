@@ -1,4 +1,5 @@
 name: Social Publisher Safety Tests
+# Re-run safety checks whenever the social-publisher integration changes.
 
 on:
   pull_request:
