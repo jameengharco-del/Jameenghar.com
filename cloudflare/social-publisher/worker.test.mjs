@@ -250,3 +250,72 @@ test("verify-approved accepts a fully matching Owner-approved and published reco
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("Meta Instagram readiness verifies only the confirmed account and required publishing scopes", async () => {
+  const originalFetch = globalThis.fetch;
+  const token = "never-return-this-test-token";
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input));
+    assert.equal(url.searchParams.get("access_token"), token);
+    if (url.pathname.endsWith("/me/permissions")) {
+      return new Response(JSON.stringify({ data: [
+        { permission: "instagram_basic", status: "granted" },
+        { permission: "instagram_content_publish", status: "granted" }
+      ] }), { status: 200 });
+    }
+    return new Response(JSON.stringify({
+      id: "17841430214352696", username: "jameenghar.co", account_type: "BUSINESS"
+    }), { status: 200 });
+  };
+  try {
+    const response = await worker.fetch(new Request("https://social-publisher.test/meta/instagram/readiness", {
+      method: "POST",
+      headers: { authorization: "Bearer test-secret-for-local-tests" }
+    }), {
+      SOCIAL_PUBLISHER_SECRET: "test-secret-for-local-tests",
+      META_ACCESS_TOKEN: token,
+      META_INSTAGRAM_USER_ID: "17841430214352696"
+    });
+    const data = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(data.status, "instagram_credentials_verified");
+    assert.equal(data.account.username, "jameenghar.co");
+    assert.equal(data.publishingEnabled, false);
+    assert.equal(JSON.stringify(data).includes(token), false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Meta Instagram readiness fails closed when publishing permission is absent", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith("/me/permissions")) {
+      return new Response(JSON.stringify({ data: [
+        { permission: "instagram_basic", status: "granted" }
+      ] }), { status: 200 });
+    }
+    return new Response(JSON.stringify({
+      id: "17841430214352696", username: "jameenghar.co", account_type: "BUSINESS"
+    }), { status: 200 });
+  };
+  try {
+    const response = await worker.fetch(new Request("https://social-publisher.test/meta/instagram/readiness", {
+      method: "POST",
+      headers: { authorization: "Bearer test-secret-for-local-tests" }
+    }), {
+      SOCIAL_PUBLISHER_SECRET: "test-secret-for-local-tests",
+      META_ACCESS_TOKEN: "test-token",
+      META_INSTAGRAM_USER_ID: "17841430214352696"
+    });
+    const data = await response.json();
+    assert.equal(response.status, 409);
+    assert.equal(data.status, "missing_permissions");
+    assert.deepEqual(data.missingPermissions, ["instagram_content_publish"]);
+    assert.equal(data.publishingEnabled, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
