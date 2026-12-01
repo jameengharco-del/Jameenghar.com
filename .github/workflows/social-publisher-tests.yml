@@ -4,12 +4,16 @@ on:
   pull_request:
     paths:
       - "cloudflare/social-publisher/**"
+      - "firestore.rules"
+      - "firebase.json"
       - ".github/workflows/social-publisher-tests.yml"
   push:
     branches:
       - "feature/social-publisher-foundation-20261201"
     paths:
       - "cloudflare/social-publisher/**"
+      - "firestore.rules"
+      - "firebase.json"
       - ".github/workflows/social-publisher-tests.yml"
 
 jobs:
@@ -23,4 +27,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: npm
+          cache-dependency-path: cloudflare/social-publisher/package-lock.json
+      - run: npm install
       - run: npm test
+      - name: Run Owner approval batch against Firestore Emulator
+        run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-jameenghar-approval --config ../../firebase.json "npm run test:emulator"
