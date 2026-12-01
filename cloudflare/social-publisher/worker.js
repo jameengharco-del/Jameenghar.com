@@ -289,7 +289,7 @@ export default {
           return json({ ok: false, status: "blocked", reason: "photoUrls must contain only approved ImageKit HTTPS URLs." }, 422);
         }
       } else if (typeof value === "string") {
-        if (value.length > 240 || /[\\r\\n\\u0000-\\u001f]/.test(value)) {
+        if (value.length > 240 || /[\r\n\u0000-\u001f]/.test(value)) {
           return json({ ok: false, status: "blocked", reason: "publicData contains an invalid text value." }, 422);
         }
       } else if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
