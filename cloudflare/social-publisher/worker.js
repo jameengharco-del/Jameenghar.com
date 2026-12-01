@@ -47,6 +47,150 @@ async function authorized(request, env) {
   return diff === 0;
 }
 
+
+const OWNER_ADMIN_UID = "P46WrdzpVWVHVC4t6vqIOYcZfxC3";
+
+function firestoreValue(fields, key) {
+  const value = fields?.[key];
+  if (!value) return undefined;
+  if ("stringValue" in value) return value.stringValue;
+  if ("booleanValue" in value) return value.booleanValue;
+  if ("integerValue" in value) return Number(value.integerValue);
+  if ("doubleValue" in value) return Number(value.doubleValue);
+  if ("nullValue" in value) return null;
+  return value;
+}
+
+async function verifyFirebaseOwnerToken(idToken, env) {
+  if (!env.FIREBASE_API_KEY || !env.FIREBASE_PROJECT_ID) {
+    throw new Error("Firebase Worker configuration is missing.");
+  }
+  const response = await fetch(
+    "https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=" +
+      encodeURIComponent(env.FIREBASE_API_KEY),
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ idToken })
+    }
+  );
+  if (!response.ok) throw new Error("Firebase sign-in token is invalid or expired.");
+  const data = await response.json();
+  const user = data.users?.[0];
+  if (!user?.localId || user.localId !== OWNER_ADMIN_UID || user.disabled === true) {
+    throw new Error("Only the fixed JameenGhar Owner/Admin account can verify publishing jobs.");
+  }
+  return user.localId;
+}
+
+async function readFirestoreDocument(projectId, path, idToken) {
+  const url = "https://firestore.googleapis.com/v1/projects/" +
+    encodeURIComponent(projectId) + "/databases/(default)/documents/" +
+    path.split("/").map(encodeURIComponent).join("/");
+  const response = await fetch(url, {
+    headers: { authorization: "Bearer " + idToken }
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error("Firestore verification failed (" + response.status + "): " + detail.slice(0, 300));
+  }
+  return response.json();
+}
+
+async function verifyApprovedJob(request, env) {
+  const authorization = request.headers.get("authorization") || "";
+  const idToken = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+  if (!idToken) return json({ error: "Firebase Owner sign-in is required." }, 401);
+
+  let ownerUid;
+  try { ownerUid = await verifyFirebaseOwnerToken(idToken, env); }
+  catch (error) { return json({ error: error.message }, 401); }
+
+  let body;
+  try { body = await request.json(); }
+  catch { return json({ error: "Request body must be valid JSON." }, 400); }
+
+  const marketplaceId = String(body.marketplacePropertyId || "").trim();
+  if (!/^[A-Za-z0-9_-]{1,140}$/.test(marketplaceId)) {
+    return json({ error: "A valid marketplacePropertyId is required." }, 400);
+  }
+
+  try {
+    const projectId = env.FIREBASE_PROJECT_ID;
+    const [marketplace, social] = await Promise.all([
+      readFirestoreDocument(projectId, "marketplaceProperties/" + marketplaceId, idToken),
+      readFirestoreDocument(projectId, "socialPublishing/" + marketplaceId, idToken)
+    ]);
+    if (!marketplace || !social) {
+      return json({ ok: false, status: "blocked", reason: "Approved property or social job was not found." }, 404);
+    }
+
+    const p = marketplace.fields || {};
+    const j = social.fields || {};
+    if (firestoreValue(p, "status") !== "active" ||
+        firestoreValue(p, "proofStatus") !== "approved" ||
+        firestoreValue(p, "reviewedBy") !== ownerUid) {
+      return json({ ok: false, status: "blocked", reason: "Owner approval or proof verification is missing." }, 409);
+    }
+
+    const proofId = firestoreValue(p, "proofDocumentId");
+    if (!proofId || !/^[A-Za-z0-9_-]{1,180}$/.test(proofId)) {
+      return json({ ok: false, status: "blocked", reason: "Private proof record reference is invalid." }, 409);
+    }
+    const privateProof = await readFirestoreDocument(projectId, "marketplacePrivate/" + proofId, idToken);
+    if (!privateProof ||
+        firestoreValue(privateProof.fields, "proofStatus") !== "approved" ||
+        firestoreValue(privateProof.fields, "recordId") !== marketplaceId) {
+      return json({ ok: false, status: "blocked", reason: "Owner-only proof document has not been approved." }, 409);
+    }
+
+    const publicId = "smart_" + marketplaceId;
+    const publicListing = await readFirestoreDocument(projectId, "properties/" + publicId, idToken);
+    if (!publicListing ||
+        firestoreValue(publicListing.fields, "isPublished") !== true ||
+        firestoreValue(publicListing.fields, "sourceMarketplacePropertyId") !== marketplaceId ||
+        firestoreValue(publicListing.fields, "approvedBy") !== ownerUid) {
+      return json({ ok: false, status: "blocked", reason: "Public JameenGhar listing is not confirmed as published." }, 409);
+    }
+
+    if (firestoreValue(j, "websiteStatus") !== "published" ||
+        firestoreValue(j, "propertyId") !== publicId) {
+      return json({ ok: false, status: "blocked", reason: "Social job is not linked to the published listing." }, 409);
+    }
+
+    const sourceVideoUrl = firestoreValue(p, "videoUrl");
+    const videoDurationSeconds = firestoreValue(p, "videoDurationSeconds");
+    if (typeof sourceVideoUrl !== "string" ||
+        !sourceVideoUrl.startsWith("https://ik.imagekit.io/") ||
+        !(videoDurationSeconds > 0 && videoDurationSeconds <= 60)) {
+      return json({ ok: false, status: "blocked", reason: "Approved original property video is missing or invalid." }, 409);
+    }
+
+    const safe = {};
+    for (const key of ["title", "purpose", "transactionType", "propertyType", "city", "locality", "approxArea", "price", "area", "facing", "roadWidth", "photoUrls"]) {
+      const value = firestoreValue(publicListing.fields, key);
+      if (value !== undefined) safe[key] = value;
+    }
+    return json({
+      ok: true,
+      status: "approved_job_verified",
+      ownerUid,
+      marketplacePropertyId: marketplaceId,
+      propertyId: publicId,
+      sourceVideoUrl,
+      videoDurationSeconds,
+      publicPropertyUrl: "https://jameenghar.com/index.html",
+      publicData: safe,
+      productionStatus: firestoreValue(j, "productionStatus") || "awaiting_renderer",
+      channels: j.channels || { mapValue: { fields: {} } },
+      publishingEnabled: false
+    });
+  } catch (error) {
+    return json({ ok: false, status: "verification_error", error: error.message }, 502);
+  }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -60,7 +204,7 @@ export default {
       });
     }
 
-    if (url.pathname !== "/preflight" || request.method !== "POST") {
+    if (url.pathname === "/verify-approved" && request.method === "POST") {\n      return verifyApprovedJob(request, env);\n    }\n\n    if (url.pathname !== "/preflight" || request.method !== "POST") {
       return json({ error: "Not found." }, 404);
     }
 
