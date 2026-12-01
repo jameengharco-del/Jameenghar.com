@@ -26,7 +26,7 @@ Set these non-token Worker variables before testing:
 - `FIREBASE_PROJECT_ID` = `jameenghar-ffdfd`
 - `FIREBASE_API_KEY` = the Firebase Web API key already used by the JameenGhar website (public configuration value; never use a service-account private key here).
 
-The `/verify-approved` route validates the Firebase ID token against Firebase Identity Toolkit and requires the fixed Owner/Admin UID used by `firestore.rules`. It then reads the marketplace property, Owner-only proof record, public property document, and social queue using the caller's Firebase ID token. It returns only an allowlisted set of public listing fields and the original approved video reference. It never writes Firestore or publishes.
+The `/verify-approved` route validates the Firebase ID token against Firebase Identity Toolkit and requires the fixed Owner/Admin UID used by `firestore.rules`. It then reads the marketplace property, Owner-only proof record, public property document, and social queue using the caller's Firebase ID token. It cross-checks the Owner-reviewed private proof, the public listing's approval and original video, and the social queue's property/video references. It returns only typed allowlisted public listing fields and the original approved video reference. It never writes Firestore or publishes.
 
 Do not add Instagram/Facebook tokens yet. No platform publishing code is enabled.
 
@@ -48,9 +48,9 @@ Accepts a strict public-safe payload. It returns a blocked/pending state unless 
 - `ownerApproved: true`
 - `websitePublished: true`
 - `propertyId`
-- `propertyUrl` (HTTPS)
-- `publicData` (without private/contact/location keys)
-- `renderedVideoUrl` (HTTPS)
+- `propertyUrl` (HTTPS on `jameenghar.com` or `www.jameenghar.com`)
+- `publicData` (exact allowlist of typed public fields; nested/unknown fields rejected)
+- `renderedVideoUrl` (HTTPS on the approved ImageKit host)
 - `audioVoiceoverVerified: true`
 - `privacyPreflightPassed: true`
 
@@ -61,7 +61,7 @@ Even when preflight passes, the endpoint returns `ready_for_platform_integration
 - Firebase Identity Toolkit validation for the fixed Owner/Admin UID.
 - Firestore read-only verification of the marketplace listing, Owner-only proof record, public published property, and social queue.
 - Public field allowlist and original ImageKit source-video reference retrieval.
-- Preflight-only endpoint with approval flags and private-field denylist.
+- Preflight-only endpoint with exact public-field allowlist, strict value types, official-domain property URLs, and exact ImageKit host checks.
 - Node safety tests plus GitHub Actions workflow to run them on pull requests.
 
 ## Not yet implemented
