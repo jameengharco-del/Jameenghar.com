@@ -56,6 +56,22 @@ test("preflight blocks private contact/location/proof fields", async () => {
   assert.equal(response.status, 422);
 });
 
+test("preflight rejects unapproved address and location fields", async () => {
+  for (const publicData of [
+    { title: "Jaipur flat", address: "Exact private address" },
+    { title: "Jaipur flat", location: { mapPin: "private" } },
+    { title: "Jaipur flat", owner_contact: "private" }
+  ]) {
+    const response = await call("/preflight", {
+      method: "POST", token: env.SOCIAL_PUBLISHER_SECRET,
+      body: {
+        ownerApproved: true, websitePublished: true, propertyId: "test-1",
+        propertyUrl: "https://jameenghar.com/property/test-1", publicData
+      }
+    });
+    assert.equal(response.status, 422);
+  }
+});
 test("approved listing stays blocked until voice-over and privacy checks pass", async () => {
   const response = await call("/preflight", {
     method: "POST", token: env.SOCIAL_PUBLISHER_SECRET,
