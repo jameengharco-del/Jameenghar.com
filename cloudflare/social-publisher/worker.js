@@ -165,7 +165,8 @@ async function verifyApprovedJob(request, env) {
     const privateProof = await readFirestoreDocument(projectId, "marketplacePrivate/" + proofId, idToken);
     if (!privateProof ||
         firestoreValue(privateProof.fields, "proofStatus") !== "approved" ||
-        firestoreValue(privateProof.fields, "recordId") !== marketplaceId) {
+        firestoreValue(privateProof.fields, "recordId") !== marketplaceId ||
+        firestoreValue(privateProof.fields, "recordType") !== "seller_property") {
       return json({ ok: false, status: "blocked", reason: "Owner-only proof document has not been approved." }, 409);
     }
 
@@ -179,12 +180,17 @@ async function verifyApprovedJob(request, env) {
     }
 
     if (firestoreValue(j, "websiteStatus") !== "published" ||
-        firestoreValue(j, "propertyId") !== publicId) {
+        firestoreValue(j, "propertyId") !== publicId ||
+        firestoreValue(j, "marketplacePropertyId") !== marketplaceId) {
       return json({ ok: false, status: "blocked", reason: "Social job is not linked to the published listing." }, 409);
     }
 
     const sourceVideoUrl = firestoreValue(p, "videoUrl");
     const videoDurationSeconds = firestoreValue(p, "videoDurationSeconds");
+    if (firestoreValue(j, "sourceVideoUrl") !== sourceVideoUrl ||
+        Number(firestoreValue(j, "sourceVideoDurationSeconds")) !== Number(videoDurationSeconds)) {
+      return json({ ok: false, status: "blocked", reason: "Social job source video does not match the Owner-approved original." }, 409);
+    }
     if (typeof sourceVideoUrl !== "string" ||
         !sourceVideoUrl.startsWith("https://ik.imagekit.io/") ||
         !(videoDurationSeconds > 0 && videoDurationSeconds <= 60)) {
@@ -258,25 +264,37 @@ export default {
       return json({ error: "A valid propertyId is required." }, 400);
     }
 
-    // Accept a strict public-safe allowlist only. Do not pass private source objects.
+    // Exact top-level allowlist: unknown keys and nested objects are rejected.
+    // This prevents alternate spellings, nested private fields, and exact-address leakage.
     const publicData = body.publicData;
     if (!publicData || typeof publicData !== "object" || Array.isArray(publicData)) {
       return json({ error: "publicData object is required." }, 400);
     }
-
-    const forbiddenKeys = [
-      "phone", "mobile", "email", "owner", "broker", "contact",
-      "mapPin", "latitude", "longitude", "exactAddress", "fullAddress",
-      "proof", "proofDocument", "documentUrl", "privateNotes"
-    ];
-    const suppliedKeys = Object.keys(publicData).map(k => k.toLowerCase());
-    const blockedKey = suppliedKeys.find(k => forbiddenKeys.some(x => k.includes(x.toLowerCase())));
-    if (blockedKey) {
+    const allowedPublicKeys = new Set([
+      "title", "purpose", "transactionType", "propertyType", "city",
+      "locality", "approxArea", "price", "area", "facing", "roadWidth", "photoUrls"
+    ]);
+    const suppliedKeys = Object.keys(publicData);
+    if (suppliedKeys.some(key => !allowedPublicKeys.has(key))) {
       return json({
         ok: false,
         status: "blocked",
-        reason: "Private/contact/location fields are not allowed in social payloads."
+        reason: "publicData contains an unapproved field."
       }, 422);
+    }
+    for (const [key, value] of Object.entries(publicData)) {
+      if (key === "photoUrls") {
+        if (!Array.isArray(value) || value.length > 10 ||
+            value.some(item => typeof item !== "string" || !item.startsWith("https://ik.imagekit.io/"))) {
+          return json({ ok: false, status: "blocked", reason: "photoUrls must contain only approved ImageKit HTTPS URLs." }, 422);
+        }
+      } else if (typeof value === "string") {
+        if (value.length > 240 || /[\\r\\n\\u0000-\\u001f]/.test(value)) {
+          return json({ ok: false, status: "blocked", reason: "publicData contains an invalid text value." }, 422);
+        }
+      } else if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+        return json({ ok: false, status: "blocked", reason: "publicData contains an unsupported value." }, 422);
+      }
     }
 
     let propertyUrl;
