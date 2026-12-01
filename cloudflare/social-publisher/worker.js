@@ -204,7 +204,6 @@ async function verifyApprovedJob(request, env) {
       propertyId: publicId,
       sourceVideoUrl,
       videoDurationSeconds,
-      publicPropertyUrl: "https://jameenghar.com/index.html",
       publicData: safe,
       productionStatus: firestoreValue(j, "productionStatus") || "awaiting_renderer",
       channels: firestoreValue(j, "channels") || {},
