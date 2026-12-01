@@ -212,9 +212,11 @@ test("verify-approved accepts a fully matching Owner-approved and published reco
     if (url.includes("identitytoolkit.googleapis.com")) {
       return new Response(JSON.stringify({ users: [{ localId: ownerUid, disabled: false }] }), { status: 200 });
     }
-    const match = url.match(/\\/documents\\/(marketplaceProperties|socialPublishing|marketplacePrivate|properties)\\/([^/?]+)/);
-    if (!match) return new Response("not found", { status: 404 });
-    const [, collection, documentId] = match;
+    const segments = new URL(url).pathname.split("/");
+    const documentIndex = segments.indexOf("documents");
+    const collection = segments[documentIndex + 1];
+    const documentId = segments[documentIndex + 2];
+    if (!collection || !documentId) return new Response("not found", { status: 404 });
     const expected = {
       marketplaceProperties: "listing-1",
       socialPublishing: "listing-1",
