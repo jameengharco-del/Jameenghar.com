@@ -80,3 +80,27 @@ Even when preflight passes, the endpoint returns `ready_for_platform_integration
 Do not deploy this Worker to Production yet. Review and test this feature branch first. Do not modify the repository `main` branch or the existing live Worker until the Owner approves a tested deployment.
 
 The newly generated Meta token must remain private. Do not put it in this repository or send it in chat. Add credentials only as Cloudflare Worker secrets after the final adapter names and token type have been verified.
+
+
+## Official channel onboarding checklist (before adapters)
+
+No channel is assumed to exist or be authorized. Keep every channel in `not_connected` / blocked state until its official account and API access are verified.
+
+### Facebook + Instagram (Meta)
+- Confirm the official JameenGhar Facebook Page exists and the user can administer it.
+- Confirm Instagram `jameenghar.co` is Professional (Business or Creator) and correctly linked to the intended Facebook Page / Meta Business portfolio.
+- Verify the Meta app's required publishing permissions and the exact Page ID + Instagram Professional Account ID through the official Meta account flow.
+- Only after the adapter is implemented, store the verified Page/system-user credential and required identifiers as Cloudflare Worker secrets/variables. Never paste access tokens into GitHub, source files, screenshots, or chat.
+
+### YouTube Shorts
+- Confirm the official JameenGhar YouTube channel and that the channel owner can complete Google OAuth consent.
+- Enable YouTube Data API for the Google Cloud project used by the integration and verify the project's upload quota / API access.
+- After the upload adapter is implemented, store OAuth client credentials and refresh token as Cloudflare secrets. Do not share them in chat.
+
+### LinkedIn
+- Confirm the official JameenGhar LinkedIn Company Page exists and the integration owner has the required Page administrator role.
+- Confirm the app has the approved organization-posting product/permissions and obtain the exact organization URN through the official LinkedIn flow.
+- Only then store the verified organization credential as a Cloudflare secret. Do not paste tokens into chat or GitHub.
+
+### Owner confirmation required
+Before implementing or enabling any adapter, the Owner must confirm which official accounts are ready. If a channel is not ready, leave only that channel disabled; do not block other independently verified channels. Never create fake account IDs or use personal profiles as substitutes for official company assets.
