@@ -4,7 +4,7 @@ Branch: `feature/social-publisher-foundation-20261201`
 
 ## Current status
 
-This is a **preflight-only foundation**, not a live social publisher. It deliberately cannot publish to Facebook, Instagram, YouTube, or LinkedIn.
+This is a **verification + preflight foundation**, not a live social publisher. It deliberately cannot publish to Facebook, Instagram, YouTube, or LinkedIn.
 
 The current Smart Matching approval workflow creates `socialPublishing/{marketplacePropertyId}` records after Owner approval and public website publication. Those records remain in `awaiting_renderer` because the no-cost, commercially permitted video rendering + mandatory AI voice-over pipeline is not yet implemented.
 
@@ -20,11 +20,25 @@ The current Smart Matching approval workflow creates `socialPublishing/{marketpl
 - Keep platform credentials in Cloudflare Worker secrets only. Never commit tokens or expose them to browser JavaScript.
 - Track each platform independently and use idempotency to prevent duplicate posts.
 
+## Worker configuration
+
+Set these non-token Worker variables before testing:
+- `FIREBASE_PROJECT_ID` = `jameenghar-ffdfd`
+- `FIREBASE_API_KEY` = the Firebase Web API key already used by the JameenGhar website (public configuration value; never use a service-account private key here).
+
+The `/verify-approved` route validates the Firebase ID token against Firebase Identity Toolkit and requires the fixed Owner/Admin UID used by `firestore.rules`. It then reads the marketplace property, Owner-only proof record, public property document, and social queue using the caller's Firebase ID token. It returns only an allowlisted set of public listing fields and the original approved video reference. It never writes Firestore or publishes.
+
+Do not add Instagram/Facebook tokens yet. No platform publishing code is enabled.
+
 ## Worker endpoints
 
 ### `GET /health`
 
 Returns service health and confirms `publishingEnabled: false`.
+
+### `POST /verify-approved`
+
+Requires `Authorization: Bearer <Firebase ID token>` and JSON containing `marketplacePropertyId`. Verifies the fixed Owner/Admin Firebase UID, active marketplace status, approved proof status, Owner review UID, private proof record, published public property document, and matching social queue. It returns a public-safe field allowlist plus the original ImageKit video URL. It does not modify Firestore or publish. The current website document does not expose a verified canonical property-detail URL, so the returned URL is only the public site entry point until routing is confirmed.
 
 ### `POST /preflight`
 
