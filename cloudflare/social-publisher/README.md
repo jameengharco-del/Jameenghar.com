@@ -62,7 +62,7 @@ Even when preflight passes, the endpoint returns `ready_for_platform_integration
 - Firestore read-only verification of the marketplace listing, Owner-only proof record, public published property, and social queue.
 - Public field allowlist and original ImageKit source-video reference retrieval.
 - Preflight-only endpoint with exact public-field allowlist, strict value types, official-domain property URLs, and exact ImageKit host checks.
-- Node safety tests plus GitHub Actions workflow to run them on pull requests.
+- Node safety tests, including a mocked full Owner-approval/Firestore verification flow, plus GitHub Actions workflow to run them on pull requests.
 
 ## Not yet implemented
 
@@ -71,7 +71,7 @@ Even when preflight passes, the endpoint returns `ready_for_platform_integration
 3. Meta publishing adapters for the official Facebook Page and Instagram Professional account.
 4. LinkedIn Company Page publishing adapter and YouTube Shorts adapter.
 5. Per-platform idempotency, retry isolation, external post IDs/URLs, and Owner Dashboard status integration.
-6. End-to-end tests using a Firebase emulator or isolated test project.
+6. Real Firestore/Firebase emulator tests and a production-like test listing (the current automated approval-flow test uses mocked Identity Toolkit and Firestore responses).
 
 ## Deployment
 
