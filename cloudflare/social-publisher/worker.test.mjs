@@ -1,0 +1,325 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const source = await readFile(new URL("./worker.js", import.meta.url), "utf8");
+const { default: worker } = await import("data:text/javascript;base64," + Buffer.from(source).toString("base64"));
+
+const env = { SOCIAL_PUBLISHER_SECRET: "test-secret-for-local-tests" };
+const call = (path, { method = "GET", token, body } = {}) => worker.fetch(
+  new Request("https://social-publisher.test" + path, {
+    method,
+    headers: {
+      ...(token ? { authorization: "Bearer " + token } : {}),
+      ...(body ? { "content-type": "application/json" } : {})
+    },
+    body: body ? JSON.stringify(body) : undefined
+  }),
+  env
+);
+
+test("health endpoint confirms publishing is disabled", async () => {
+  const response = await call("/health");
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.equal(data.ok, true);
+  assert.equal(data.publishingEnabled, false);
+});
+
+test("unknown routes are not found", async () => {
+  const response = await call("/publish", { method: "POST" });
+  assert.equal(response.status, 404);
+});
+
+test("preflight rejects missing authentication", async () => {
+  const response = await call("/preflight", { method: "POST", body: {} });
+  assert.equal(response.status, 401);
+});
+
+test("preflight rejects missing owner approval/publication", async () => {
+  const response = await call("/preflight", {
+    method: "POST", token: env.SOCIAL_PUBLISHER_SECRET,
+    body: { propertyId: "test-1", publicData: {}, propertyUrl: "https://jameenghar.com/property/test-1" }
+  });
+  assert.equal(response.status, 409);
+});
+
+test("preflight blocks private contact/location/proof fields", async () => {
+  const response = await call("/preflight", {
+    method: "POST", token: env.SOCIAL_PUBLISHER_SECRET,
+    body: {
+      ownerApproved: true, websitePublished: true, propertyId: "test-1",
+      propertyUrl: "https://jameenghar.com/property/test-1",
+      publicData: { title: "Jaipur plot", ownerPhone: "9999999999" }
+    }
+  });
+  assert.equal(response.status, 422);
+});
+
+test("preflight rejects unapproved address and location fields", async () => {
+  for (const publicData of [
+    { title: "Jaipur flat", address: "Exact private address" },
+    { title: "Jaipur flat", location: { mapPin: "private" } },
+    { title: "Jaipur flat", owner_contact: "private" }
+  ]) {
+    const response = await call("/preflight", {
+      method: "POST", token: env.SOCIAL_PUBLISHER_SECRET,
+      body: {
+        ownerApproved: true, websitePublished: true, propertyId: "test-1",
+        propertyUrl: "https://jameenghar.com/property/test-1", publicData
+      }
+    });
+    assert.equal(response.status, 422);
+  }
+});
+test("preflight rejects property links outside the official JameenGhar domain", async () => {
+  const response = await call("/preflight", {
+    method: "POST", token: env.SOCIAL_PUBLISHER_SECRET,
+    body: {
+      ownerApproved: true, websitePublished: true, propertyId: "test-1",
+      propertyUrl: "https://jameenghar.example/property/test-1",
+      publicData: { title: "Jaipur flat" }
+    }
+  });
+  assert.equal(response.status, 400);
+});
+test("approved listing stays blocked until voice-over and privacy checks pass", async () => {
+  const response = await call("/preflight", {
+    method: "POST", token: env.SOCIAL_PUBLISHER_SECRET,
+    body: {
+      ownerApproved: true, websitePublished: true, propertyId: "test-1",
+      propertyUrl: "https://jameenghar.com/property/test-1",
+      publicData: { title: "Jaipur plot", city: "Jaipur" }
+    }
+  });
+  assert.equal(response.status, 202);
+  const data = await response.json();
+  assert.equal(data.status, "blocked_pending_media");
+  assert.equal(data.publishingEnabled, false);
+});
+
+test("preflight never publishes even when media checks pass", async () => {
+  const response = await call("/preflight", {
+    method: "POST", token: env.SOCIAL_PUBLISHER_SECRET,
+    body: {
+      ownerApproved: true, websitePublished: true, propertyId: "test-1",
+      propertyUrl: "https://jameenghar.com/property/test-1",
+      renderedVideoUrl: "https://ik.imagekit.io/5fto8udph/rendered/test-1.mp4",
+      audioVoiceoverVerified: true, privacyPreflightPassed: true,
+      publicData: { title: "Jaipur plot", city: "Jaipur" }
+    }
+  });
+  assert.equal(response.status, 202);
+  const data = await response.json();
+  assert.equal(data.status, "ready_for_platform_integration");
+  assert.equal(data.publishingEnabled, false);
+});
+
+
+test("preflight rejects non-numeric prices and unapproved rendered-video hosts", async () => {
+  const invalidPrice = await call("/preflight", {
+    method: "POST", token: env.SOCIAL_PUBLISHER_SECRET,
+    body: {
+      ownerApproved: true, websitePublished: true, propertyId: "test-1",
+      propertyUrl: "https://jameenghar.com/property/test-1",
+      publicData: { title: "Jaipur flat", price: "call for price" }
+    }
+  });
+  assert.equal(invalidPrice.status, 422);
+
+  const invalidVideo = await call("/preflight", {
+    method: "POST", token: env.SOCIAL_PUBLISHER_SECRET,
+    body: {
+      ownerApproved: true, websitePublished: true, propertyId: "test-1",
+      propertyUrl: "https://jameenghar.com/property/test-1",
+      renderedVideoUrl: "https://cdn.example.com/video.mp4",
+      audioVoiceoverVerified: true, privacyPreflightPassed: true,
+      publicData: { title: "Jaipur flat", price: 5000000 }
+    }
+  });
+  assert.equal(invalidVideo.status, 400);
+});
+test("preflight rejects lookalike ImageKit asset hosts", async () => {
+  const response = await call("/preflight", {
+    method: "POST", token: env.SOCIAL_PUBLISHER_SECRET,
+    body: {
+      ownerApproved: true, websitePublished: true, propertyId: "test-1",
+      propertyUrl: "https://jameenghar.com/property/test-1",
+      publicData: { title: "Jaipur flat", photoUrls: ["https://ik.imagekit.io.evil.example/photo.jpg"] }
+    }
+  });
+  assert.equal(response.status, 422);
+});
+test("approved-job verification route rejects missing Firebase configuration", async () => {
+  const response = await worker.fetch(
+    new Request("https://social-publisher.test/verify-approved", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer dummy-firebase-id-token" },
+      body: JSON.stringify({ marketplacePropertyId: "test-123" })
+    }),
+    {}
+  );
+  assert.equal(response.status, 401);
+  const data = await response.json();
+  assert.match(data.error, /configuration is missing/i);
+});
+
+
+test("verify-approved accepts a fully matching Owner-approved and published record set", async () => {
+  const ownerUid = "P46WrdzpVWVHVC4t6vqIOYcZfxC3";
+  const sourceVideoUrl = "https://ik.imagekit.io/5fto8udph/property/original.webm";
+  const fields = {
+    marketplaceProperties: {
+      status: { stringValue: "active" },
+      proofStatus: { stringValue: "approved" },
+      reviewedBy: { stringValue: ownerUid },
+      proofDocumentId: { stringValue: "proof-1" },
+      videoUrl: { stringValue: sourceVideoUrl },
+      videoDurationSeconds: { doubleValue: 20 }
+    },
+    socialPublishing: {
+      websiteStatus: { stringValue: "published" },
+      propertyId: { stringValue: "smart_listing-1" },
+      marketplacePropertyId: { stringValue: "listing-1" },
+      sourceVideoUrl: { stringValue: sourceVideoUrl },
+      sourceVideoDurationSeconds: { doubleValue: 20 },
+      productionStatus: { stringValue: "awaiting_renderer" },
+      channels: { mapValue: { fields: {} } }
+    },
+    marketplacePrivate: {
+      proofStatus: { stringValue: "approved" },
+      recordId: { stringValue: "listing-1" },
+      recordType: { stringValue: "seller_property" },
+      reviewedBy: { stringValue: ownerUid },
+      proofFileId: { stringValue: "private-proof-file-id" }
+    },
+    properties: {
+      isPublished: { booleanValue: true },
+      sourceMarketplacePropertyId: { stringValue: "listing-1" },
+      approvedBy: { stringValue: ownerUid },
+      videoUrl: { stringValue: sourceVideoUrl },
+      videoDurationSeconds: { doubleValue: 20 },
+      title: { stringValue: "Approved Jaipur flat" },
+      city: { stringValue: "Jaipur" },
+      price: { doubleValue: 5000000 },
+      photoUrls: { arrayValue: { values: [{ stringValue: "https://ik.imagekit.io/5fto8udph/property/front.webp" }] } }
+    }
+  };
+
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url.includes("identitytoolkit.googleapis.com")) {
+      return new Response(JSON.stringify({ users: [{ localId: ownerUid, disabled: false }] }), { status: 200 });
+    }
+    const segments = new URL(url).pathname.split("/");
+    const documentIndex = segments.indexOf("documents");
+    const collection = segments[documentIndex + 1];
+    const documentId = segments[documentIndex + 2];
+    if (!collection || !documentId) return new Response("not found", { status: 404 });
+    const expected = {
+      marketplaceProperties: "listing-1",
+      socialPublishing: "listing-1",
+      marketplacePrivate: "proof-1",
+      properties: "smart_listing-1"
+    };
+    if (documentId !== expected[collection]) return new Response("not found", { status: 404 });
+    return new Response(JSON.stringify({ fields: fields[collection] }), { status: 200 });
+  };
+
+  try {
+    const response = await worker.fetch(
+      new Request("https://social-publisher.test/verify-approved", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: "Bearer valid-owner-test-token"
+        },
+        body: JSON.stringify({ marketplacePropertyId: "listing-1" })
+      }),
+      { FIREBASE_API_KEY: "test-api-key", FIREBASE_PROJECT_ID: "jameenghar-ffdfd" }
+    );
+    const data = await response.clone().json();
+    assert.equal(response.status, 200, JSON.stringify(data));
+    assert.equal(data.status, "approved_job_verified");
+    assert.equal(data.publishingEnabled, false);
+    assert.equal(data.sourceVideoUrl, sourceVideoUrl);
+    assert.equal(data.publicData.title, "Approved Jaipur flat");
+    assert.equal("mapPin" in data.publicData, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+
+test("Meta Instagram readiness verifies only the confirmed account and required publishing scopes", async () => {
+  const originalFetch = globalThis.fetch;
+  const token = "never-return-this-test-token";
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input));
+    assert.equal(url.searchParams.get("access_token"), token);
+    if (url.pathname.endsWith("/me/permissions")) {
+      return new Response(JSON.stringify({ data: [
+        { permission: "pages_show_list", status: "granted" },
+        { permission: "instagram_basic", status: "granted" },
+        { permission: "instagram_content_publish", status: "granted" },
+        { permission: "pages_read_engagement", status: "granted" }
+      ] }), { status: 200 });
+    }
+    return new Response(JSON.stringify({
+      id: "17841430214352696", username: "jameenghar.co", account_type: "BUSINESS"
+    }), { status: 200 });
+  };
+  try {
+    const response = await worker.fetch(new Request("https://social-publisher.test/meta/instagram/readiness", {
+      method: "POST",
+      headers: { authorization: "Bearer test-secret-for-local-tests" }
+    }), {
+      SOCIAL_PUBLISHER_SECRET: "test-secret-for-local-tests",
+      META_ACCESS_TOKEN: token,
+      META_INSTAGRAM_USER_ID: "17841430214352696"
+    });
+    const data = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(data.status, "instagram_credentials_verified");
+    assert.equal(data.account.username, "jameenghar.co");
+    assert.equal(data.publishingEnabled, false);
+    assert.equal(JSON.stringify(data).includes(token), false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Meta Instagram readiness fails closed when publishing permission is absent", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith("/me/permissions")) {
+      return new Response(JSON.stringify({ data: [
+        { permission: "pages_show_list", status: "granted" },
+        { permission: "instagram_basic", status: "granted" },
+        { permission: "pages_read_engagement", status: "granted" }
+      ] }), { status: 200 });
+    }
+    return new Response(JSON.stringify({
+      id: "17841430214352696", username: "jameenghar.co", account_type: "BUSINESS"
+    }), { status: 200 });
+  };
+  try {
+    const response = await worker.fetch(new Request("https://social-publisher.test/meta/instagram/readiness", {
+      method: "POST",
+      headers: { authorization: "Bearer test-secret-for-local-tests" }
+    }), {
+      SOCIAL_PUBLISHER_SECRET: "test-secret-for-local-tests",
+      META_ACCESS_TOKEN: "test-token",
+      META_INSTAGRAM_USER_ID: "17841430214352696"
+    });
+    const data = await response.json();
+    assert.equal(response.status, 409);
+    assert.equal(data.status, "missing_permissions");
+    assert.deepEqual(data.missingPermissions, ["instagram_content_publish"]);
+    assert.equal(data.publishingEnabled, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
