@@ -222,7 +222,7 @@ async function verifyApprovedJob(request, env) {
           return json({ ok: false, status: "blocked", reason: "Published listing contains an invalid public photo reference." }, 409);
         }
       } else if (typeof value === "string") {
-        if (value.length > 240 || /[\\r\\n\\u0000-\\u001f]/.test(value)) {
+        if (value.length > 240 || /[\r\n\u0000-\u001f]/.test(value)) {
           return json({ ok: false, status: "blocked", reason: "Published listing contains invalid public text." }, 409);
         }
       } else if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
