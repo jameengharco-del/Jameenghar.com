@@ -163,3 +163,32 @@ test("non-Owner cannot publish or create a social queue; batch remains atomic", 
     assert.equal(social.exists(), false);
   });
 });
+
+
+test("Smart Matching Owner UI approval handler uses the same four-document publication schema", async () => {
+  const ui = await readFile(new URL("../../smart-matching.html", import.meta.url), "utf8");
+  const start = ui.indexOf("async function reviewProperty(");
+  const end = ui.indexOf("async function getUploadAuth(", start);
+  assert.notEqual(start, -1, "Owner reviewProperty handler must exist");
+  assert.notEqual(end, -1, "Owner reviewProperty handler boundary must exist");
+  const handler = ui.slice(start, end);
+
+  for (const required of [
+    'batch.update(marketplaceRef,{status:nextStatus,proofStatus,reviewedAt:serverTimestamp(),reviewedBy:currentUser.uid})',
+    'batch.update(privateRef,{proofStatus,reviewedAt:serverTimestamp(),reviewedBy:currentUser.uid})',
+    'batch.set(publicRef,publicListing)',
+    'batch.set(socialRef,{',
+    'isPublished:true',
+    'sourceMarketplacePropertyId:id',
+    'approvedBy:currentUser.uid',
+    'websiteStatus:"published"',
+    'propertyId:publicId',
+    'marketplacePropertyId:id',
+    'sourceVideoUrl:p.videoUrl||""',
+    'sourceVideoDurationSeconds:Number(p.videoDurationSeconds||0)',
+    'aiVoiceoverRequired:true',
+    'backgroundMusic:false'
+  ]) {
+    assert.ok(handler.includes(required), "Owner approval handler is missing expected field/write: " + required);
+  }
+});
