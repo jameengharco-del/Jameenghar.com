@@ -175,7 +175,7 @@ async function verifyMetaInstagramReadiness(request, env) {
     const granted = new Set((permissionResult.data || [])
       .filter(item => item.status === "granted")
       .map(item => item.permission));
-    const required = ["instagram_basic", "instagram_content_publish"];
+    const required = ["instagram_basic", "instagram_content_publish", "pages_read_engagement"];
     const missingPermissions = required.filter(permission => !granted.has(permission));
     if (account.id !== instagramUserId || account.username !== "jameenghar.co") {
       return json({ ok: false, status: "blocked", reason: "Meta token did not resolve to the confirmed JameenGhar Instagram account.", publishingEnabled: false }, 409);
