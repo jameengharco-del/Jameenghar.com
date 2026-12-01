@@ -104,3 +104,17 @@ No channel is assumed to exist or be authorized. Keep every channel in `not_conn
 
 ### Owner confirmation required
 Before implementing or enabling any adapter, the Owner must confirm which official accounts are ready. If a channel is not ready, leave only that channel disabled; do not block other independently verified channels. Never create fake account IDs or use personal profiles as substitutes for official company assets.
+
+
+## Owner-provided account readiness update (2026-12-01)
+
+The Owner has confirmed that the official JameenGhar Facebook Page, YouTube Channel, and LinkedIn Company Page already exist, and that a platform token has been generated. The previously configured Instagram Professional account is `jameenghar.co`.
+
+This confirmation does not by itself establish that every platform has a valid publishing credential. The known Meta setup in the project context is an Instagram Unified Login token flow with `instagram_basic`, `instagram_manage_messages`, and `instagram_content_publish`; verify the token's actual product/permission set and target account before using it. Do not assume it authorizes Facebook Page publishing or the YouTube/LinkedIn APIs.
+
+Before adapter activation:
+- Confirm which platform(s) the generated token belongs to (Meta/Instagram, YouTube OAuth, LinkedIn).
+- Verify account/page identifiers and permissions through each provider's official API.
+- Store each credential only as a Cloudflare Worker Secret after its adapter is implemented.
+- Do not store raw tokens in GitHub or expose them in logs, chat, or browser code.
+- Keep posting disabled until a private/unlisted test upload or post has been explicitly authorized and verified.
