@@ -93,7 +93,7 @@ test("approved-job verification route rejects missing Firebase configuration", a
   const response = await worker.fetch(
     new Request("https://social-publisher.test/verify-approved", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", authorization: "Bearer dummy-firebase-id-token" },
       body: JSON.stringify({ marketplacePropertyId: "test-123" })
     }),
     {}
