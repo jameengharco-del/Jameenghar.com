@@ -1,0 +1,89 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const source = await readFile(new URL("./worker.js", import.meta.url), "utf8");
+const { default: worker } = await import("data:text/javascript;base64," + Buffer.from(source).toString("base64"));
+
+const env = { SOCIAL_PUBLISHER_SECRET: "test-secret-for-local-tests" };
+const call = (path, { method = "GET", token, body } = {}) => worker.fetch(
+  new Request("https://social-publisher.test" + path, {
+    method,
+    headers: {
+      ...(token ? { authorization: "Bearer " + token } : {}),
+      ...(body ? { "content-type": "application/json" } : {})
+    },
+    body: body ? JSON.stringify(body) : undefined
+  }),
+  env
+);
+
+test("health endpoint confirms publishing is disabled", async () => {
+  const response = await call("/health");
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.equal(data.ok, true);
+  assert.equal(data.publishingEnabled, false);
+});
+
+test("unknown routes are not found", async () => {
+  const response = await call("/publish", { method: "POST" });
+  assert.equal(response.status, 404);
+});
+
+test("preflight rejects missing authentication", async () => {
+  const response = await call("/preflight", { method: "POST", body: {} });
+  assert.equal(response.status, 401);
+});
+
+test("preflight rejects missing owner approval/publication", async () => {
+  const response = await call("/preflight", {
+    method: "POST", token: env.SOCIAL_PUBLISHER_SECRET,
+    body: { propertyId: "test-1", publicData: {}, propertyUrl: "https://jameenghar.com/property/test-1" }
+  });
+  assert.equal(response.status, 409);
+});
+
+test("preflight blocks private contact/location/proof fields", async () => {
+  const response = await call("/preflight", {
+    method: "POST", token: env.SOCIAL_PUBLISHER_SECRET,
+    body: {
+      ownerApproved: true, websitePublished: true, propertyId: "test-1",
+      propertyUrl: "https://jameenghar.com/property/test-1",
+      publicData: { title: "Jaipur plot", ownerPhone: "9999999999" }
+    }
+  });
+  assert.equal(response.status, 422);
+});
+
+test("approved listing stays blocked until voice-over and privacy checks pass", async () => {
+  const response = await call("/preflight", {
+    method: "POST", token: env.SOCIAL_PUBLISHER_SECRET,
+    body: {
+      ownerApproved: true, websitePublished: true, propertyId: "test-1",
+      propertyUrl: "https://jameenghar.com/property/test-1",
+      publicData: { title: "Jaipur plot", city: "Jaipur" }
+    }
+  });
+  assert.equal(response.status, 202);
+  const data = await response.json();
+  assert.equal(data.status, "blocked_pending_media");
+  assert.equal(data.publishingEnabled, false);
+});
+
+test("preflight never publishes even when media checks pass", async () => {
+  const response = await call("/preflight", {
+    method: "POST", token: env.SOCIAL_PUBLISHER_SECRET,
+    body: {
+      ownerApproved: true, websitePublished: true, propertyId: "test-1",
+      propertyUrl: "https://jameenghar.com/property/test-1",
+      renderedVideoUrl: "https://cdn.example.com/rendered/test-1.mp4",
+      audioVoiceoverVerified: true, privacyPreflightPassed: true,
+      publicData: { title: "Jaipur plot", city: "Jaipur" }
+    }
+  });
+  assert.equal(response.status, 202);
+  const data = await response.json();
+  assert.equal(data.status, "ready_for_platform_integration");
+  assert.equal(data.publishingEnabled, false);
+});
