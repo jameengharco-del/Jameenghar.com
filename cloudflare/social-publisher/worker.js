@@ -136,15 +136,17 @@ async function verifyMetaInstagramReadiness(request, env) {
   if (!(await authorized(request, env))) {
     return json({ error: "Unauthorized." }, 401);
   }
-  const token = env.META_ACCESS_TOKEN;
+  const userToken = env.META_ACCESS_TOKEN;
+  const pageToken = env.META_PAGE_ACCESS_TOKEN;
   const instagramUserId = env.META_INSTAGRAM_USER_ID;
   const facebookPageId = env.META_PAGE_ID;
-  if (!token || !instagramUserId || !facebookPageId) {
+  if (!userToken || !pageToken || !instagramUserId || !facebookPageId) {
     return json({
       ok: false,
       status: "not_configured",
       missing: [
-        ...(!token ? ["META_ACCESS_TOKEN secret"] : []),
+        ...(!userToken ? ["META_ACCESS_TOKEN secret (User Token)"] : []),
+        ...(!pageToken ? ["META_PAGE_ACCESS_TOKEN secret (Page Access Token)"] : []),
         ...(!facebookPageId ? ["META_PAGE_ID variable"] : []),
         ...(!instagramUserId ? ["META_INSTAGRAM_USER_ID variable"] : [])
       ],
@@ -158,9 +160,9 @@ async function verifyMetaInstagramReadiness(request, env) {
 
   const version = env.META_GRAPH_API_VERSION || "v27.0";
   const base = "https://graph.facebook.com/" + encodeURIComponent(version);
-  async function metaGet(path) {
+  async function metaGet(path, accessToken = userToken) {
     const url = new URL(base + "/" + path);
-    url.searchParams.set("access_token", token);
+    url.searchParams.set("access_token", accessToken);
     const response = await fetch(url.toString(), { method: "GET" });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || data.error) {
@@ -171,10 +173,11 @@ async function verifyMetaInstagramReadiness(request, env) {
   }
 
   try {
-    const [account, page, permissionResult] = await Promise.all([
+    const [account, page, permissionResult, pageIdentity] = await Promise.all([
       metaGet(encodeURIComponent(instagramUserId) + "?fields=id,username"),
       metaGet(encodeURIComponent(facebookPageId) + "?fields=id,name,instagram_business_account"),
-      metaGet("me/permissions")
+      metaGet("me/permissions"),
+      metaGet("me?fields=id,name", pageToken)
     ]);
     const granted = new Set((permissionResult.data || [])
       .filter(item => item.status === "granted")
@@ -183,7 +186,8 @@ async function verifyMetaInstagramReadiness(request, env) {
     const missingPermissions = required.filter(permission => !granted.has(permission));
     if (account.id !== instagramUserId || account.username !== "jameenghar.co" ||
         page.id !== facebookPageId || page.name !== "Jameenghar.com" ||
-        page.instagram_business_account?.id !== instagramUserId) {
+        page.instagram_business_account?.id !== instagramUserId ||
+        pageIdentity.id !== facebookPageId || pageIdentity.name !== "Jameenghar.com") {
       return json({ ok: false, status: "blocked", reason: "Meta token did not resolve to the confirmed JameenGhar Facebook Page and its linked Instagram account.", publishingEnabled: false }, 409);
     }
     if (missingPermissions.length) {
