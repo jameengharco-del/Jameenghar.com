@@ -255,9 +255,13 @@ test("verify-approved accepts a fully matching Owner-approved and published reco
 test("Meta Instagram readiness verifies only the confirmed account and required publishing scopes", async () => {
   const originalFetch = globalThis.fetch;
   const token = "never-return-this-test-token";
+  const pageToken = "never-return-this-page-token";
   globalThis.fetch = async (input) => {
     const url = new URL(String(input));
     assert.equal(url.searchParams.get("access_token"), token);
+    if (url.searchParams.get("access_token") === pageToken && url.pathname.endsWith("/me")) {
+      return new Response(JSON.stringify({ id: "1467068986494076", name: "Jameenghar.com" }), { status: 200 });
+    }
     if (url.pathname.endsWith("/me/permissions")) {
       return new Response(JSON.stringify({ data: [
         { permission: "pages_show_list", status: "granted" },
@@ -286,6 +290,7 @@ test("Meta Instagram readiness verifies only the confirmed account and required 
     }), {
       SOCIAL_PUBLISHER_SECRET: "test-secret-for-local-tests",
       META_ACCESS_TOKEN: token,
+      META_PAGE_ACCESS_TOKEN: pageToken,
       META_PAGE_ID: "1467068986494076",
       META_INSTAGRAM_USER_ID: "17841430214352696"
     });
@@ -296,6 +301,7 @@ test("Meta Instagram readiness verifies only the confirmed account and required 
     assert.equal(data.assets.facebookPage.id, "1467068986494076");
     assert.equal(data.publishingEnabled, false);
     assert.equal(JSON.stringify(data).includes(token), false);
+    assert.equal(JSON.stringify(data).includes(pageToken), false);
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -330,6 +336,7 @@ test("Meta readiness fails closed when Facebook Page publishing permission is ab
     }), {
       SOCIAL_PUBLISHER_SECRET: "test-secret-for-local-tests",
       META_ACCESS_TOKEN: "test-token",
+      META_PAGE_ACCESS_TOKEN: "test-page-token",
       META_PAGE_ID: "1467068986494076",
       META_INSTAGRAM_USER_ID: "17841430214352696"
     });
@@ -337,6 +344,68 @@ test("Meta readiness fails closed when Facebook Page publishing permission is ab
     assert.equal(response.status, 409);
     assert.equal(data.status, "missing_permissions");
     assert.deepEqual(data.missingPermissions, ["pages_manage_posts"]);
+    assert.equal(data.publishingEnabled, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+
+test("Meta readiness fails closed when the separate Page Access Token is missing", async () => {
+  const response = await worker.fetch(new Request("https://social-publisher.test/meta/instagram/readiness", {
+    method: "POST",
+    headers: { authorization: "Bearer test-secret-for-local-tests" }
+  }), {
+    SOCIAL_PUBLISHER_SECRET: "test-secret-for-local-tests",
+    META_ACCESS_TOKEN: "user-token",
+    META_PAGE_ID: "1467068986494076",
+    META_INSTAGRAM_USER_ID: "17841430214352696"
+  });
+  const data = await response.json();
+  assert.equal(response.status, 409);
+  assert.equal(data.status, "not_configured");
+  assert.deepEqual(data.missing, ["META_PAGE_ACCESS_TOKEN secret (Page Access Token)"]);
+  assert.equal(data.publishingEnabled, false);
+});
+
+test("Meta readiness rejects a Page Access Token belonging to another asset", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input));
+    if (url.searchParams.get("access_token") === "wrong-page-token") {
+      return new Response(JSON.stringify({ id: "999999", name: "Different Page" }), { status: 200 });
+    }
+    if (url.pathname.endsWith("/me/permissions")) {
+      return new Response(JSON.stringify({ data: [
+        { permission: "pages_show_list", status: "granted" },
+        { permission: "pages_manage_posts", status: "granted" },
+        { permission: "instagram_basic", status: "granted" },
+        { permission: "instagram_content_publish", status: "granted" },
+        { permission: "pages_read_engagement", status: "granted" }
+      ] }), { status: 200 });
+    }
+    if (url.pathname.endsWith("/1467068986494076")) {
+      return new Response(JSON.stringify({
+        id: "1467068986494076", name: "Jameenghar.com",
+        instagram_business_account: { id: "17841430214352696" }
+      }), { status: 200 });
+    }
+    return new Response(JSON.stringify({ id: "17841430214352696", username: "jameenghar.co" }), { status: 200 });
+  };
+  try {
+    const response = await worker.fetch(new Request("https://social-publisher.test/meta/instagram/readiness", {
+      method: "POST",
+      headers: { authorization: "Bearer test-secret-for-local-tests" }
+    }), {
+      SOCIAL_PUBLISHER_SECRET: "test-secret-for-local-tests",
+      META_ACCESS_TOKEN: "user-token",
+      META_PAGE_ACCESS_TOKEN: "wrong-page-token",
+      META_PAGE_ID: "1467068986494076",
+      META_INSTAGRAM_USER_ID: "17841430214352696"
+    });
+    const data = await response.json();
+    assert.equal(response.status, 409);
+    assert.equal(data.status, "blocked");
     assert.equal(data.publishingEnabled, false);
   } finally {
     globalThis.fetch = originalFetch;
