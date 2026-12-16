@@ -258,8 +258,9 @@ test("Meta Instagram readiness verifies only the confirmed account and required 
   const pageToken = "never-return-this-page-token";
   globalThis.fetch = async (input) => {
     const url = new URL(String(input));
-    assert.equal(url.searchParams.get("access_token"), token);
-    if (url.searchParams.get("access_token") === pageToken && url.pathname.endsWith("/me")) {
+    const requestToken = url.searchParams.get("access_token");
+    assert.ok(requestToken === token || requestToken === pageToken, "Only the two configured Meta test tokens may be used.");
+    if (requestToken === pageToken && url.pathname.endsWith("/me")) {
       return new Response(JSON.stringify({ id: "1467068986494076", name: "Jameenghar.com" }), { status: 200 });
     }
     if (url.pathname.endsWith("/me/permissions")) {
