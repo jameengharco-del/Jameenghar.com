@@ -138,19 +138,22 @@ async function verifyMetaInstagramReadiness(request, env) {
   }
   const token = env.META_ACCESS_TOKEN;
   const instagramUserId = env.META_INSTAGRAM_USER_ID;
-  if (!token || !instagramUserId) {
+  const facebookPageId = env.META_PAGE_ID;
+  if (!token || !instagramUserId || !facebookPageId) {
     return json({
       ok: false,
       status: "not_configured",
       missing: [
         ...(!token ? ["META_ACCESS_TOKEN secret"] : []),
+        ...(!facebookPageId ? ["META_PAGE_ID variable"] : []),
         ...(!instagramUserId ? ["META_INSTAGRAM_USER_ID variable"] : [])
       ],
       publishingEnabled: false
     }, 409);
   }
-  if (String(instagramUserId) !== "17841430214352696") {
-    return json({ ok: false, status: "blocked", reason: "Configured Instagram account ID does not match the confirmed JameenGhar account.", publishingEnabled: false }, 409);
+  if (String(instagramUserId) !== "17841430214352696" ||
+      String(facebookPageId) !== "1467068986494076") {
+    return json({ ok: false, status: "blocked", reason: "Configured Facebook Page or Instagram account ID does not match the confirmed JameenGhar assets.", publishingEnabled: false }, 409);
   }
 
   const version = env.META_GRAPH_API_VERSION || "v27.0";
@@ -168,8 +171,9 @@ async function verifyMetaInstagramReadiness(request, env) {
   }
 
   try {
-    const [account, permissionResult] = await Promise.all([
+    const [account, page, permissionResult] = await Promise.all([
       metaGet(encodeURIComponent(instagramUserId) + "?fields=id,username"),
+      metaGet(encodeURIComponent(facebookPageId) + "?fields=id,name,instagram_business_account"),
       metaGet("me/permissions")
     ]);
     const granted = new Set((permissionResult.data || [])
@@ -177,26 +181,33 @@ async function verifyMetaInstagramReadiness(request, env) {
       .map(item => item.permission));
     const required = ["pages_show_list", "instagram_basic", "instagram_content_publish", "pages_read_engagement"];
     const missingPermissions = required.filter(permission => !granted.has(permission));
-    if (account.id !== instagramUserId || account.username !== "jameenghar.co") {
-      return json({ ok: false, status: "blocked", reason: "Meta token did not resolve to the confirmed JameenGhar Instagram account.", publishingEnabled: false }, 409);
+    if (account.id !== instagramUserId || account.username !== "jameenghar.co" ||
+        page.id !== facebookPageId || page.name !== "Jameenghar.com" ||
+        page.instagram_business_account?.id !== instagramUserId) {
+      return json({ ok: false, status: "blocked", reason: "Meta token did not resolve to the confirmed JameenGhar Facebook Page and its linked Instagram account.", publishingEnabled: false }, 409);
     }
     if (missingPermissions.length) {
       return json({
         ok: false,
         status: "missing_permissions",
-        account: { id: account.id, username: account.username },
+        assets: {
+          facebookPage: { id: page.id, name: page.name },
+          instagram: { id: account.id, username: account.username }
+        },
         missingPermissions,
         publishingEnabled: false
       }, 409);
     }
     return json({
       ok: true,
-      status: "instagram_credentials_verified",
-      platform: "instagram",
-      account: { id: account.id, username: account.username },
+      status: "meta_assets_verified",
+      assets: {
+        facebookPage: { id: page.id, name: page.name },
+        instagram: { id: account.id, username: account.username }
+      },
       permissionsVerified: required,
       publishingEnabled: false,
-      nextStep: "Complete a private/unpublished media-container test and Owner-authorized publishing adapter review."
+      nextStep: "Complete private media-container tests and review the Owner-authorized publishing adapters."
     });
   } catch {
     return json({
