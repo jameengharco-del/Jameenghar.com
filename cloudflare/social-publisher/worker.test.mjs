@@ -311,6 +311,9 @@ test("Meta readiness fails closed when Facebook Page publishing permission is ab
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (input) => {
     const url = new URL(String(input));
+    if (url.searchParams.get("access_token") === "test-page-token" && url.pathname.endsWith("/me")) {
+      return new Response(JSON.stringify({ id: "1467068986494076", name: "Jameenghar.com" }), { status: 200 });
+    }
     if (url.pathname.endsWith("/me/permissions")) {
       return new Response(JSON.stringify({ data: [
         { permission: "pages_show_list", status: "granted" },
