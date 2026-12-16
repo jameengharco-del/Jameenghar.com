@@ -28,7 +28,7 @@ Set these non-token Worker variables before testing:
 
 The `/verify-approved` route validates the Firebase ID token against Firebase Identity Toolkit and requires the fixed Owner/Admin UID used by `firestore.rules`. It then reads the marketplace property, Owner-only proof record, public property document, and social queue using the caller's Firebase ID token. It cross-checks the Owner-reviewed private proof, the public listing's approval and original video, and the social queue's property/video references. It returns only typed allowlisted public listing fields and the original approved video reference. It never writes Firestore or publishes.
 
-The Meta readiness-only check is implemented for the confirmed Instagram account. It uses the Facebook Login / Graph API token path expected for a Meta system-user token with the legacy `instagram_basic` and `instagram_content_publish` permissions. This is not proof that the live token is valid; the Worker must verify it after secure configuration. No platform publishing code is enabled.
+The Meta readiness-only check is implemented for the confirmed Instagram Professional account. It requests only the verified `id` and `username` fields. The live Graph API test rejected `account_type`, so the readiness route must not request that field. It checks `pages_show_list`, `instagram_basic`, `instagram_content_publish`, and `pages_read_engagement`. No platform publishing code is enabled.
 
 ## Worker endpoints
 
@@ -87,6 +87,8 @@ The newly generated Meta token must remain private. Do not put it in this reposi
 No channel is assumed to exist or be authorized. Keep every channel in `not_connected` / blocked state until its official account and API access are verified.
 
 ### Facebook + Instagram (Meta)
+- Owner-verified IDs: Business Portfolio `1467080753159566`; Facebook Page `1467068986494076` (`Jameenghar.com`); Instagram Professional account `17841430214352696` (`jameenghar.co`). This supersedes the older Page ID previously noted in project context.
+- The `me/accounts` edge returned no entries, while the Business Portfolio `owned_pages` edge successfully returned this Page and linked Instagram account. Use the verified portfolio route for asset discovery.
 - Confirm the official JameenGhar Facebook Page exists and the user can administer it.
 - Confirm Instagram `jameenghar.co` is Professional (Business or Creator) and correctly linked to the intended Facebook Page / Meta Business portfolio.
 - Verify the Meta app's required publishing permissions and the exact Page ID + Instagram Professional Account ID through the official Meta account flow.
