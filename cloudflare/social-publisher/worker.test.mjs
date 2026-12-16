@@ -261,6 +261,7 @@ test("Meta Instagram readiness verifies only the confirmed account and required 
     if (url.pathname.endsWith("/me/permissions")) {
       return new Response(JSON.stringify({ data: [
         { permission: "pages_show_list", status: "granted" },
+        { permission: "pages_manage_posts", status: "granted" },
         { permission: "instagram_basic", status: "granted" },
         { permission: "instagram_content_publish", status: "granted" },
         { permission: "pages_read_engagement", status: "granted" }
@@ -300,7 +301,7 @@ test("Meta Instagram readiness verifies only the confirmed account and required 
   }
 });
 
-test("Meta Instagram readiness fails closed when publishing permission is absent", async () => {
+test("Meta readiness fails closed when Facebook Page publishing permission is absent", async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (input) => {
     const url = new URL(String(input));
@@ -334,7 +335,7 @@ test("Meta Instagram readiness fails closed when publishing permission is absent
     const data = await response.json();
     assert.equal(response.status, 409);
     assert.equal(data.status, "missing_permissions");
-    assert.deepEqual(data.missingPermissions, ["instagram_content_publish"]);
+    assert.deepEqual(data.missingPermissions, ["pages_manage_posts"]);
     assert.equal(data.publishingEnabled, false);
   } finally {
     globalThis.fetch = originalFetch;
