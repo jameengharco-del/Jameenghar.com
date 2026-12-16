@@ -309,6 +309,7 @@ test("Meta readiness fails closed when Facebook Page publishing permission is ab
       return new Response(JSON.stringify({ data: [
         { permission: "pages_show_list", status: "granted" },
         { permission: "instagram_basic", status: "granted" },
+        { permission: "instagram_content_publish", status: "granted" },
         { permission: "pages_read_engagement", status: "granted" }
       ] }), { status: 200 });
     }
