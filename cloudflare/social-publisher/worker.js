@@ -169,7 +169,7 @@ async function verifyMetaInstagramReadiness(request, env) {
 
   try {
     const [account, permissionResult] = await Promise.all([
-      metaGet(encodeURIComponent(instagramUserId) + "?fields=id,username,account_type"),
+      metaGet(encodeURIComponent(instagramUserId) + "?fields=id,username"),
       metaGet("me/permissions")
     ]);
     const granted = new Set((permissionResult.data || [])
@@ -184,7 +184,7 @@ async function verifyMetaInstagramReadiness(request, env) {
       return json({
         ok: false,
         status: "missing_permissions",
-        account: { id: account.id, username: account.username, accountType: account.account_type || null },
+        account: { id: account.id, username: account.username },
         missingPermissions,
         publishingEnabled: false
       }, 409);
@@ -193,7 +193,7 @@ async function verifyMetaInstagramReadiness(request, env) {
       ok: true,
       status: "instagram_credentials_verified",
       platform: "instagram",
-      account: { id: account.id, username: account.username, accountType: account.account_type || null },
+      account: { id: account.id, username: account.username },
       permissionsVerified: required,
       publishingEnabled: false,
       nextStep: "Complete a private/unpublished media-container test and Owner-authorized publishing adapter review."
