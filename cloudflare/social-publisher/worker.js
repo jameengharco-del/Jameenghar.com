@@ -179,7 +179,7 @@ async function verifyMetaInstagramReadiness(request, env) {
     const granted = new Set((permissionResult.data || [])
       .filter(item => item.status === "granted")
       .map(item => item.permission));
-    const required = ["pages_show_list", "instagram_basic", "instagram_content_publish", "pages_read_engagement"];
+    const required = ["pages_show_list", "pages_manage_posts", "instagram_basic", "instagram_content_publish", "pages_read_engagement"];
     const missingPermissions = required.filter(permission => !granted.has(permission));
     if (account.id !== instagramUserId || account.username !== "jameenghar.co" ||
         page.id !== facebookPageId || page.name !== "Jameenghar.com" ||
