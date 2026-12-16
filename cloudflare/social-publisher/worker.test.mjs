@@ -258,7 +258,6 @@ test("Meta Instagram readiness verifies only the confirmed account and required 
   globalThis.fetch = async (input) => {
     const url = new URL(String(input));
     assert.equal(url.searchParams.get("access_token"), token);
-    if (!url.pathname.endsWith("/me/permissions")) assert.equal(url.searchParams.get("fields"), "id,username");
     if (url.pathname.endsWith("/me/permissions")) {
       return new Response(JSON.stringify({ data: [
         { permission: "pages_show_list", status: "granted" },
@@ -267,6 +266,14 @@ test("Meta Instagram readiness verifies only the confirmed account and required 
         { permission: "pages_read_engagement", status: "granted" }
       ] }), { status: 200 });
     }
+    if (url.pathname.endsWith("/1467068986494076")) {
+      assert.equal(url.searchParams.get("fields"), "id,name,instagram_business_account");
+      return new Response(JSON.stringify({
+        id: "1467068986494076", name: "Jameenghar.com",
+        instagram_business_account: { id: "17841430214352696" }
+      }), { status: 200 });
+    }
+    assert.equal(url.searchParams.get("fields"), "id,username");
     return new Response(JSON.stringify({
       id: "17841430214352696", username: "jameenghar.co"
     }), { status: 200 });
@@ -278,12 +285,14 @@ test("Meta Instagram readiness verifies only the confirmed account and required 
     }), {
       SOCIAL_PUBLISHER_SECRET: "test-secret-for-local-tests",
       META_ACCESS_TOKEN: token,
+      META_PAGE_ID: "1467068986494076",
       META_INSTAGRAM_USER_ID: "17841430214352696"
     });
     const data = await response.json();
     assert.equal(response.status, 200);
-    assert.equal(data.status, "instagram_credentials_verified");
-    assert.equal(data.account.username, "jameenghar.co");
+    assert.equal(data.status, "meta_assets_verified");
+    assert.equal(data.assets.instagram.username, "jameenghar.co");
+    assert.equal(data.assets.facebookPage.id, "1467068986494076");
     assert.equal(data.publishingEnabled, false);
     assert.equal(JSON.stringify(data).includes(token), false);
   } finally {
@@ -302,6 +311,12 @@ test("Meta Instagram readiness fails closed when publishing permission is absent
         { permission: "pages_read_engagement", status: "granted" }
       ] }), { status: 200 });
     }
+    if (url.pathname.endsWith("/1467068986494076")) {
+      return new Response(JSON.stringify({
+        id: "1467068986494076", name: "Jameenghar.com",
+        instagram_business_account: { id: "17841430214352696" }
+      }), { status: 200 });
+    }
     return new Response(JSON.stringify({
       id: "17841430214352696", username: "jameenghar.co"
     }), { status: 200 });
@@ -313,6 +328,7 @@ test("Meta Instagram readiness fails closed when publishing permission is absent
     }), {
       SOCIAL_PUBLISHER_SECRET: "test-secret-for-local-tests",
       META_ACCESS_TOKEN: "test-token",
+      META_PAGE_ID: "1467068986494076",
       META_INSTAGRAM_USER_ID: "17841430214352696"
     });
     const data = await response.json();
