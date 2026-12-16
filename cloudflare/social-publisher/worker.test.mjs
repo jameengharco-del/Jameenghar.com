@@ -258,6 +258,7 @@ test("Meta Instagram readiness verifies only the confirmed account and required 
   globalThis.fetch = async (input) => {
     const url = new URL(String(input));
     assert.equal(url.searchParams.get("access_token"), token);
+    if (!url.pathname.endsWith("/me/permissions")) assert.equal(url.searchParams.get("fields"), "id,username");
     if (url.pathname.endsWith("/me/permissions")) {
       return new Response(JSON.stringify({ data: [
         { permission: "pages_show_list", status: "granted" },
@@ -267,7 +268,7 @@ test("Meta Instagram readiness verifies only the confirmed account and required 
       ] }), { status: 200 });
     }
     return new Response(JSON.stringify({
-      id: "17841430214352696", username: "jameenghar.co", account_type: "BUSINESS"
+      id: "17841430214352696", username: "jameenghar.co"
     }), { status: 200 });
   };
   try {
@@ -302,7 +303,7 @@ test("Meta Instagram readiness fails closed when publishing permission is absent
       ] }), { status: 200 });
     }
     return new Response(JSON.stringify({
-      id: "17841430214352696", username: "jameenghar.co", account_type: "BUSINESS"
+      id: "17841430214352696", username: "jameenghar.co"
     }), { status: 200 });
   };
   try {
