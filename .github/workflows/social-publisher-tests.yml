@@ -11,6 +11,7 @@ on:
   push:
     branches:
       - "feature/social-publisher-foundation-20261201"
+      - "feature/social-publisher-worker-previews-20261217"
     paths:
       - "cloudflare/social-publisher/**"
       - "firestore.rules"
