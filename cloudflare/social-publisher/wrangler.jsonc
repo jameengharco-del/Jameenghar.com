@@ -1,12 +1,13 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "jameenghar-social-publisher",
+  "name": "jameenghar-social-publisher-preview",
   "main": "worker.js",
   "compatibility_date": "2026-12-17",
   "workers_dev": true,
   "preview_urls": true,
   "vars": {
-    "PUBLISHING_ENABLED": "false"
+    "PUBLISHING_ENABLED": "false",
+    "ENVIRONMENT": "preview"
   },
   "previews": {
     "vars": {
