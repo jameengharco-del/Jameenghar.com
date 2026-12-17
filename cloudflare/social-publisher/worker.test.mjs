@@ -184,7 +184,7 @@ test("verify-approved identifies the Firestore check that denied access without 
     );
     const data = await response.json();
     assert.equal(response.status, 502);
-    assert.match(data.error, /marketplace approval record \\(403\\)/i);
+    assert.match(data.error, /marketplace approval record \(403\)/i);
     assert.equal(JSON.stringify(data).includes("Missing or insufficient permissions"), false);
   } finally {
     globalThis.fetch = originalFetch;
