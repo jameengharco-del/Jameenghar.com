@@ -164,6 +164,33 @@ test("approved-job verification route rejects missing Firebase configuration", a
   assert.match(data.error, /configuration is missing/i);
 });
 
+test("verify-approved identifies the Firestore check that denied access without exposing provider details", async () => {
+  const ownerUid = "P46WrdzpVWVHVC4t6vqIOYcZfxC3";
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input) => {
+    if (String(input).includes("identitytoolkit.googleapis.com")) {
+      return new Response(JSON.stringify({ users: [{ localId: ownerUid, disabled: false }] }), { status: 200 });
+    }
+    return new Response(JSON.stringify({ error: { message: "Missing or insufficient permissions." } }), { status: 403 });
+  };
+  try {
+    const response = await worker.fetch(
+      new Request("https://social-publisher.test/verify-approved", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: "Bearer valid-owner-test-token" },
+        body: JSON.stringify({ marketplacePropertyId: "listing-1" })
+      }),
+      { FIREBASE_API_KEY: "test-api-key", FIREBASE_PROJECT_ID: "jameenghar-ffdfd" }
+    );
+    const data = await response.json();
+    assert.equal(response.status, 502);
+    assert.match(data.error, /marketplace approval record \\(403\\)/i);
+    assert.equal(JSON.stringify(data).includes("Missing or insufficient permissions"), false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("verify-approved CORS preflight allows only the official Owner workspace origin", async () => {
   const allowed = await worker.fetch(new Request("https://social-publisher.test/verify-approved", {
     method: "OPTIONS",
