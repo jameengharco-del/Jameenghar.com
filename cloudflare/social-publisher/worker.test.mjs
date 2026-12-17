@@ -323,6 +323,9 @@ test("Meta Instagram readiness verifies only the confirmed account and required 
   const pageToken = "never-return-this-page-token";
   globalThis.fetch = async (input) => {
     const url = new URL(String(input));
+    if (url.hostname === "identitytoolkit.googleapis.com") {
+      return new Response(JSON.stringify({ users: [{ localId: "P46WrdzpVWVHVC4t6vqIOYcZfxC3", disabled: false }] }), { status: 200 });
+    }
     const requestToken = url.searchParams.get("access_token");
     assert.ok(requestToken === token || requestToken === pageToken, "Only the two configured Meta test tokens may be used.");
     if (requestToken === pageToken && url.pathname.endsWith("/me")) {
@@ -352,9 +355,10 @@ test("Meta Instagram readiness verifies only the confirmed account and required 
   try {
     const response = await worker.fetch(new Request("https://social-publisher.test/meta/instagram/readiness", {
       method: "POST",
-      headers: { authorization: "Bearer test-secret-for-local-tests" }
+      headers: { authorization: "Bearer valid-owner-firebase-token", origin: "https://jameenghar.com" }
     }), {
-      SOCIAL_PUBLISHER_SECRET: "test-secret-for-local-tests",
+      FIREBASE_API_KEY: "test-api-key",
+      FIREBASE_PROJECT_ID: "jameenghar-ffdfd",
       META_ACCESS_TOKEN: token,
       META_PAGE_ACCESS_TOKEN: pageToken,
       META_PAGE_ID: "1467068986494076",
@@ -366,6 +370,7 @@ test("Meta Instagram readiness verifies only the confirmed account and required 
     assert.equal(data.assets.instagram.username, "jameenghar.co");
     assert.equal(data.assets.facebookPage.id, "1467068986494076");
     assert.equal(data.publishingEnabled, false);
+    assert.equal(response.headers.get("access-control-allow-origin"), "https://jameenghar.com");
     assert.equal(JSON.stringify(data).includes(token), false);
     assert.equal(JSON.stringify(data).includes(pageToken), false);
   } finally {
@@ -373,10 +378,35 @@ test("Meta Instagram readiness verifies only the confirmed account and required 
   }
 });
 
+test("Meta readiness requires the fixed Firebase Owner and restricts browser access to the Owner workspace", async () => {
+  const denied = await worker.fetch(new Request("https://social-publisher.test/meta/instagram/readiness", {
+    method: "POST",
+    headers: { authorization: "Bearer invalid-firebase-id-token" }
+  }), {});
+  assert.equal(denied.status, 401);
+
+  const allowed = await worker.fetch(new Request("https://social-publisher.test/meta/instagram/readiness", {
+    method: "OPTIONS",
+    headers: { origin: "https://jameenghar.com", "access-control-request-method": "POST" }
+  }), {});
+  assert.equal(allowed.status, 204);
+  assert.equal(allowed.headers.get("access-control-allow-origin"), "https://jameenghar.com");
+
+  const blocked = await worker.fetch(new Request("https://social-publisher.test/meta/instagram/readiness", {
+    method: "OPTIONS",
+    headers: { origin: "https://untrusted.example", "access-control-request-method": "POST" }
+  }), {});
+  assert.equal(blocked.status, 403);
+  assert.equal(blocked.headers.get("access-control-allow-origin"), null);
+});
+
 test("Meta readiness fails closed when Facebook Page publishing permission is absent", async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (input) => {
     const url = new URL(String(input));
+    if (url.hostname === "identitytoolkit.googleapis.com") {
+      return new Response(JSON.stringify({ users: [{ localId: "P46WrdzpVWVHVC4t6vqIOYcZfxC3", disabled: false }] }), { status: 200 });
+    }
     if (url.searchParams.get("access_token") === "test-page-token" && url.pathname.endsWith("/me")) {
       return new Response(JSON.stringify({ id: "1467068986494076", name: "Jameenghar.com" }), { status: 200 });
     }
@@ -401,9 +431,10 @@ test("Meta readiness fails closed when Facebook Page publishing permission is ab
   try {
     const response = await worker.fetch(new Request("https://social-publisher.test/meta/instagram/readiness", {
       method: "POST",
-      headers: { authorization: "Bearer test-secret-for-local-tests" }
+      headers: { authorization: "Bearer valid-owner-firebase-token" }
     }), {
-      SOCIAL_PUBLISHER_SECRET: "test-secret-for-local-tests",
+      FIREBASE_API_KEY: "test-api-key",
+      FIREBASE_PROJECT_ID: "jameenghar-ffdfd",
       META_ACCESS_TOKEN: "test-token",
       META_PAGE_ACCESS_TOKEN: "test-page-token",
       META_PAGE_ID: "1467068986494076",
@@ -421,11 +452,17 @@ test("Meta readiness fails closed when Facebook Page publishing permission is ab
 
 
 test("Meta readiness fails closed when the separate Page Access Token is missing", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    users: [{ localId: "P46WrdzpVWVHVC4t6vqIOYcZfxC3", disabled: false }]
+  }), { status: 200 });
+  try {
   const response = await worker.fetch(new Request("https://social-publisher.test/meta/instagram/readiness", {
     method: "POST",
-    headers: { authorization: "Bearer test-secret-for-local-tests" }
+    headers: { authorization: "Bearer valid-owner-firebase-token" }
   }), {
-    SOCIAL_PUBLISHER_SECRET: "test-secret-for-local-tests",
+    FIREBASE_API_KEY: "test-api-key",
+    FIREBASE_PROJECT_ID: "jameenghar-ffdfd",
     META_ACCESS_TOKEN: "user-token",
     META_PAGE_ID: "1467068986494076",
     META_INSTAGRAM_USER_ID: "17841430214352696"
@@ -435,12 +472,18 @@ test("Meta readiness fails closed when the separate Page Access Token is missing
   assert.equal(data.status, "not_configured");
   assert.deepEqual(data.missing, ["META_PAGE_ACCESS_TOKEN secret (Page Access Token)"]);
   assert.equal(data.publishingEnabled, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test("Meta readiness rejects a Page Access Token belonging to another asset", async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (input) => {
     const url = new URL(String(input));
+    if (url.hostname === "identitytoolkit.googleapis.com") {
+      return new Response(JSON.stringify({ users: [{ localId: "P46WrdzpVWVHVC4t6vqIOYcZfxC3", disabled: false }] }), { status: 200 });
+    }
     if (url.searchParams.get("access_token") === "wrong-page-token") {
       return new Response(JSON.stringify({ id: "999999", name: "Different Page" }), { status: 200 });
     }
@@ -464,9 +507,10 @@ test("Meta readiness rejects a Page Access Token belonging to another asset", as
   try {
     const response = await worker.fetch(new Request("https://social-publisher.test/meta/instagram/readiness", {
       method: "POST",
-      headers: { authorization: "Bearer test-secret-for-local-tests" }
+      headers: { authorization: "Bearer valid-owner-firebase-token" }
     }), {
-      SOCIAL_PUBLISHER_SECRET: "test-secret-for-local-tests",
+      FIREBASE_API_KEY: "test-api-key",
+      FIREBASE_PROJECT_ID: "jameenghar-ffdfd",
       META_ACCESS_TOKEN: "user-token",
       META_PAGE_ACCESS_TOKEN: "wrong-page-token",
       META_PAGE_ID: "1467068986494076",
