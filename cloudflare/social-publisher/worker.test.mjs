@@ -562,7 +562,7 @@ test("connector readiness verifies the configured YouTube channel and LinkedIn o
     YOUTUBE_CLIENT_ID: "google-client-id", YOUTUBE_CLIENT_SECRET: "google-client-secret",
     YOUTUBE_REFRESH_TOKEN: "google-refresh-token", YOUTUBE_CHANNEL_ID: "UCjameenghar",
     LINKEDIN_ACCESS_TOKEN: "linkedin-private-token", LINKEDIN_ORGANIZATION_ID: "123456",
-    LINKEDIN_VERSION: "202612"
+    LINKEDIN_VERSION: "202611"
   };
   globalThis.fetch = async (input, options = {}) => {
     const url = new URL(String(input));
@@ -585,7 +585,7 @@ test("connector readiness verifies the configured YouTube channel and LinkedIn o
     if (url.hostname === "api.linkedin.com") {
       assert.equal(url.pathname, "/rest/organizations/123456");
       assert.equal(options.headers.authorization, "Bearer linkedin-private-token");
-      assert.equal(options.headers["linkedin-version"], "202612");
+      assert.equal(options.headers["linkedin-version"], "202611");
       return new Response(JSON.stringify({ id: 123456, localizedName: { en_US: "JameenGhar" } }), { status: 200 });
     }
     throw new Error("Unexpected network request");
