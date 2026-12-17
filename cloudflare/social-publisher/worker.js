@@ -15,11 +15,25 @@ const JSON_HEADERS = {
   "content-type": "application/json; charset=utf-8",
   "cache-control": "no-store"
 };
+const OWNER_APP_ORIGIN = "https://jameenghar.com";
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data, null, 2), {
     status,
     headers: JSON_HEADERS
+  });
+}
+
+function ownerVerificationCors(response, origin) {
+  const headers = new Headers(response.headers);
+  headers.set("vary", "Origin");
+  if (origin === OWNER_APP_ORIGIN) {
+    headers.set("access-control-allow-origin", OWNER_APP_ORIGIN);
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers
   });
 }
 
@@ -355,8 +369,26 @@ export default {
       return verifyMetaInstagramReadiness(request, env);
     }
 
-    if (url.pathname === "/verify-approved" && request.method === "POST") {
-      return verifyApprovedJob(request, env);
+    if (url.pathname === "/verify-approved") {
+      const origin = request.headers.get("origin") || "";
+      if (request.method === "OPTIONS") {
+        if (origin !== OWNER_APP_ORIGIN) {
+          return json({ error: "Origin not allowed." }, 403);
+        }
+        return new Response(null, {
+          status: 204,
+          headers: {
+            "access-control-allow-origin": OWNER_APP_ORIGIN,
+            "access-control-allow-methods": "POST, OPTIONS",
+            "access-control-allow-headers": "authorization, content-type",
+            "access-control-max-age": "600",
+            "vary": "Origin"
+          }
+        });
+      }
+      if (request.method === "POST") {
+        return ownerVerificationCors(await verifyApprovedJob(request, env), origin);
+      }
     }
 
     if (url.pathname !== "/preflight" || request.method !== "POST") {
@@ -466,3 +498,4 @@ export default {
     }, 202);
   }
 };
+
