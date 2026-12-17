@@ -524,3 +524,87 @@ test("Meta readiness rejects a Page Access Token belonging to another asset", as
     globalThis.fetch = originalFetch;
   }
 });
+
+test("connector readiness requires Owner authentication and reports missing provider credentials without publishing", async () => {
+  const unauthorized = await worker.fetch(new Request("https://social-publisher.test/connectors/readiness", {
+    method: "POST"
+  }), {});
+  assert.equal(unauthorized.status, 401);
+
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    users: [{ localId: "P46WrdzpVWVHVC4t6vqIOYcZfxC3", disabled: false }]
+  }), { status: 200 });
+  try {
+    const response = await worker.fetch(new Request("https://social-publisher.test/connectors/readiness", {
+      method: "POST",
+      headers: { authorization: "Bearer valid-owner-firebase-token" }
+    }), { FIREBASE_API_KEY: "test-api-key", FIREBASE_PROJECT_ID: "jameenghar-ffdfd" });
+    const data = await response.json();
+    assert.equal(response.status, 409);
+    assert.deepEqual(data.connectors.youtube.missing, [
+      "YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN", "YOUTUBE_CHANNEL_ID"
+    ]);
+    assert.deepEqual(data.connectors.linkedin.missing, [
+      "LINKEDIN_ACCESS_TOKEN", "LINKEDIN_ORGANIZATION_ID", "LINKEDIN_VERSION"
+    ]);
+    assert.equal(data.publishingEnabled, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("connector readiness verifies the configured YouTube channel and LinkedIn organization without posting", async () => {
+  const originalFetch = globalThis.fetch;
+  const ownerUid = "P46WrdzpVWVHVC4t6vqIOYcZfxC3";
+  const env = {
+    FIREBASE_API_KEY: "test-api-key", FIREBASE_PROJECT_ID: "jameenghar-ffdfd",
+    YOUTUBE_CLIENT_ID: "google-client-id", YOUTUBE_CLIENT_SECRET: "google-client-secret",
+    YOUTUBE_REFRESH_TOKEN: "google-refresh-token", YOUTUBE_CHANNEL_ID: "UCjameenghar",
+    LINKEDIN_ACCESS_TOKEN: "linkedin-private-token", LINKEDIN_ORGANIZATION_ID: "123456",
+    LINKEDIN_VERSION: "202612"
+  };
+  globalThis.fetch = async (input, options = {}) => {
+    const url = new URL(String(input));
+    if (url.hostname === "identitytoolkit.googleapis.com") {
+      return new Response(JSON.stringify({ users: [{ localId: ownerUid, disabled: false }] }), { status: 200 });
+    }
+    if (url.hostname === "oauth2.googleapis.com") {
+      assert.equal(options.method, "POST");
+      const form = new URLSearchParams(options.body);
+      assert.equal(form.get("grant_type"), "refresh_token");
+      return new Response(JSON.stringify({ access_token: "test-youtube-access-token" }), { status: 200 });
+    }
+    if (url.hostname === "youtube.googleapis.com") {
+      assert.equal(url.searchParams.get("mine"), "true");
+      assert.equal(options.headers.authorization, "Bearer test-youtube-access-token");
+      return new Response(JSON.stringify({ items: [{
+        id: "UCjameenghar", snippet: { title: "JameenGhar" }
+      }] }), { status: 200 });
+    }
+    if (url.hostname === "api.linkedin.com") {
+      assert.equal(url.pathname, "/rest/organizations/123456");
+      assert.equal(options.headers.authorization, "Bearer linkedin-private-token");
+      assert.equal(options.headers["linkedin-version"], "202612");
+      return new Response(JSON.stringify({ id: 123456, localizedName: { en_US: "JameenGhar" } }), { status: 200 });
+    }
+    throw new Error("Unexpected network request");
+  };
+  try {
+    const response = await worker.fetch(new Request("https://social-publisher.test/connectors/readiness", {
+      method: "POST",
+      headers: { authorization: "Bearer valid-owner-firebase-token", origin: "https://jameenghar.com" }
+    }), env);
+    const data = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(data.connectors.youtube.status, "youtube_channel_verified");
+    assert.equal(data.connectors.youtube.account.channelId, "UCjameenghar");
+    assert.equal(data.connectors.linkedin.status, "linkedin_organization_verified");
+    assert.equal(data.connectors.linkedin.account.name, "JameenGhar");
+    assert.equal(data.publishingEnabled, false);
+    assert.equal(JSON.stringify(data).includes("private-token"), false);
+    assert.equal(response.headers.get("access-control-allow-origin"), "https://jameenghar.com");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
