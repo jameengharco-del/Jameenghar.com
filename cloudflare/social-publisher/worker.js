@@ -240,6 +240,93 @@ async function verifyMetaInstagramReadiness(request, env) {
   }
 }
 
+async function verifyYouTubeReadiness(env) {
+  const required = ["YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN", "YOUTUBE_CHANNEL_ID"];
+  const missing = required.filter(key => !env[key]);
+  if (missing.length) return { ok: false, status: "not_configured", missing, publishingEnabled: false };
+  try {
+    const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_id: env.YOUTUBE_CLIENT_ID,
+        client_secret: env.YOUTUBE_CLIENT_SECRET,
+        refresh_token: env.YOUTUBE_REFRESH_TOKEN,
+        grant_type: "refresh_token"
+      })
+    });
+    const tokenData = await tokenResponse.json().catch(() => ({}));
+    if (!tokenResponse.ok || !tokenData.access_token) throw new Error("OAuth refresh failed.");
+    const response = await fetch("https://youtube.googleapis.com/youtube/v3/channels?part=id,snippet&mine=true", {
+      headers: { authorization: "Bearer " + tokenData.access_token }
+    });
+    const data = await response.json().catch(() => ({}));
+    const channel = (data.items || []).find(item => String(item.id) === String(env.YOUTUBE_CHANNEL_ID));
+    if (!response.ok || !channel) return { ok: false, status: "account_mismatch", publishingEnabled: false };
+    return {
+      ok: true,
+      status: "youtube_channel_verified",
+      account: { channelId: channel.id, title: channel.snippet?.title || null },
+      publishingEnabled: false
+    };
+  } catch {
+    return { ok: false, status: "verification_failed", reason: "YouTube OAuth or channel verification failed.", publishingEnabled: false };
+  }
+}
+
+async function verifyLinkedInReadiness(env) {
+  const required = ["LINKEDIN_ACCESS_TOKEN", "LINKEDIN_ORGANIZATION_ID", "LINKEDIN_VERSION"];
+  const missing = required.filter(key => !env[key]);
+  if (missing.length) return { ok: false, status: "not_configured", missing, publishingEnabled: false };
+  if (!/^\d{6}$/.test(String(env.LINKEDIN_VERSION))) {
+    return { ok: false, status: "blocked", reason: "LINKEDIN_VERSION must use YYYYMM format.", publishingEnabled: false };
+  }
+  if (!/^\d{1,30}$/.test(String(env.LINKEDIN_ORGANIZATION_ID))) {
+    return { ok: false, status: "blocked", reason: "LINKEDIN_ORGANIZATION_ID must be a numeric organization ID.", publishingEnabled: false };
+  }
+  try {
+    const response = await fetch("https://api.linkedin.com/rest/organizations/" +
+      encodeURIComponent(env.LINKEDIN_ORGANIZATION_ID) + "?projection=(id,localizedName)", {
+      headers: {
+        authorization: "Bearer " + env.LINKEDIN_ACCESS_TOKEN,
+        "linkedin-version": String(env.LINKEDIN_VERSION),
+        "x-restli-protocol-version": "2.0.0"
+      }
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || String(data.id) !== String(env.LINKEDIN_ORGANIZATION_ID)) {
+      return { ok: false, status: "verification_failed", reason: "LinkedIn could not verify the configured Company Page and access.", publishingEnabled: false };
+    }
+    const localizedName = data.localizedName && typeof data.localizedName === "object"
+      ? Object.values(data.localizedName)[0]
+      : data.localizedName;
+    return {
+      ok: true,
+      status: "linkedin_organization_verified",
+      account: { organizationId: String(data.id), name: localizedName || null },
+      publishingEnabled: false
+    };
+  } catch {
+    return { ok: false, status: "verification_failed", reason: "LinkedIn organization verification failed.", publishingEnabled: false };
+  }
+}
+
+async function verifyConnectorReadiness(request, env) {
+  const authorization = request.headers.get("authorization") || "";
+  const idToken = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+  if (!idToken) return json({ error: "Firebase Owner sign-in is required." }, 401);
+  try { await verifyFirebaseOwnerToken(idToken, env); }
+  catch (error) { return json({ error: error.message }, 401); }
+  const [youtube, linkedin] = await Promise.all([
+    verifyYouTubeReadiness(env), verifyLinkedInReadiness(env)
+  ]);
+  return json({
+    ok: youtube.ok && linkedin.ok,
+    connectors: { youtube, linkedin },
+    publishingEnabled: false
+  }, youtube.ok && linkedin.ok ? 200 : 409);
+}
+
 async function verifyApprovedJob(request, env) {
   const authorization = request.headers.get("authorization") || "";
   const idToken = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
@@ -391,6 +478,26 @@ export default {
       }
       if (request.method === "POST") {
         return ownerVerificationCors(await verifyMetaInstagramReadiness(request, env), origin);
+      }
+    }
+
+    if (url.pathname === "/connectors/readiness") {
+      const origin = request.headers.get("origin") || "";
+      if (request.method === "OPTIONS") {
+        if (origin !== OWNER_APP_ORIGIN) return json({ error: "Origin not allowed." }, 403);
+        return new Response(null, {
+          status: 204,
+          headers: {
+            "access-control-allow-origin": OWNER_APP_ORIGIN,
+            "access-control-allow-methods": "POST, OPTIONS",
+            "access-control-allow-headers": "authorization, content-type",
+            "access-control-max-age": "600",
+            "vary": "Origin"
+          }
+        });
+      }
+      if (request.method === "POST") {
+        return ownerVerificationCors(await verifyConnectorReadiness(request, env), origin);
       }
     }
 
