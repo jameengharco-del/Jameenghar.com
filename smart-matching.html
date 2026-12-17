@@ -457,7 +457,7 @@ async function reviewProperty(id,p,nextStatus,proofStatus,approve,reject){
    batch.set(socialRef,{
     propertyId:publicId,marketplacePropertyId:id,propertyTitle:publicListing.title,
     websiteStatus:"published",sourceVideoUrl:p.videoUrl||"",sourceVideoDurationSeconds:Number(p.videoDurationSeconds||0),
-    productionStatus:"awaiting_renderer",audioStatus:"voiceover_pending",audioPolicy:{backgroundMusic:false,aiVoiceoverRequired:true,subtleLicensedInstrumentalEffectsAllowed:true},
+    productionStatus:"awaiting_renderer",audioStatus:"voiceover_pending",audioPolicy:{backgroundMusic:false,aiVoiceoverRequired:true},
     channels,selectedChannels:selected,
     status:selected.length?"awaiting_renderer":"not_selected",
     createdAt:serverTimestamp(),updatedAt:serverTimestamp()
