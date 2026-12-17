@@ -148,9 +148,11 @@ async function readFirestoreDocument(projectId, path, idToken, label) {
 }
 
 async function verifyMetaInstagramReadiness(request, env) {
-  if (!(await authorized(request, env))) {
-    return json({ error: "Unauthorized." }, 401);
-  }
+  const authorization = request.headers.get("authorization") || "";
+  const idToken = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+  if (!idToken) return json({ error: "Firebase Owner sign-in is required." }, 401);
+  try { await verifyFirebaseOwnerToken(idToken, env); }
+  catch (error) { return json({ error: error.message }, 401); }
   const userToken = env.META_ACCESS_TOKEN;
   const pageToken = env.META_PAGE_ACCESS_TOKEN;
   const instagramUserId = env.META_INSTAGRAM_USER_ID;
@@ -372,8 +374,24 @@ export default {
       });
     }
 
-    if (url.pathname === "/meta/instagram/readiness" && request.method === "POST") {
-      return verifyMetaInstagramReadiness(request, env);
+    if (url.pathname === "/meta/instagram/readiness") {
+      const origin = request.headers.get("origin") || "";
+      if (request.method === "OPTIONS") {
+        if (origin !== OWNER_APP_ORIGIN) return json({ error: "Origin not allowed." }, 403);
+        return new Response(null, {
+          status: 204,
+          headers: {
+            "access-control-allow-origin": OWNER_APP_ORIGIN,
+            "access-control-allow-methods": "POST, OPTIONS",
+            "access-control-allow-headers": "authorization, content-type",
+            "access-control-max-age": "600",
+            "vary": "Origin"
+          }
+        });
+      }
+      if (request.method === "POST") {
+        return ownerVerificationCors(await verifyMetaInstagramReadiness(request, env), origin);
+      }
     }
 
     if (url.pathname === "/verify-approved") {
