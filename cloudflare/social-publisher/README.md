@@ -72,6 +72,10 @@ Even when preflight passes, the endpoint returns `ready_for_platform_integration
 - Firestore Emulator integration tests for the Owner's atomic approval batch: verifies marketplace + private-proof approval, public listing creation, and social queue creation; also verifies a non-Owner is denied and no partial writes remain.
 - GitHub Actions runs both the Node safety suite and Firestore Emulator integration suite. The latest workflow run completed successfully: `46601941592`.
 
+## Read-only connector credential checks
+
+- `POST /connectors/readiness` requires the fixed Firebase Owner/Admin ID token and checks the configured YouTube channel and LinkedIn organization. It never creates a video or post. YouTube uses `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, `YOUTUBE_REFRESH_TOKEN`, and `YOUTUBE_CHANNEL_ID` as Cloudflare secrets/variables. LinkedIn uses `LINKEDIN_ACCESS_TOKEN` as a Cloudflare secret and `LINKEDIN_ORGANIZATION_ID` plus `LINKEDIN_VERSION` (YYYYMM) as variables. Keep values out of GitHub and browser code. Missing credentials return `not_configured`; failed provider checks stay blocked.
+
 ## Not yet implemented
 
 1. A trusted, authenticated server-side invocation from the Owner approval workflow (the current verification route is callable by the signed-in fixed Owner, but is not yet wired to a production queue trigger).
