@@ -131,7 +131,7 @@ async function verifyFirebaseOwnerToken(idToken, env) {
   return user.localId;
 }
 
-async function readFirestoreDocument(projectId, path, idToken) {
+async function readFirestoreDocument(projectId, path, idToken, label) {
   const url = "https://firestore.googleapis.com/v1/projects/" +
     encodeURIComponent(projectId) + "/databases/(default)/documents/" +
     path.split("/").map(encodeURIComponent).join("/");
@@ -140,8 +140,9 @@ async function readFirestoreDocument(projectId, path, idToken) {
   });
   if (response.status === 404) return null;
   if (!response.ok) {
-    const detail = await response.text();
-    throw new Error("Firestore verification failed (" + response.status + "): " + detail.slice(0, 300));
+    // Keep provider details out of responses; identify only the verification step
+    // so an Owner can diagnose deployed Firestore rules without leaking document data.
+    throw new Error("Firestore verification failed while checking " + label + " (" + response.status + ").");
   }
   return response.json();
 }
@@ -257,10 +258,12 @@ async function verifyApprovedJob(request, env) {
 
   try {
     const projectId = env.FIREBASE_PROJECT_ID;
-    const [marketplace, social] = await Promise.all([
-      readFirestoreDocument(projectId, "marketplaceProperties/" + marketplaceId, idToken),
-      readFirestoreDocument(projectId, "socialPublishing/" + marketplaceId, idToken)
-    ]);
+    const marketplace = await readFirestoreDocument(
+      projectId, "marketplaceProperties/" + marketplaceId, idToken, "marketplace approval record"
+    );
+    const social = await readFirestoreDocument(
+      projectId, "socialPublishing/" + marketplaceId, idToken, "social queue record"
+    );
     if (!marketplace || !social) {
       return json({ ok: false, status: "blocked", reason: "Approved property or social job was not found." }, 404);
     }
@@ -277,7 +280,9 @@ async function verifyApprovedJob(request, env) {
     if (!proofId || !/^[A-Za-z0-9_-]{1,180}$/.test(proofId)) {
       return json({ ok: false, status: "blocked", reason: "Private proof record reference is invalid." }, 409);
     }
-    const privateProof = await readFirestoreDocument(projectId, "marketplacePrivate/" + proofId, idToken);
+    const privateProof = await readFirestoreDocument(
+      projectId, "marketplacePrivate/" + proofId, idToken, "Owner-only proof record"
+    );
     if (!privateProof ||
         firestoreValue(privateProof.fields, "proofStatus") !== "approved" ||
         firestoreValue(privateProof.fields, "recordId") !== marketplaceId ||
@@ -289,7 +294,9 @@ async function verifyApprovedJob(request, env) {
     }
 
     const publicId = "smart_" + marketplaceId;
-    const publicListing = await readFirestoreDocument(projectId, "properties/" + publicId, idToken);
+    const publicListing = await readFirestoreDocument(
+      projectId, "properties/" + publicId, idToken, "published public listing"
+    );
     if (!publicListing ||
         firestoreValue(publicListing.fields, "isPublished") !== true ||
         firestoreValue(publicListing.fields, "sourceMarketplacePropertyId") !== marketplaceId ||
