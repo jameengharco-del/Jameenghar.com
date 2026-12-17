@@ -164,6 +164,44 @@ test("approved-job verification route rejects missing Firebase configuration", a
   assert.match(data.error, /configuration is missing/i);
 });
 
+test("verify-approved CORS preflight allows only the official Owner workspace origin", async () => {
+  const allowed = await worker.fetch(new Request("https://social-publisher.test/verify-approved", {
+    method: "OPTIONS",
+    headers: {
+      origin: "https://jameenghar.com",
+      "access-control-request-method": "POST",
+      "access-control-request-headers": "authorization,content-type"
+    }
+  }), {});
+  assert.equal(allowed.status, 204);
+  assert.equal(allowed.headers.get("access-control-allow-origin"), "https://jameenghar.com");
+  assert.equal(allowed.headers.get("access-control-allow-methods"), "POST, OPTIONS");
+  assert.equal(allowed.headers.get("access-control-allow-headers"), "authorization, content-type");
+  assert.equal(allowed.headers.get("vary"), "Origin");
+
+  const denied = await worker.fetch(new Request("https://social-publisher.test/verify-approved", {
+    method: "OPTIONS",
+    headers: { origin: "https://untrusted.example", "access-control-request-method": "POST" }
+  }), {});
+  assert.equal(denied.status, 403);
+  assert.equal(denied.headers.get("access-control-allow-origin"), null);
+});
+
+test("verify-approved applies CORS to the actual Owner-authenticated response only for the official origin", async () => {
+  const response = await worker.fetch(new Request("https://social-publisher.test/verify-approved", {
+    method: "POST",
+    headers: {
+      origin: "https://jameenghar.com",
+      authorization: "Bearer invalid-firebase-id-token",
+      "content-type": "application/json"
+    },
+    body: JSON.stringify({ marketplacePropertyId: "test-123" })
+  }), {});
+  assert.equal(response.status, 401);
+  assert.equal(response.headers.get("access-control-allow-origin"), "https://jameenghar.com");
+  assert.equal(response.headers.get("vary"), "Origin");
+});
+
 
 test("verify-approved accepts a fully matching Owner-approved and published record set", async () => {
   const ownerUid = "P46WrdzpVWVHVC4t6vqIOYcZfxC3";
