@@ -80,10 +80,17 @@ Even when preflight passes, the endpoint returns `ready_for_platform_integration
 
 1. A trusted, authenticated server-side invocation from the Owner approval workflow (the current verification route is callable by the signed-in fixed Owner, but is not yet wired to a production queue trigger).
 2. Free and commercially permitted video rendering + mandatory AI voice-over pipeline, with quota-exhaustion blocking.
-3. Meta publishing adapters for the official Facebook Page and Instagram Professional account.
-4. LinkedIn Company Page publishing adapter and YouTube Shorts adapter.
-5. Per-platform idempotency, retry isolation, external post IDs/URLs, and Owner Dashboard status integration.
+3. A reviewed Owner-authorized publishing endpoint, persistent per-platform idempotency, retry isolation, and Owner Dashboard status integration.
+4. A genuine offline AI voice-over + video renderer that produces and validates the approved vertical output.
 6. A production-like end-to-end test using the actual signed-in Owner account and an isolated, non-public test listing. The Firestore Emulator tests validate security rules and the atomic batch, while `/verify-approved` currently has mocked Identity Toolkit/Firestore tests; live Firebase authentication and real Firestore reads have not yet been exercised.
+
+## Adapter implementation status (2026-12-17)
+
+`platform-adapters.js` now contains isolated, mock-testable upload functions for Facebook Reels, Instagram Reels, YouTube video uploads, and LinkedIn organization video posts. YouTube sets privacy explicitly to `private`. The functions are intentionally not imported into the Worker request router; the Worker continues returning `publishingEnabled: false`. The tests inject fake network responses and create no provider media or posts. These functions are implementation groundwork, not a verified live integration.
+
+The offline AI narration/render pipeline is still blocked: the current Mac has no FFmpeg or AI TTS runtime/model installed, and this workspace has no approved model package/runtime. The built-in OS speech voices are not a substitute for the required AI voice-over. Do not mark a video rendered or pass the media gate until a licensed offline model and renderer produce a real 9:16 video and automated checks confirm duration, codec, branding, voice track, and privacy.
+
+LinkedIn company page ID `144259707` is configured as a non-secret preview variable. LinkedIn API application creation still requires the account owner to personally agree to LinkedIn's API terms. LinkedIn and YouTube credentials are not set; provider OAuth and access review remain required before readiness can pass.
 
 ## Deployment
 
