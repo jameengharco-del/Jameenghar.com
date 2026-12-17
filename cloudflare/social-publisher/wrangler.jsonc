@@ -6,13 +6,22 @@
   "workers_dev": true,
   "preview_urls": true,
   "vars": {
+    "FIREBASE_PROJECT_ID": "jameenghar-ffdfd",
+    "FIREBASE_API_KEY": "AIzaSyCLqBPwR6LfBHRe-pplNaRvztujCEOy2l8",
+    "META_PAGE_ID": "1467068986494076",
+    "META_INSTAGRAM_USER_ID": "17841430214352696",
     "PUBLISHING_ENABLED": "false",
     "ENVIRONMENT": "preview"
   },
   "previews": {
     "vars": {
+      "FIREBASE_PROJECT_ID": "jameenghar-ffdfd",
+      "FIREBASE_API_KEY": "AIzaSyCLqBPwR6LfBHRe-pplNaRvztujCEOy2l8",
+      "META_PAGE_ID": "1467068986494076",
+      "META_INSTAGRAM_USER_ID": "17841430214352696",
       "ENVIRONMENT": "preview",
       "PUBLISHING_ENABLED": "false"
     }
   }
 }
+
