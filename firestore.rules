@@ -1,8 +1,72 @@
-
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // Verified, privacy-safe summaries shared with approved CRM users.
+    function validDemand(d) {
+      return d.keys().hasOnly([
+          "creatorUid", "creatorName", "verification", "source", "status",
+          "purpose", "propertyType", "size", "sizeUnit", "budget",
+          "locationLabel", "latCell", "lngCell", "createdAt"
+        ])
+        && d.keys().hasAll([
+          "creatorUid", "creatorName", "verification", "source", "status",
+          "purpose", "propertyType", "size", "sizeUnit", "budget",
+          "locationLabel", "latCell", "lngCell"
+        ])
+        && d.creatorUid == request.auth.uid
+        && d.creatorName is string && d.creatorName.size() >= 2 && d.creatorName.size() <= 80
+        && !d.creatorName.matches(".*@.*") && !d.creatorName.matches(".*[0-9]{7,}.*")
+        && d.verification == "email" && d.source in ["visitor", "crm"] && d.status == "open"
+        && d.purpose in ["Buy", "Rent", "Sell"]
+        && d.propertyType in ["Flat", "House", "Plot", "Villa", "Commercial", "Other"]
+        && d.size is number && d.size > 0 && d.size <= 100000000
+        && d.sizeUnit in ["sq ft", "sq yd", "gaj", "acre"]
+        && d.budget is int && d.budget > 0 && d.budget <= 1000000000000
+        && d.locationLabel is string && d.locationLabel.size() >= 2 && d.locationLabel.size() <= 60
+        && !d.locationLabel.matches(".*@.*") && !d.locationLabel.matches(".*[0-9]{7,}.*")
+        && d.latCell is int && d.latCell >= -8500 && d.latCell <= 8500
+        && d.lngCell is int && d.lngCell >= -18000 && d.lngCell <= 18000;
+    }
+    function validVisitorDraft() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(["demandId", "demand"])
+        && d.keys().hasAll(["demandId", "demand"])
+        && d.demandId is string && d.demandId.matches("^[A-Za-z0-9]{20}$")
+        && d.demand is map && validDemand(d.demand)
+        && !d.demand.keys().hasAny(["createdAt"]) && d.demand.source == "visitor";
+    }
+    function matchesVisitorDraft(demandId) {
+      let draft = get(/databases/$(database)/documents/visitorDemandDrafts/$(request.auth.uid)).data;
+      return draft.demandId == demandId
+        && request.resource.data.diff(draft.demand).affectedKeys().hasOnly(["createdAt"]);
+    }
+    function matchesCRMLead(demandId) {
+      let profile = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      let lead = getAfter(/databases/$(database)/documents/leads/$(demandId)).data;
+      return isApprovedCRM() && profile.name == request.resource.data.creatorName
+        && lead.createdBy == request.auth.uid && lead.source == "crm";
+    }
+    match /visitorDemandDrafts/{userId} {
+      allow get, delete: if isSignedIn() && request.auth.uid == userId;
+      allow create, update: if isSignedIn() && request.auth.uid == userId && validVisitorDraft();
+      allow list: if false;
+    }
+    function isOwnVerifiedVisitorDemand() {
+      return isSignedIn() && request.auth.token.email_verified == true
+        && resource.data.source == "visitor" && resource.data.creatorUid == request.auth.uid
+        && resource.data.verification == "email";
+    }
+    match /marketDemands/{demandId} {
+      allow read: if isOwnVerifiedVisitorDemand() || isAdmin() || isApprovedCRM();
+      allow create: if isSignedIn() && request.auth.token.email_verified == true
+        && demandId.matches("^[A-Za-z0-9]{20}$")
+        && validDemand(request.resource.data) && request.resource.data.createdAt == request.time
+        && ((request.resource.data.source == "visitor" && matchesVisitorDraft(demandId))
+          || (request.resource.data.source == "crm" && matchesCRMLead(demandId)));
+      allow update, delete: if isAdmin();
+    }
 
     function isAdmin() {
       return request.auth != null
@@ -438,71 +502,6 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Verified, privacy-safe summaries shared with approved CRM users.
-    function validDemand(d) {
-      return d.keys().hasOnly([
-          "creatorUid", "creatorName", "verification", "source", "status",
-          "purpose", "propertyType", "size", "sizeUnit", "budget",
-          "locationLabel", "latCell", "lngCell", "createdAt"
-        ])
-        && d.keys().hasAll([
-          "creatorUid", "creatorName", "verification", "source", "status",
-          "purpose", "propertyType", "size", "sizeUnit", "budget",
-          "locationLabel", "latCell", "lngCell"
-        ])
-        && d.creatorUid == request.auth.uid
-        && d.creatorName is string && d.creatorName.size() >= 2 && d.creatorName.size() <= 80
-        && !d.creatorName.matches(".*@.*") && !d.creatorName.matches(".*[0-9]{7,}.*")
-        && d.verification == "email" && d.source in ["visitor", "crm"] && d.status == "open"
-        && d.purpose in ["Buy", "Rent", "Sell"]
-        && d.propertyType in ["Flat", "House", "Plot", "Villa", "Commercial", "Other"]
-        && d.size is number && d.size > 0 && d.size <= 100000000
-        && d.sizeUnit in ["sq ft", "sq yd", "gaj", "acre"]
-        && d.budget is int && d.budget > 0 && d.budget <= 1000000000000
-        && d.locationLabel is string && d.locationLabel.size() >= 2 && d.locationLabel.size() <= 60
-        && !d.locationLabel.matches(".*@.*") && !d.locationLabel.matches(".*[0-9]{7,}.*")
-        && d.latCell is int && d.latCell >= -8500 && d.latCell <= 8500
-        && d.lngCell is int && d.lngCell >= -18000 && d.lngCell <= 18000;
-    }
-    function validVisitorDraft() {
-      let d = request.resource.data;
-      return d.keys().hasOnly(["demandId", "demand"])
-        && d.keys().hasAll(["demandId", "demand"])
-        && d.demandId is string && d.demandId.matches("^[A-Za-z0-9]{20}$")
-        && d.demand is map && validDemand(d.demand)
-        && !d.demand.keys().hasAny(["createdAt"]) && d.demand.source == "visitor";
-    }
-    function matchesVisitorDraft(demandId) {
-      let draft = get(/databases/$(database)/documents/visitorDemandDrafts/$(request.auth.uid)).data;
-      return draft.demandId == demandId
-        && request.resource.data.diff(draft.demand).affectedKeys().hasOnly(["createdAt"]);
-    }
-    function matchesCRMLead(demandId) {
-      let profile = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
-      let lead = getAfter(/databases/$(database)/documents/leads/$(demandId)).data;
-      return isApprovedCRM() && profile.name == request.resource.data.creatorName
-        && lead.createdBy == request.auth.uid && lead.source == "crm";
-    }
-    match /visitorDemandDrafts/{userId} {
-      allow get, delete: if isSignedIn() && request.auth.uid == userId;
-      allow create, update: if isSignedIn() && request.auth.uid == userId && validVisitorDraft();
-      allow list: if false;
-    }
-    function isOwnVerifiedVisitorDemand() {
-      return isSignedIn() && request.auth.token.email_verified == true
-        && resource.data.source == "visitor" && resource.data.creatorUid == request.auth.uid
-        && resource.data.verification == "email";
-    }
-    match /marketDemands/{demandId} {
-      allow read: if isOwnVerifiedVisitorDemand() || isAdmin() || isApprovedCRM();
-      allow create: if isSignedIn() && request.auth.token.email_verified == true
-        && demandId.matches("^[A-Za-z0-9]{20}$")
-        && validDemand(request.resource.data) && request.resource.data.createdAt == request.time
-        && ((request.resource.data.source == "visitor" && matchesVisitorDraft(demandId))
-          || (request.resource.data.source == "crm" && matchesCRMLead(demandId)));
-      allow update, delete: if isAdmin();
-    }
-
     // LEADS
     match /leads/{leadId} {
 
@@ -685,7 +684,7 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
 
-    // SMART MATCHING — public-safe marketplace cards only.
+    // SMART MATCHING � public-safe marketplace cards only.
     // Existing private /leads access rules above remain unchanged.
     function validMarketplaceRequirement(requirementId) {
       return request.resource.data.status == "pending_review"
@@ -734,7 +733,7 @@ service cloud.firestore {
       allow read: if isAdmin()
         || (isApprovedCRM() && resource.data.status == "active");
       allow create: if (
-        (isApprovedCRM() && !request.resource.data.keys().hasAny(["demoTestOnly"]))
+        ((isApprovedCRM() || isApprovedPropertyUploader()) && !request.resource.data.keys().hasAny(["demoTestOnly"]))
         || (isAdmin()
           && request.resource.data.demoTestOnly == true
           && request.resource.data.title is string
@@ -801,19 +800,52 @@ service cloud.firestore {
           || (
             request.resource.data.recordType == "seller_property"
             && request.resource.data.keys().hasOnly([
-              "recordType", "recordId", "createdBy", "createdByName",
+              "recordType", "recordId", "declaredListerType", "createdBy", "createdByName",
               "contactEmail", "mapPin", "proofFileId", "proofFilePath",
               "proofFileSize", "proofMimeType", "proofStatus", "createdAt"
             ])
             && request.resource.data.keys().hasAll([
-              "recordType", "recordId", "createdBy", "createdByName",
+              "recordType", "recordId", "declaredListerType", "createdBy", "createdByName",
               "contactEmail", "mapPin", "proofFileId", "proofFilePath",
               "proofFileSize", "proofMimeType", "proofStatus", "createdAt"
             ])
+            && request.resource.data.declaredListerType in ["owner", "broker"]
             && request.resource.data.recordId is string
             && request.resource.data.recordId.size() > 0
             && request.resource.data.mapPin is string
             && request.resource.data.mapPin.size() > 0
+            && request.resource.data.mapPin.size() <= 2000
+            && request.resource.data.proofFileId is string
+            && request.resource.data.proofFileId.size() > 0
+            && request.resource.data.proofFilePath is string
+            && request.resource.data.proofFilePath.matches("^/private/property-proofs/.+")
+            && request.resource.data.proofFileSize is number
+            && request.resource.data.proofFileSize > 0
+            && request.resource.data.proofFileSize <= 8 * 1024 * 1024
+            && request.resource.data.proofMimeType in ["image/jpeg", "image/png", "image/webp"]
+            && request.resource.data.proofStatus == "pending"
+            && request.resource.data.createdAt == request.time
+          )
+          || (
+            request.resource.data.recordType == "website_seller_property"
+            && recordId.matches("^website_seller_[A-Za-z0-9]+$")
+            && request.resource.data.keys().hasOnly([
+              "recordType", "recordId", "declaredListerType", "createdBy", "createdByName",
+              "contactEmail", "mapPin", "proofFileId", "proofFilePath",
+              "proofFileSize", "proofMimeType", "proofStatus", "createdAt"
+            ])
+            && request.resource.data.keys().hasAll([
+              "recordType", "recordId", "declaredListerType", "createdBy", "createdByName",
+              "contactEmail", "mapPin", "proofFileId", "proofFilePath",
+              "proofFileSize", "proofMimeType", "proofStatus", "createdAt"
+            ])
+            && request.resource.data.recordId is string
+            && request.resource.data.recordId == recordId
+            && request.resource.data.declaredListerType in ["owner", "broker"]
+            && request.resource.data.createdBy == request.auth.uid
+            && request.resource.data.createdByName is string
+            && request.resource.data.contactEmail is string
+            && request.resource.data.mapPin is string
             && request.resource.data.mapPin.size() <= 2000
             && request.resource.data.proofFileId is string
             && request.resource.data.proofFileId.size() > 0
@@ -848,7 +880,8 @@ service cloud.firestore {
     match /marketplacePrivate/{recordId} {
       allow read: if isAdmin();
       allow create: if isAdmin()
-        || (isApprovedCRM() && validMarketplacePrivateCreate(recordId));
+        || ((isApprovedCRM() || isApprovedPropertyUploader())
+          && validMarketplacePrivateCreate(recordId));
       allow update, delete: if isAdmin();
     }
 
@@ -899,12 +932,13 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
-    // Only the fixed Owner may read or update the social delivery queue.
+        // Owner-only social publishing queue and delivery receipts.
+    // External API credentials stay in Cloudflare Worker secrets.
     match /socialPublishing/{propertyId} {
       allow read, write: if isAdmin();
     }
 
-    // DENY EVERYTHING ELSE
+// DENY EVERYTHING ELSE
     match /{document=**} {
       allow read, write: if false;
     }
