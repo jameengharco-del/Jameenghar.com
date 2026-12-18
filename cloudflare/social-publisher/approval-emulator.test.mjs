@@ -109,7 +109,7 @@ test("automatic publishing preflights, claims once and rejects changed consent w
     if (url.hostname === "identitytoolkit.googleapis.com") return Response.json({ users: [{ localId: ownerUid }] });
     if (url.hostname === "firestore.googleapis.com") {
       const response = await originalFetch("http://" + process.env.FIRESTORE_EMULATOR_HOST + url.pathname + url.search, init);
-      if (init?.method === "PATCH" && !response.ok) patchFailure = response.status + ": " + (await response.clone().text()).slice(0, 700);
+      if (url.pathname.endsWith("/documents:commit") && !response.ok) patchFailure = response.status + ": " + (await response.clone().text()).slice(0, 700);
       return response;
     }
     if (url.hostname === "oauth2.googleapis.com") return Response.json({ access_token: "fake" });
