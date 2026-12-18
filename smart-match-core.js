@@ -45,21 +45,33 @@ function nearLocality(label, locality, city) {
   if (loc && parts.some(p => p === loc || p.length >= 4 && (" " + loc + " ").includes(" " + p + " "))) return true;
   return parts.length === 1 && !!town && parts[0] === town;
 }
-export function matchBuyerListing(demand, listing) {
+export function buyerListingEligible(demand, listing) {
   if (!demand || !listing || !["Buy", "Rent"].includes(demand.purpose)) return null;
   const rt = typeName(demand.propertyType), pt = typeName(listing.kind);
   if (!rt || !pt || (rt !== "other" && rt !== pt)) return null;
   if (demand.purpose !== listing.purpose || !(listing.price > 0 && listing.price <= demand.budget)) return null;
-  const nearby = nearLocality(demand.locationLabel, listing.locality, listing.city);
+  return true;
+}
+function distanceKm(lat1,lng1,lat2,lng2) {
+  const rad = n => n * Math.PI / 180;
+  const a = Math.sin(rad(lat2-lat1)/2)**2 + Math.cos(rad(lat1))*Math.cos(rad(lat2))*Math.sin(rad(lng2-lng1)/2)**2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0,1-a)));
+}
+export function matchBuyerListing(demand, listing, point = null) {
+  if (!buyerListingEligible(demand, listing)) return null;
+  const rt = typeName(demand.propertyType), pt = typeName(listing.kind);
+  const hasCell = Number.isInteger(demand.latCell) && Number.isInteger(demand.lngCell);
+  const km = point && hasCell ? distanceKm(demand.latCell/100,demand.lngCell/100,point.lat,point.lng) : null;
+  const nearby = km == null ? nearLocality(demand.locationLabel, listing.locality, listing.city) : km <= 5;
   if (!nearby) return null;
   const targetArea = squareFeet(Number(demand.size), demand.sizeUnit), area = listingArea(listing.area);
   const result = scorePair({
     propertyType: rt, budgetMin: 0, budgetMax: demand.budget,
-    areaMin: (targetArea || 0) * .75, areaMax: (targetArea || 0) * 1.25, areaUnit: "sq ft",
-    transactionType: demand.purpose.toLowerCase(), facing: "", roadWidth: ""
+    areaMin: targetArea ? targetArea * .75 : 1, areaMax: targetArea ? targetArea * 1.25 : 0, areaUnit: "sq ft",
+    transactionType: demand.purpose.toLowerCase(), facing: "", roadWidth: "", preferredRadiusKm: 5
   }, {
     propertyType: pt, askingPrice: listing.price, area: area || 0, areaUnit: "sq ft",
     transactionType: listing.purpose === "Rent" ? "rent" : "sale"
-  }, null, nearby);
-  return {score: result.score, areaMatched: !!targetArea && !!area && area >= targetArea * .75 && area <= targetArea * 1.25};
+  }, km, nearby);
+  return {score: result.score, distanceKm: km, areaMatched: !!targetArea && !!area && area >= targetArea * .75 && area <= targetArea * 1.25};
 }
