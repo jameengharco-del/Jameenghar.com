@@ -426,9 +426,17 @@ const starterListings = [
  {id:6, purpose:"Rent",kind:"Commercial",price:35000,title:"Road-facing commercial space",location:"Tonk Road, Jaipur",beds:"Shop / Office",area:"600 sq ft",tag:"Business"}
 ];
 let mode = "Buy", activeFilter = "All";
+const requestedProperty=new URLSearchParams(location.search).get("property")||"";
+const linkedPropertyId=/^smart_[A-Za-z0-9_-]{1,140}$/.test(requestedProperty)?requestedProperty:"";
+if(linkedPropertyId){
+ const notice=document.createElement("p"),link=document.createElement("a");
+ link.href="/#properties";link.textContent="View all listings";notice.append("Viewing linked property · ",link);
+ document.querySelector("#propertyCards").before(notice);
+}
+
 const $ = s => document.querySelector(s);
 const formatPrice = (n,purpose) => purpose==="Rent" ? "₹"+Number(n).toLocaleString("en-IN")+"/month" : Number(n)>=10000000 ? "₹"+(Number(n)/10000000).toFixed(2).replace(/\.00$/,"")+" Cr" : "₹"+(Number(n)/100000).toFixed(1).replace(/\.0$/,"")+" lakh";
-function getListings(){return [...starterListings,...remoteListings]}
+function getListings(){const all=[...starterListings,...remoteListings];return linkedPropertyId?all.filter(p=>p.id===linkedPropertyId):all}
 function renderListings(){
  const city=$("#city").value.trim().toLowerCase(), kind=$("#kind").value, budget=$("#budget").value;
  const cards=getListings().filter(p=>(mode==="Sell" ? true : p.purpose===mode) && (activeFilter==="All"||p.kind===activeFilter) && (!city||(p.location+" "+p.title).toLowerCase().includes(city)) && (kind==="Any property"||p.kind===kind) && (!budget||(p.price>=Number(budget.split("-")[0])&&p.price<=Number(budget.split("-")[1]))));
@@ -444,6 +452,10 @@ async function loadPublishedProperties(){
  try{
    const snap=await getDocs(query(collection(db,"properties"),where("isPublished","==",true)));
    remoteListings=snap.docs.map(d=>{const x=d.data();const rawPurpose=String(x.purpose||x.transactionType||"Buy").toLowerCase();const purpose=(rawPurpose.includes("rent")||rawPurpose.includes("lease"))?"Rent":"Buy";const rawKind=String(x.propertyType||x.kind||x.category||"Other");const kindMap={plot:"Plot / Land",land:"Plot / Land",residential:"Apartment / Flat",flat:"Apartment / Flat",apartment:"Apartment / Flat",house:"Independent House",villa:"Villa",commercial:"Commercial"};const kind=kindMap[rawKind.toLowerCase()]||rawKind;const locality=x.locality||x.city||x.propertyLocation||"Jaipur";return {id:d.id,purpose,kind,price:Number(x.price||0),title:x.title||kind+" in "+locality,location:[x.locality,x.city].filter(Boolean).join(", ")||locality,beds:x.beds||"—",area:x.areaGaj?x.areaGaj+" gaj":(x.area||"Details on request"),tag:"Verified listing"};});
+   if(linkedPropertyId){
+    const linked=remoteListings.find(p=>p.id===linkedPropertyId);
+    if(linked){mode=linked.purpose;document.querySelectorAll("[data-mode]").forEach(b=>b.classList.toggle("active",b.dataset.mode===mode));}
+   }
  }catch(error){console.error("Published property load failed:",error);}
  renderListings();
 }

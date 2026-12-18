@@ -1,0 +1,36 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "jameenghar-social-publisher-preview",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-17",
+  "workers_dev": true,
+  "preview_urls": true,
+  "keep_vars": true,
+  "vars": {
+    "FIREBASE_PROJECT_ID": "jameenghar-ffdfd",
+    "FIREBASE_API_KEY": "AIzaSyCLqBPwR6LfBHRe-pplNaRvztujCEOy2l8",
+    "META_PAGE_ID": "1467068986494076",
+    "META_INSTAGRAM_USER_ID": "17841430214352696",
+    "LINKEDIN_ORGANIZATION_ID": "144259707",
+    "LINKEDIN_VERSION": "202611",
+    "YOUTUBE_CLIENT_ID": "554797022939-apld3kc4kcqnmhqkvspd5aq2uqbaqn38.apps.googleusercontent.com",
+    "YOUTUBE_CHANNEL_ID": "UCImzmjXbk7Rs961VD1aTGqA",
+    "PUBLISHING_ENABLED": "false",
+    "ENVIRONMENT": "preview"
+  },
+  "previews": {
+    "vars": {
+      "FIREBASE_PROJECT_ID": "jameenghar-ffdfd",
+      "FIREBASE_API_KEY": "AIzaSyCLqBPwR6LfBHRe-pplNaRvztujCEOy2l8",
+      "META_PAGE_ID": "1467068986494076",
+      "META_INSTAGRAM_USER_ID": "17841430214352696",
+      "LINKEDIN_ORGANIZATION_ID": "144259707",
+      "LINKEDIN_VERSION": "202611",
+      "YOUTUBE_CLIENT_ID": "554797022939-apld3kc4kcqnmhqkvspd5aq2uqbaqn38.apps.googleusercontent.com",
+      "YOUTUBE_CHANNEL_ID": "UCImzmjXbk7Rs961VD1aTGqA",
+      "ENVIRONMENT": "preview",
+      "PUBLISHING_ENABLED": "false"
+    }
+  }
+}
+
