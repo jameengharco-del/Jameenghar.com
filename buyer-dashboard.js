@@ -1,0 +1,92 @@
+import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
+import {getAuth, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, reload} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
+import {getFirestore, collection, query, where, getDocs} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
+import {matchBuyerListing} from "./smart-match-core.js";
+
+export function initBuyerDashboard(config, options) {
+  const app = initializeApp(config, "visitor-demand"), auth = getAuth(app), db = getFirestore(app);
+  const $ = id => document.getElementById(id);
+  const {buyerMode, getListings, changeView, listingsLoaded} = options;
+  const nav = $("buyerNav"), bar = $("buyerBar"), intro = $("buyerIntro"), summary = $("buyerSummary");
+  let demand = null, planet = false, generation = 0;
+  const dialog = document.createElement("dialog");
+  dialog.className = "buyer-dialog";
+  dialog.innerHTML = `<button class="close-login" type="button" aria-label="Close">✕</button>
+    <h2>Buyer Login</h2><p>Sign in with the email and password used for your property requirement.</p>
+    <form><label for="buyerLoginEmail">Email</label><input id="buyerLoginEmail" type="email" autocomplete="email" required>
+    <label for="buyerLoginPassword">Password</label><input id="buyerLoginPassword" type="password" autocomplete="current-password" required>
+    <div class="actions"><button class="btn btn-primary" type="submit">Sign in</button>
+    <button class="btn btn-outline" type="button" data-reset>Reset password</button></div></form>
+    <p data-login-status role="status" aria-live="polite"></p><a class="link" data-create>Submit a new requirement →</a>`;
+  document.body.append(dialog);
+  const status = dialog.querySelector("[data-login-status]"), form = dialog.querySelector("form");
+  const show = message => { status.textContent = message || ""; if (!dialog.open) dialog.showModal(); };
+  dialog.querySelector(".close-login").onclick = () => dialog.close();
+  dialog.querySelector("[data-create]").href = new URL("./?startBuyer=1", location.href).href;
+  dialog.querySelector("[data-reset]").onclick = async () => {
+    const email = $("buyerLoginEmail").value.trim();
+    if (!email) { status.textContent = "Enter your email first."; return; }
+    try { await sendPasswordResetEmail(auth, email); status.textContent = "If the account exists, a reset email has been sent."; }
+    catch { status.textContent = "Could not request a reset. Please try again."; }
+  };
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const button = form.querySelector('[type="submit"]'); button.disabled = true;
+    try {
+      const {user} = await signInWithEmailAndPassword(auth, $("buyerLoginEmail").value.trim(), $("buyerLoginPassword").value);
+      await reload(user); await user.getIdToken(true);
+      if (!user.emailVerified) { status.textContent = "Verify your email first using the link sent to you."; return; }
+      $("buyerLoginPassword").value = "";
+      dialog.close();
+      location.assign(new URL("./?buyer=1&planet=1", location.href).href);
+    } catch { status.textContent = "Could not sign in. Check your email and password."; }
+    finally { button.disabled = false; }
+  };
+  nav.onclick = () => {
+    if (auth.currentUser?.emailVerified) location.assign(new URL("./?buyer=1", location.href).href);
+    else show();
+  };
+  function renderView() {
+    if (!buyerMode || !demand) return;
+    const matches = new Map();
+    if (planet) for (const listing of getListings()) {
+      const match = matchBuyerListing(demand, listing);
+      if (match) matches.set(listing.id, match);
+    }
+    changeView(planet, matches);
+    $("buyerAll").setAttribute("aria-pressed", String(!planet));
+    $("buyerPlanet").setAttribute("aria-pressed", String(planet));
+    summary.textContent = planet
+      ? "My Planet · " + demand.purpose + " · " + demand.propertyType + " · Near " + demand.locationLabel +
+        " · Budget ₹" + Number(demand.budget).toLocaleString("en-IN") +
+        (listingsLoaded() ? " · " + matches.size + " matching properties" : " · Loading properties…")
+      : "All published properties · Browse and enquire as a buyer.";
+  }
+  $("buyerAll").onclick = () => { planet = false; renderView(); };
+  $("buyerPlanet").onclick = () => { planet = true; renderView(); };
+  document.addEventListener("buyer-listings-ready", renderView);
+  $("buyerSignOut").onclick = async () => { await signOut(auth); location.assign(new URL("./", location.href).href); };
+  onAuthStateChanged(auth, async user => {
+    const current = ++generation;
+    nav.textContent = user?.emailVerified ? "Buyer Dashboard" : "Buyer Login";
+    if (!buyerMode) return;
+    bar.hidden = true; intro.hidden = true; demand = null;
+    if (!user?.emailVerified) { show("Sign in with your verified buyer account."); return; }
+    try {
+      const snapshot = await getDocs(query(collection(db, "marketDemands"),
+        where("source", "==", "visitor"), where("creatorUid", "==", user.uid), where("verification", "==", "email")));
+      if (current !== generation) return;
+      const rows = snapshot.docs.map(d => d.data()).sort((a,b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+      if (!rows.length) { show("No verified requirement found. Submit a requirement to create your Buyer Dashboard."); return; }
+      demand = rows[0]; planet = new URLSearchParams(location.search).get("planet") === "1";
+      $("buyerGreeting").textContent = "Buyer Dashboard · " + demand.creatorName;
+      bar.hidden = false; intro.hidden = false; nav.hidden = true;
+      document.body.classList.remove("buyer-pending"); document.body.classList.add("buyer-active");
+      renderView();
+    } catch (error) {
+      if (current !== generation) return;
+      console.error("Buyer requirement could not be loaded", error);
+      show("Your dashboard could not load. Please try again later.");
+    }
+  });
+}
