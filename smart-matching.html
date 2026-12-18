@@ -398,6 +398,75 @@ function selectedSocialChannels(){
  const map={facebook:"socialFacebook",instagram:"socialInstagram",youtube:"socialYoutube",linkedin:"socialLinkedin"};
  return Object.entries(map).filter(([key,id])=>$(id)?.checked).map(([key])=>key);
 }
+const SOCIAL_WORKER="https://jameenghar-social-publisher-preview.jameenghar-co.workers.dev";
+const LOCAL_RENDERER="http://127.0.0.1:8765";
+const readinessButton=document.createElement("button"),readinessResult=document.createElement("p");
+readinessButton.type="button";readinessButton.textContent="Check platform connections";
+readinessResult.className="hint";
+readinessButton.onclick=async()=>{
+ readinessButton.disabled=true;readinessResult.textContent="Checking connections…";
+ try{
+  const headers={Authorization:"Bearer "+await currentUser.getIdToken(),"Content-Type":"application/json"};
+  const results=await Promise.all(["/meta/instagram/readiness","/connectors/readiness"].map(async path=>{
+   const response=await fetch(SOCIAL_WORKER+path,{method:"POST",headers});return response.json();
+  }));
+  const [meta,other]=results;
+  const status=x=>x?.ok?"Verified":(x?.missing||x?.missingPermissions||[]).length?
+   "Missing: "+(x.missing||x.missingPermissions).join(", "):(x?.reason||x?.status||x?.error||"Unverified");
+  readinessResult.textContent="Facebook / Instagram: "+status(meta)+" · YouTube: "+status(other.connectors?.youtube||other)+
+   " · LinkedIn: "+status(other.connectors?.linkedin||other);
+ }catch(e){readinessResult.textContent=e.message;}finally{readinessButton.disabled=false;}
+};
+$("socialDeliveryQueue").before(readinessButton,readinessResult);
+async function verifySocialJob(id){
+ const res=await fetch(SOCIAL_WORKER+"/verify-approved",{method:"POST",
+  headers:{Authorization:"Bearer "+await currentUser.getIdToken(),"Content-Type":"application/json"},
+  body:JSON.stringify({marketplacePropertyId:id})});
+ const data=await res.json();
+ if(!res.ok||data.status!=="approved_job_verified")throw new Error(data.reason||data.error||"Owner approval verification failed.");
+ return data;
+}
+function addLocalRenderControls(card,item,detail){
+ const button=document.createElement("button");button.type="button";button.textContent="Render on this Mac";
+ const message=document.createElement("p");message.className="hint";
+ button.onclick=async()=>{
+  button.disabled=true;message.textContent="Verifying approval and rendering locally. Keep JameenGhar Renderer open.";
+  try{
+   const verified=await verifySocialJob(item.id);
+   const response=await fetch(LOCAL_RENDERER+"/render-approved",{method:"POST",
+    headers:{"Content-Type":"application/json"},body:JSON.stringify(verified)});
+   const job=await response.json();
+   if(!response.ok)throw new Error(job.error||"Local rendering failed.");
+   if(job.propertyId!==item.id||job.sourceVideoUrl!==verified.sourceVideoUrl)throw new Error("Rendered source did not match.");
+   const preview=document.createElement("a");preview.href=LOCAL_RENDERER+"/preview/"+job.jobId;
+   preview.target="_blank";preview.rel="noopener noreferrer";preview.textContent="Review rendered video";
+   const label=document.createElement("label"),check=document.createElement("input");check.type="checkbox";check.style.width="auto";
+   label.append(check," I reviewed the video and confirm it contains no private details.");
+   const upload=document.createElement("button");upload.type="button";upload.textContent="Save reviewed video to queue";upload.disabled=true;
+   check.onchange=()=>{upload.disabled=!check.checked;};
+   upload.onclick=async()=>{
+    if(!check.checked)return;
+    upload.disabled=true;message.textContent="Rechecking approval and saving the reviewed video…";
+    try{
+     const fresh=await verifySocialJob(item.id);
+     if(fresh.sourceVideoUrl!==job.sourceVideoUrl||fresh.propertyId!==verified.propertyId)throw new Error("The approved source changed. Render again.");
+     const fileResponse=await fetch(LOCAL_RENDERER+"/render-file/"+job.jobId);
+     if(!fileResponse.ok)throw new Error("Local video is unavailable. Render again.");
+     const file=new File([await fileResponse.blob()],"rendered.mp4",{type:"video/mp4"});
+     const saved=await uploadPublicFile(file,"/smart-matching/properties/videos");
+     if(!/^https:\/\/ik\.imagekit\.io\//.test(saved.url))throw new Error("Invalid media URL.");
+     await updateDoc(doc(db,"socialPublishing",item.id),{productionStatus:"rendered",audioStatus:"ai_voiceover_generated",
+      renderedVideoUrl:saved.url,renderedFromSourceVideoUrl:job.sourceVideoUrl,privacyReviewStatus:"approved",
+      renderedAt:serverTimestamp(),updatedAt:serverTimestamp()});
+     await loadSocialDeliveryQueue();
+    }catch(e){message.textContent=e.message;upload.disabled=false;}
+   };
+   button.remove();message.textContent="Render complete. Review the full video before saving it.";
+   card.append(preview,label,upload);
+  }catch(e){message.textContent=e.message+" Make sure JameenGhar Renderer is open on this Mac.";button.disabled=false;}
+ };
+ card.append(button,message);
+}
 async function loadSocialDeliveryQueue(){
  const root=$("socialDeliveryQueue");if(!root)return;
  root.textContent="Loading social delivery status…";
@@ -412,7 +481,9 @@ async function loadSocialDeliveryQueue(){
    const detail=document.createElement("p");detail.className="hint";
    const channels=d.channels||{};
    detail.textContent="Video production: "+(d.productionStatus||"not started")+" · AI voice-over: "+(d.audioStatus||"pending")+" · "+Object.keys(labels).map(k=>labels[k]+": "+(channels[k]?.status||"not selected")).join(" · ");
-   card.append(detail);root.append(card);
+   card.append(detail);
+   if(d.productionStatus==="awaiting_renderer"&&(d.selectedChannels||[]).length)addLocalRenderControls(card,item,detail);
+   root.append(card);
   });
  }catch(e){root.textContent="Could not load social delivery status: "+e.message;}
 }

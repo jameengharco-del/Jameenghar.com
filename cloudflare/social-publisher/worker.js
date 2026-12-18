@@ -11,6 +11,8 @@
  * Never put platform tokens in source control or browser code.
  */
 
+import { publishYouTube, publishLinkedIn, publishMetaFacebook, publishMetaInstagram } from "./platform-adapters.js";
+
 const JSON_HEADERS = {
   "content-type": "application/json; charset=utf-8",
   "cache-control": "no-store"
@@ -448,16 +450,105 @@ async function verifyApprovedJob(request, env) {
   }
 }
 
+const PUBLISHERS = {
+  facebook: publishMetaFacebook, instagram: publishMetaInstagram,
+  youtube: publishYouTube, linkedin: publishLinkedIn
+};
+
+async function updateChannel(env, id, token, updateTime, platform, channel) {
+  const url = new URL("https://firestore.googleapis.com/v1/projects/" +
+    encodeURIComponent(env.FIREBASE_PROJECT_ID) + "/databases/(default)/documents/socialPublishing/" + encodeURIComponent(id));
+  url.searchParams.append("updateMask.fieldPaths", "channels." + platform);
+  url.searchParams.append("updateMask.fieldPaths", "updatedAt");
+  url.searchParams.set("currentDocument.updateTime", updateTime);
+  const fields = Object.fromEntries(Object.entries(channel).map(([key, value]) =>
+    [key, typeof value === "number" ? { integerValue: String(value) } : { stringValue: String(value) }]));
+  const response = await fetch(url, {
+    method: "PATCH", headers: { authorization: "Bearer " + token, "content-type": "application/json" },
+    body: JSON.stringify({ fields: {
+      channels: { mapValue: { fields: { [platform]: { mapValue: { fields } } } } },
+      updatedAt: { timestampValue: new Date().toISOString() }
+    } })
+  });
+  if (!response.ok) throw new Error("Queue update failed (" + response.status + ").");
+  return response.json();
+}
+
+async function publishApproved(request, env) {
+  if (String(env.PUBLISHING_ENABLED).toLowerCase() !== "true") {
+    return json({ ok: false, status: "publishing_disabled" }, 423);
+  }
+  let body;
+  try { body = await request.clone().json(); } catch { return json({ error: "Invalid JSON." }, 400); }
+  const platform = body?.platform;
+  if (!Object.hasOwn(PUBLISHERS, platform)) return json({ error: "Invalid platform." }, 400);
+  const verification = await verifyApprovedJob(request.clone(), env);
+  if (!verification.ok) return verification;
+  const approved = await verification.json();
+  const id = approved.marketplacePropertyId;
+  const token = (request.headers.get("authorization") || "").slice(7);
+  let claim;
+  try {
+    const social = await readFirestoreDocument(env.FIREBASE_PROJECT_ID, "socialPublishing/" + id, token, "social queue record");
+    const j = decodeFirestoreMap(social?.fields || {});
+    const channel = j.channels?.[platform];
+    if (!social?.updateTime || !j.selectedChannels?.includes(platform) ||
+        j.productionStatus !== "rendered" || j.audioStatus !== "ai_voiceover_generated" ||
+        j.privacyReviewStatus !== "approved" || j.renderedFromSourceVideoUrl !== approved.sourceVideoUrl ||
+        !isImageKitUrl(j.renderedVideoUrl) || !["awaiting_render", "ready"].includes(channel?.status)) {
+      return json({ ok: false, status: "blocked", reason: "Reviewed media and an available selected channel are required." }, 409);
+    }
+    let ready;
+    if (platform === "youtube") ready = await verifyYouTubeReadiness(env);
+    else if (platform === "linkedin") ready = await verifyLinkedInReadiness(env);
+    else ready = await (await verifyMetaInstagramReadiness(request.clone(), env)).json();
+    if (!ready.ok) return json({ ok: false, status: "connector_not_ready", connector: ready }, 409);
+    const attempt = { status: "publishing", attemptId: crypto.randomUUID(), attemptCount: Number(channel.attemptCount || 0) + 1 };
+    claim = await updateChannel(env, id, token, social.updateTime, platform, attempt);
+    const facts = approved.publicData || {};
+    const title = [facts.propertyType || "Property", facts.city].filter(Boolean).join(" in ").slice(0, 100);
+    const propertyUrl = "https://jameenghar.com/?property=" + encodeURIComponent(approved.propertyId) + "#properties";
+    const description = [title, ...["transactionType", "locality", "area", "price"].map(k =>
+      facts[k] === undefined ? "" : String(facts[k])), propertyUrl].filter(Boolean).join(" · ").slice(0, 2200);
+    const result = await PUBLISHERS[platform](env, { videoUrl: j.renderedVideoUrl, title, description });
+    await updateChannel(env, id, token, claim.updateTime, platform, {
+      ...attempt, status: "published", postId: String(result.id), ...(result.url ? { url: result.url } : {})
+    });
+    return json({ ok: true, status: "published", result });
+  } catch {
+    // A provider may have accepted the post before a response was received.
+    // Never automatically retry an uncertain delivery.
+    if (claim?.updateTime) {
+      try { await updateChannel(env, id, token, claim.updateTime, platform, { status: "delivery_unknown" }); } catch {}
+      return json({ ok: false, status: "delivery_unknown", reason: "Check the platform before retrying." }, 502);
+    }
+    return json({ ok: false, status: "blocked", reason: "Queue could not be claimed. Refresh and check approval." }, 409);
+  }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+
+    if (url.pathname === "/publish-approved") {
+      const origin = request.headers.get("origin") || "";
+      if (request.method === "OPTIONS") {
+        if (origin !== OWNER_APP_ORIGIN) return json({ error: "Origin not allowed." }, 403);
+        return new Response(null, { status: 204, headers: {
+          "access-control-allow-origin": OWNER_APP_ORIGIN,
+          "access-control-allow-methods": "POST, OPTIONS",
+          "access-control-allow-headers": "authorization, content-type", "vary": "Origin"
+        } });
+      }
+      if (request.method === "POST") return ownerVerificationCors(await publishApproved(request, env), origin);
+    }
 
     if (request.method === "GET" && url.pathname === "/health") {
       return json({
         ok: true,
         service: "jameenghar-social-publisher",
-        mode: "preflight-only",
-        publishingEnabled: false
+        mode: String(env.PUBLISHING_ENABLED).toLowerCase() === "true" ? "publishing-enabled" : "preflight-only",
+        publishingEnabled: String(env.PUBLISHING_ENABLED).toLowerCase() === "true"
       });
     }
 

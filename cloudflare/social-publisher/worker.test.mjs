@@ -1,9 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 
-const source = await readFile(new URL("./worker.js", import.meta.url), "utf8");
-const { default: worker } = await import("data:text/javascript;base64," + Buffer.from(source).toString("base64"));
+import worker from "./worker.js";
 
 const env = { SOCIAL_PUBLISHER_SECRET: "test-secret-for-local-tests" };
 const call = (path, { method = "GET", token, body } = {}) => worker.fetch(
@@ -607,4 +605,9 @@ test("connector readiness verifies the configured YouTube channel and LinkedIn o
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test("publishing endpoint is disabled by default", async () => {
+  const response = await call("/publish-approved", { method: "POST", body: { platform: "facebook" } });
+  assert.equal(response.status, 423);
 });

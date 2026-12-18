@@ -74,7 +74,7 @@ async function publishYouTube(env, item, fetchFn = fetch) {
   });
   if (!init.ok) throw new Error("YouTube upload session could not be created (" + init.status + ").");
   const uploadUrl = init.headers.get("location");
-  if (!uploadUrl || new URL(uploadUrl).origin !== "https://youtube.googleapis.com") {
+  if (!uploadUrl || !["https://youtube.googleapis.com", "https://www.googleapis.com"].includes(new URL(uploadUrl).origin)) {
     throw new Error("YouTube returned an invalid upload session.");
   }
   const uploaded = await responseJson(await fetchFn(uploadUrl, { method: "PUT", headers: {
@@ -104,11 +104,13 @@ async function publishLinkedIn(env, item, fetchFn = fetch) {
   if (!upload?.video || !Array.isArray(upload.uploadInstructions) || !upload.uploadInstructions.length) {
     throw new Error("LinkedIn did not return video upload instructions.");
   }
+  const partIds = [];
+  let nextByte = 0;
   for (const instruction of upload.uploadInstructions) {
     const start = Number(instruction.firstByte), end = Number(instruction.lastByte);
     const target = new URL(instruction.uploadUrl);
     if (target.protocol !== "https:" || !["www.linkedin.com", "linkedin.com"].includes(target.hostname) ||
-        !Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || end < start || end >= media.length) {
+        !Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start !== nextByte || end < start || end >= media.length) {
       throw new Error("LinkedIn returned invalid upload instructions.");
     }
     const part = media.bytes.slice(start, end + 1);
@@ -117,9 +119,14 @@ async function publishLinkedIn(env, item, fetchFn = fetch) {
       "content-range": "bytes " + start + "-" + end + "/" + media.length
     }, body: part });
     if (!sent.ok) throw new Error("LinkedIn video chunk upload failed (" + sent.status + ").");
+    const etag = sent.headers.get("etag");
+    if (etag) partIds.push(etag.replace(/^"|"$/g, ""));
+    else if (upload.uploadInstructions.length > 1) throw new Error("LinkedIn did not return a part ID.");
+    nextByte = end + 1;
   }
+  if (nextByte !== media.length) throw new Error("LinkedIn upload instructions did not cover the video.");
   await responseJson(await fetchFn("https://api.linkedin.com/rest/videos?action=finalizeUpload", {
-    method: "POST", headers, body: JSON.stringify({ finalizeUploadRequest: { video: upload.video } })
+    method: "POST", headers, body: JSON.stringify({ finalizeUploadRequest: { video: upload.video, ...(upload.uploadToken ? { uploadToken: upload.uploadToken } : {}), ...(partIds.length ? { uploadedPartIds: partIds } : {}) } })
   }), "LinkedIn video finalization");
   const postResponse = await fetchFn("https://api.linkedin.com/rest/posts", {
     method: "POST", headers, body: JSON.stringify({ author: "urn:li:organization:" + env.LINKEDIN_ORGANIZATION_ID,

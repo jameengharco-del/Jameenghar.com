@@ -90,6 +90,7 @@ def main():
     parser.add_argument("--logo", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--voice", default="af_sarah")
+    parser.add_argument("--max-size-mb", type=float, help="Target size for upload, in MiB")
     args = parser.parse_args()
     url = urlparse(args.property_url)
     if url.scheme != "https" or url.hostname not in ("jameenghar.com", "www.jameenghar.com") or url.username or url.password:
@@ -121,11 +122,17 @@ def main():
                    "pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=0x101820,setsar=1[base];"
                    "[base][2:v]overlay=0:0,format=yuv420p[out]")
         args.output.parent.mkdir(parents=True, exist_ok=True)
+        video_options = ["-crf", "23"]
+        if args.max_size_mb is not None:
+            if not 1 <= args.max_size_mb <= 64:
+                raise ValueError("Maximum size must be between 1 and 64 MiB.")
+            bitrate = min(5_000_000, int(args.max_size_mb * 1024 * 1024 * 8 / duration * 0.88 - 128_000))
+            video_options = ["-b:v", str(bitrate), "-maxrate", str(int(bitrate * 1.1)), "-bufsize", str(bitrate * 2)]
         subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin", "-n",
                         "-i", str(args.source), "-i", str(speech), "-loop", "1", "-i", str(overlay),
                         "-filter_complex", filters, "-map", "[out]", "-map", "1:a",
                         "-af", "apad", "-t", str(duration), "-r", "30", "-c:v", "libx264",
-                        "-preset", "fast", "-crf", "23", "-c:a", "aac", "-b:a", "128k",
+                        "-preset", "fast", *video_options, "-c:a", "aac", "-b:a", "128k",
                         "-movflags", "+faststart", str(args.output)], check=True)
     output_duration, output_info = media_info(ffmpeg, args.output)
     if "1080x1920" not in output_info or "Audio:" not in output_info or "h264" not in output_info:

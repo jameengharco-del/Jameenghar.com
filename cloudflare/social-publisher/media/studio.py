@@ -12,15 +12,41 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
+import bridge
 
 BASE = Path(__file__).resolve().parent
 RENDERS = BASE / "renders"
 TOKEN = secrets.token_urlsafe(32)
 MAX_BYTES = 100 * 1024 * 1024
 FIELDS = ("propertyType", "transactionType", "city", "locality", "area", "price", "facing", "roadWidth")
+OWNER_ORIGIN = "https://jameenghar.com"
 
 
 class Handler(BaseHTTPRequestHandler):
+    def api_response(self, data, status=200):
+        body = json.dumps(data).encode()
+        self.send_response(status)
+        if self.headers.get("Origin") == OWNER_ORIGIN:
+            self.send_header("Access-Control-Allow-Origin", OWNER_ORIGIN)
+            self.send_header("Vary", "Origin")
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_OPTIONS(self):
+        allowed = self.path == "/render-approved" or self.path.startswith("/render-file/")
+        if not self.valid_host() or self.headers.get("Origin") != OWNER_ORIGIN or not allowed:
+            return self.api_response({"error": "Origin not allowed."}, 403)
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Origin", OWNER_ORIGIN)
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "content-type")
+        self.send_header("Access-Control-Allow-Private-Network", "true")
+        self.send_header("Vary", "Origin")
+        self.end_headers()
+
     def send_page(self, body, status=200):
         data = ("<!doctype html><html lang='en'><meta charset='utf-8'>"
                 "<meta name='viewport' content='width=device-width,initial-scale=1'>"
@@ -44,6 +70,43 @@ class Handler(BaseHTTPRequestHandler):
         if not self.valid_host():
             return self.send_page("Invalid host.", 403)
         path = urlparse(self.path).path
+        if path.startswith("/render-file/"):
+            if self.headers.get("Origin") != OWNER_ORIGIN:
+                return self.api_response({"error": "Origin not allowed."}, 403)
+            job = path.removeprefix("/render-file/")
+            try:
+                data = bridge.render_file(job)
+            except (ValueError, OSError):
+                return self.api_response({"error": "Rendered video unavailable."}, 404)
+            self.send_response(200)
+            self.send_header("Access-Control-Allow-Origin", OWNER_ORIGIN)
+            self.send_header("Vary", "Origin")
+            self.send_header("Content-Type", "video/mp4")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        if path.startswith("/preview/") or path.startswith("/stream/"):
+            kind, job = path.strip("/").split("/", 1)
+            if job not in bridge.JOBS:
+                return self.send_page("Preview is no longer available. Render the job again.", 404)
+            if kind == "preview":
+                return self.send_page("<h1>Review rendered video</h1><p>Check the entire video for private details. "
+                                      "Return to Smart Matching to confirm the upload.</p>"
+                                      f"<video controls playsinline style='width:100%;max-height:70vh' src='/stream/{job}'></video>")
+            file = RENDERS / (job + ".mp4")
+            if not file.is_file():
+                return self.send_page("Video not found.", 404)
+            self.send_response(200)
+            self.send_header("Content-Type", "video/mp4")
+            self.send_header("Content-Length", str(file.stat().st_size))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.end_headers()
+            with file.open("rb") as stream:
+                shutil.copyfileobj(stream, self.wfile)
+            return
         if path.startswith("/download/"):
             name = path.removeprefix("/download/")
             if len(name) != 32 or any(c not in "0123456789abcdef" for c in name):
@@ -74,6 +137,18 @@ class Handler(BaseHTTPRequestHandler):
                        "<button type='submit'>Render video</button></form>")
 
     def do_POST(self):
+        if self.path == "/render-approved":
+            if not self.valid_host() or self.headers.get("Origin") != OWNER_ORIGIN:
+                return self.api_response({"error": "Origin not allowed."}, 403)
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+                if not 0 < size <= 65536:
+                    raise ValueError("Invalid request size.")
+                body = json.loads(self.rfile.read(size))
+                result = bridge.render_approved(body)
+                return self.api_response(result)
+            except (ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as error:
+                return self.api_response({"error": str(error)}, 400)
         if not self.valid_host() or self.path != "/":
             return self.send_page("Invalid request.", 403)
         try:
@@ -126,8 +201,9 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--no-open", action="store_true")
+    parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
-    server = HTTPServer(("127.0.0.1", 0), Handler)
+    server = HTTPServer(("127.0.0.1", args.port), Handler)
     address = f"http://127.0.0.1:{server.server_port}/"
     print("JameenGhar Renderer: " + address, flush=True)
     print("Keep this window open while rendering. Press Control+C to stop.", flush=True)

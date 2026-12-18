@@ -7,7 +7,9 @@ removes the source audio and does not add music or new property footage.
 
 ## Render
 
-On Apple Silicon macOS, run `bash setup-mac.sh` once, then `./venv/bin/python studio.py`. The local form opens in your browser and saves completed videos in `renders/`. Keep the Terminal window open while rendering.
+On this Mac, double-click `outputs/JameenGhar Renderer.command` to open the
+local form. Keep its Terminal window open while rendering. The form runs
+on this Mac and saves completed videos in `renders/`.
 
 Run `./render --help` from this directory. For example, replace the paths and
 URL with an approved listing's actual values:
@@ -15,7 +17,7 @@ URL with an approved listing's actual values:
 ```sh
 ./render --source /path/to/original.mp4 --facts /path/to/public-facts.json \
   --property-url https://jameenghar.com/PROPERTY-PATH \
-  --logo logo.png --output /path/to/new-video.mp4
+  --logo ../social-publisher/jameenghar-logo.png --output /path/to/new-video.mp4
 ```
 
 The example facts file shows the accepted field names. Only provide facts
@@ -34,3 +36,17 @@ script does not upload or publish anything.
 Model files and the virtual environment stay on this Mac. Keep the upstream
 licenses and notices with any redistributed binaries. The bundled FFmpeg
 build enables GPL components.
+
+## Smart Matching review
+
+Start the local studio with `./venv/bin/python studio.py` and keep its window
+open. It listens on 127.0.0.1:8765 only. In the Owner workspace, use Check
+platform connections for read-only credential checks. For an approved listing,
+choose Render on this Mac, review the full video, then confirm the privacy
+review to save it to the social queue. The browser may request local network
+access. The local studio never receives Firebase or social tokens.
+
+The Worker publishing endpoint is disabled by default. Platform credentials
+belong in Cloudflare secrets. Enabling publishing requires verified provider
+access and a reviewed video. YouTube uploads through the adapter are private.
+If delivery is uncertain, check the platform before retrying.
