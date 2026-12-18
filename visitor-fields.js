@@ -1,4 +1,5 @@
-import {createDemandMap} from "./demand-map.js";
+import {createDemandMap} from "./demand-map.js?v=locality-1";
+import {attachLocalitySearch} from "./locality-search.js";
 
 export function mountVisitorFields(basics, place) {
   basics.innerHTML = `<div class="visitor-basics">
@@ -13,10 +14,11 @@ export function mountVisitorFields(basics, place) {
     <label>Amount unit<select data-budget-unit><option value="100000">Lakh ₹</option><option value="10000000">Crore ₹</option><option value="1">Rupees ₹</option></select></label></div>
   </div>`;
   place.innerHTML = `<div class="visitor-place">
-    <label>Preferred locality<input data-locality maxlength="60" placeholder="e.g. Vaishali Nagar, Jaipur" required></label>
+    <label>Preferred locality<input data-locality maxlength="60" placeholder="Type locality, e.g. Mansarovar" required></label>
     <div class="visitor-map-head"><span>Drop a nearby pin</span><div><button type="button" data-city-toggle>City</button> <button type="button" data-geo>◎ My location</button></div></div>
     <select data-city hidden aria-label="Move map to city"><option value="">Choose a city</option></select>
-    <div data-map></div><p class="demand-note" data-map-status>Tap the map to choose an approximate area.</p>
+    <div data-map></div><p class="demand-note" data-map-status>Search a locality, then drag the pin or tap nearby.</p>
+    <small class="locality-credit">Locality data by <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a></small>
   </div>`;
   const b = s => basics.querySelector(s), p = s => place.querySelector(s);
   const cities = {Jaipur:[26.9124,75.7873], Delhi:[28.6139,77.209], Gurugram:[28.4595,77.0266], Noida:[28.5355,77.391],
@@ -40,17 +42,22 @@ export function mountVisitorFields(basics, place) {
   function select(next) {
     cell = next;
     if (!cell) { p("[data-map-status]").textContent = "Tap the map to choose an approximate area."; return; }
-    p("[data-map-status]").textContent = "✓ Approximate area selected · " + (cell.latCell / 100).toFixed(2) + ", " + (cell.lngCell / 100).toFixed(2);
+    p("[data-map-status]").textContent = "✓ Nearby area selected. Only an approximate area (~1 km) is shared. Drag the pin to adjust.";
   }
   function showMap() {
     if (!map) map = createDemandMap(p("[data-map]"), {cell, initialZoom: 10, onSelect: select});
     else map.refresh();
   }
+  const search = attachLocalitySearch(p("[data-locality]"), {
+    onFocus(lat, lng, label) { showMap(); map.focusArea(lat, lng); p("[data-map-status]").textContent = "Near " + label + " · Drag the pin to adjust."; },
+    onClear() { if (map) map.clearSelection(); },
+    onMessage(message) { p("[data-map-status]").textContent = message; }
+  });
   p("[data-geo]").onclick = () => {
     if (!navigator.geolocation) { p("[data-map-status]").textContent = "Location unavailable. Tap the map instead."; return; }
     p("[data-map-status]").textContent = "Waiting for location permission…";
     navigator.geolocation.getCurrentPosition(pos => {
-      showMap(); map.select({latCell: Math.round(pos.coords.latitude * 100), lngCell: Math.round(pos.coords.longitude * 100)});
+      showMap(); map.focusArea(pos.coords.latitude, pos.coords.longitude, 14);
     }, () => { p("[data-map-status]").textContent = "Location unavailable. Tap the map instead."; }, {timeout: 10000, maximumAge: 60000});
   };
   function readBasics() {
@@ -68,6 +75,6 @@ export function mountVisitorFields(basics, place) {
   }, reset() {
     b("[data-type]").value = b("[data-size]").value = b("[data-budget]").value = p("[data-locality]").value = "";
     b("[data-purpose=Buy]").click(); b("[data-unit]").selectedIndex = 0;
-    if (map) map.destroy(); map = cell = null; p("[data-map-status]").textContent = "Tap the map to choose an approximate area.";
+    search.reset(); if (map) map.destroy(); map = cell = null; p("[data-map-status]").textContent = "Search a locality, then drag the pin or tap nearby.";
   }};
 }

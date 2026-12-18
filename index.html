@@ -50,7 +50,7 @@
     }
 
   </style>
-<link rel="stylesheet" href="demand.css">
+<link rel="stylesheet" href="demand.css?v=locality-1">
 </head>
 <body>
 <header>
@@ -391,7 +391,7 @@ $("#closeBuyerEnquiry").addEventListener("click",closeBuyerModal);$("#buyerEnqui
 $("#buyerEnquiryForm").addEventListener("submit",async e=>{e.preventDefault();const button=$("#buyerSubmit");button.disabled=true;button.textContent="Submitting...";try{await saveWebsiteLead({customerName:$("#buyerName").value,phone:$("#buyerPhone").value,email:$("#buyerEmail").value,enquiryType:"buyer",propertyTitle:selectedBuyerProperty?.title||"",propertyLocation:selectedBuyerProperty?.location||"",message:$("#buyerMessage").value||"Interested in this property."});e.target.reset();closeBuyerModal();alert("Thank you. Your property enquiry has been submitted successfully.");}catch(error){$("#buyerEnquiryMessage").textContent="Could not submit: "+error.message;}finally{button.disabled=false;button.textContent="Submit Enquiry";}});
 $("#homeLoanForm").addEventListener("submit",async e=>{e.preventDefault();const form=e.target;const button=form.querySelector('button[type="submit"]');const data=new FormData(form);button.disabled=true;button.textContent="Submitting...";$("#homeLoanMessage").textContent="Submitting your enquiry...";try{await saveWebsiteLead({customerName:String(data.get("name")||""),phone:String(data.get("mobile")||""),enquiryType:"home-loan",propertyLocation:String(data.get("city")||""),employmentType:String(data.get("employment")||""),message:"Home loan assistance requested."});form.reset();$("#homeLoanMessage").textContent="Thank you. Your home loan enquiry has been submitted.";}catch(error){$("#homeLoanMessage").textContent="Could not submit: "+error.message;}finally{button.disabled=false;button.textContent="Request Home Loan Assistance";}});
 $("#year").textContent=new Date().getFullYear();renderListings();loadPublishedProperties();
-import("./visitor-demand.js?v=dashboard-1").then(m=>m.initVisitorDemand(firebaseConfig)).catch(error=>console.error("Requirement form unavailable",error));
+import("./visitor-demand.js?v=locality-1").then(m=>m.initVisitorDemand(firebaseConfig)).catch(error=>console.error("Requirement form unavailable",error));
 </script>
 </body>
 </html>

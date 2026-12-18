@@ -1,4 +1,5 @@
-import {createDemandMap} from "./demand-map.js";
+import {createDemandMap} from "./demand-map.js?v=locality-1";
+import {attachLocalitySearch} from "./locality-search.js";
 
 export function mountDemandFields(root) {
   root.innerHTML = `<div class="demand-fields">
@@ -22,19 +23,23 @@ export function mountDemandFields(root) {
   let cell = null, map = null;
   function selected(value) {
     cell = value;
-    status.textContent = "Approximate pin selected · " + (cell.latCell / 100).toFixed(2) + ", " + (cell.lngCell / 100).toFixed(2);
+    status.textContent = cell ? "Nearby area selected. Drag the pin or tap to adjust." : "Search a locality or choose a nearby pin.";
   }
   function showMap() {
     mapRoot.hidden = false;
     if (!map) map = createDemandMap(mapRoot, {cell, onSelect: selected});
   }
+  const search = attachLocalitySearch(field("locationLabel"), {
+    onFocus(lat, lng, label) { showMap(); map.focusArea(lat, lng); status.textContent = "Near " + label + " · Drag the pin to adjust."; },
+    onClear() { if (map) map.clearSelection(); },
+    onMessage(message) { status.textContent = message; }
+  });
   root.querySelector("[data-map-open]").onclick = showMap;
   root.querySelector("[data-geo]").onclick = () => {
     if (!navigator.geolocation) { status.textContent = "Location is unavailable. Select an area on the map."; return; }
     status.textContent = "Waiting for location permission…";
     navigator.geolocation.getCurrentPosition(position => {
-      const value = {latCell: Math.round(position.coords.latitude * 100), lngCell: Math.round(position.coords.longitude * 100)};
-      showMap(); map.select(value);
+      showMap(); map.focusArea(position.coords.latitude, position.coords.longitude);
     }, () => { status.textContent = "Location unavailable. Choose an area on the map."; }, {timeout: 10000, maximumAge: 60000});
   };
   return {
@@ -49,7 +54,7 @@ export function mountDemandFields(root) {
       return {...data, ...cell};
     },
     reset() {
-      if (map) map.destroy(); map = null; cell = null; mapRoot.hidden = true;
+      search.reset(); if (map) map.destroy(); map = null; cell = null; mapRoot.hidden = true;
       root.querySelectorAll("[data-field]").forEach(el => { if (el.tagName === "SELECT") el.selectedIndex = 0; else el.value = ""; });
       status.textContent = "Choose a nearby area on the map. Only an approximate pin is shared.";
     }
