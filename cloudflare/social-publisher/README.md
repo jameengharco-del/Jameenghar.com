@@ -157,3 +157,9 @@ Before adapter activation:
 - Do not store raw tokens in GitHub or expose them in logs, chat, or browser code.
 - Keep posting disabled until a private/unlisted test upload or post has been explicitly authorized and verified.
 
+
+## Production deployment
+
+The Cloudflare Worker named `jameenghar-social-publisher-preview` also serves the stable production endpoint used by the Owner dashboard. Set its production build branch to `main`, root directory to `/cloudflare/social-publisher`, and deploy command to `npx wrangler deploy`. Preview builds must keep publishing disabled. Keep all credentials in Cloudflare secrets.
+
+Automatic public posts require the Owner's explicit per-listing public-sharing consent, a matching approved source and public facts, a rendered AI voice-over video, and successful platform preflight. The Owner dashboard and local renderer must be running. LinkedIn remains disabled. Verify the stable endpoint's `/health` after deployment. An approved real listing is needed for a final live end-to-end test.
