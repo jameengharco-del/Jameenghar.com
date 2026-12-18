@@ -553,12 +553,12 @@ export default {
     }
 
     if (request.method === "GET" && url.pathname === "/health") {
-      return json({
+      return ownerVerificationCors(json({
         ok: true,
         service: "jameenghar-social-publisher",
         mode: String(env.PUBLISHING_ENABLED).toLowerCase() === "true" ? "publishing-enabled" : "preflight-only",
         publishingEnabled: String(env.PUBLISHING_ENABLED).toLowerCase() === "true"
-      });
+      }), request.headers.get("origin") || "");
     }
 
     if (url.pathname === "/meta/instagram/readiness") {
