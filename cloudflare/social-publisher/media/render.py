@@ -101,7 +101,7 @@ def main():
     duration, info = media_info(ffmpeg, args.source)
     if "Video:" not in info or not 3 <= duration <= 60.5:
         raise ValueError("Source must be an approved video of 3 to 60 seconds.")
-    duration = min(duration, 30)
+    duration = min(duration, 60)
     model = BASE / "models/kokoro-v1.0.int8.onnx"
     voices = BASE / "models/voices-v1.0.bin"
     if not model.exists() or not voices.exists():
