@@ -43,7 +43,7 @@ input,select,textarea{width:100%;padding:12px;border:1px solid #d2d9d1;border-ra
 <label style="display:flex;align-items:center;gap:6px"><input id="socialFacebook" type="checkbox" checked style="width:auto"> Facebook Page</label>
 <label style="display:flex;align-items:center;gap:6px"><input id="socialInstagram" type="checkbox" checked style="width:auto"> Instagram Reel</label>
 <label style="display:flex;align-items:center;gap:6px"><input id="socialYoutube" type="checkbox" checked style="width:auto"> YouTube Shorts</label>
-<label style="display:flex;align-items:center;gap:6px"><input id="socialLinkedin" type="checkbox" checked style="width:auto"> LinkedIn Page</label>
+<label style="display:flex;align-items:center;gap:6px"><input id="socialLinkedin" type="checkbox" disabled style="width:auto"> LinkedIn Page (approval pending)</label>
 </div>
 <p class="hint">Audio policy: mandatory professional AI voice-over; no background music. Only subtle instrumental transition effects with verified commercial-use permission may be added. If free, commercially permitted voice generation or rendering is unavailable, keep the job pending/blocked—never use a paid service. Private owner details, exact address/map pin and proof documents are never shared.</p>
 <button type="button" id="refreshSocialQueue">Refresh Social Delivery Status</button>
@@ -924,7 +924,7 @@ $("createDemoSeller").onclick=createDemoSellerProperty;
 $("runMatching").onclick=runSmartMatching;
 function selectedSocialChannels(){
  const map={facebook:"socialFacebook",instagram:"socialInstagram",youtube:"socialYoutube",linkedin:"socialLinkedin"};
- return Object.entries(map).filter(([key,id])=>$(id)?.checked).map(([key])=>key);
+ return Object.entries(map).filter(([key,id])=>$(id)?.checked&&!$(id)?.disabled).map(([key])=>key);
 }
 const SOCIAL_WORKER="https://jameenghar-social-publisher-preview.jameenghar-co.workers.dev";
 const LOCAL_RENDERER="http://127.0.0.1:8765";
