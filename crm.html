@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>JameenGhar CRM | Real Estate Management</title>
+<title>JameenGhar Dashboard | Real Estate Management</title>
 
 <style>
 :root{
@@ -412,7 +412,7 @@ header{justify-content:center;text-align:center}
 <img src="jameenghar-logo.png" alt="JameenGhar.com Logo">
 </a>
 <div class="header-text">
-<h1>JameenGhar CRM</h1>
+<h1>JameenGhar Dashboard</h1>
 <p>Real Estate Management Portal</p>
 </div>
 </header>
@@ -425,30 +425,30 @@ header{justify-content:center;text-align:center}
 <div class="container">
 
 <section class="card" id="universePanel" hidden>
-  <nav class="universe-nav" aria-label="CRM views">
+  <nav class="universe-nav" aria-label="Dashboard views">
     <button type="button" id="showUniverse" class="demand-action">Leads Universe</button>
     <button type="button" id="showWorkspace" class="demand-secondary">My Workspace</button>
   </nav>
   <div id="universeFeed">
-    <h2>Leads Universe</h2><p class="card-description">Verified demand summaries for approved CRM users. Contact details and exact locations stay private.</p>
+    <h2>Leads Universe</h2><p class="card-description">Verified demand summaries for approved Dashboard users. Contact details and exact locations stay private.</p>
     <p id="universeStatus" role="status"></p><div id="universeList"></div>
     <button type="button" id="universeMore" class="demand-secondary" hidden>Load more</button>
   </div>
 </section>
 <div class="card" id="authCard">
-<h2>CRM Login</h2>
-<p class="card-description">Login to access your JameenGhar CRM account.</p>
+<h2>Dashboard Login</h2>
+<p class="card-description">Login to access your JameenGhar Dashboard account.</p>
 
 <div id="loginBox">
 <input id="loginEmail" type="email" placeholder="Email Address">
 <input id="loginPassword" type="password" placeholder="Password">
-<button id="loginBtn">Login to CRM</button>
-<button class="secondary" id="showRegister">Create CRM Account</button>
+<button id="loginBtn">Login to Dashboard</button>
+<button class="secondary" id="showRegister">Create Dashboard Account</button>
 </div>
 
 <div id="registerBox" class="hidden">
 <h2>Create Your Account</h2>
-<div id="registerSessionNotice" class="hidden"><p class="card-description">You are already signed in. Sign out to create another CRM account on this browser.</p><button class="secondary" id="signOutForRegistration" type="button">Sign out to continue</button></div>
+<div id="registerSessionNotice" class="hidden"><p class="card-description">You are already signed in. Sign out to create another Dashboard account on this browser.</p><button class="secondary" id="signOutForRegistration" type="button">Sign out to continue</button></div>
 <input id="regName" type="text" placeholder="Full Name">
 <input id="regPhone" type="tel" placeholder="Mobile Number">
 <input id="regEmail" type="email" placeholder="Email Address">
@@ -470,9 +470,9 @@ header{justify-content:center;text-align:center}
 
 <div class="card hidden" id="ownerCard">
 <h2>Owner Dashboard</h2>
-<p class="card-description">Manage CRM user registrations and property enquiries.</p>
+<p class="card-description">Manage Dashboard user registrations and property enquiries.</p>
 
-<h3>CRM User Approvals</h3>
+<h3>Dashboard User Approvals</h3>
 <div id="pendingUsers"></div>
 <button id="refreshUsers" class="secondary">Refresh Users</button>
 
@@ -506,7 +506,7 @@ header{justify-content:center;text-align:center}
 <section class="card" id="performanceReports">
 <h2>Performance Reports</h2>
 <p class="card-description">Consultant-wise lead pipeline and follow-up activity. Pipeline figures show each consultant's currently assigned leads.</p>
-<p class="report-note">Created Leads shows the original consultant who entered each CRM lead. Currently Assigned and active pipeline results belong to the consultant who has the lead now. Transfer history remains available to Owner.</p>
+<p class="report-note">Created Leads shows the original consultant who entered each Dashboard lead. Currently Assigned and active pipeline results belong to the consultant who has the lead now. Transfer history remains available to Owner.</p>
 <div class="report-toolbar">
 <select id="reportPeriod" aria-label="Follow-up activity period">
 <option value="all">All-time follow-ups</option>
@@ -523,7 +523,7 @@ header{justify-content:center;text-align:center}
 </div>
 <div id="performanceReportContent" class="report-empty">Loading performance reports...</div>
 <div id="reportDrilldown" class="report-drilldown hidden"></div>
-<p class="report-note">Created Leads is an all-time count credited to the consultant who originally created each CRM lead. Currently Assigned, Site Visits, Negotiations, Won and Lost follow the consultant who currently owns the lead. Transfer History remains visible to Owner. Follow-ups are counted from saved Activity History. Click any consultant count to open matching lead records.</p>
+<p class="report-note">Created Leads is an all-time count credited to the consultant who originally created each Dashboard lead. Currently Assigned, Site Visits, Negotiations, Won and Lost follow the consultant who currently owns the lead. Transfer History remains visible to Owner. Follow-ups are counted from saved Activity History. Click any consultant count to open matching lead records.</p>
 </section>
 
 <h3 style="margin-top:24px">New Leads</h3>
@@ -545,7 +545,7 @@ header{justify-content:center;text-align:center}
 
 <section class="queue-panel" id="consultantCreateLeadPanel">
 <h2>Create New Lead</h2>
-<p class="queue-subtitle">Add a customer enquiry to your personal CRM. The Owner can review and assign it later.</p>
+<p class="queue-subtitle">Add a customer enquiry to your personal Dashboard. The Owner can review and assign it later.</p>
 <div class="new-lead-form">
 <input id="newLeadName" type="text" maxlength="100" placeholder="Customer Name *" autocomplete="name">
 <input id="newLeadPhone" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit Mobile Number *" autocomplete="tel">
@@ -560,7 +560,7 @@ header{justify-content:center;text-align:center}
 <input id="newLeadBudget" type="text" maxlength="80" placeholder="Budget (optional)">
 <textarea id="newLeadMessage" maxlength="2000" placeholder="Customer Requirement *"></textarea>
 <div id="crmDemandFields"></div>
-<label id="crmDemandConsentLabel" class="demand-consent"><input id="crmDemandConsent" type="checkbox"> <span>I confirm the client agrees to share this demand summary and my verified creator name with approved CRM users. Contact details stay private.</span></label>
+<label id="crmDemandConsentLabel" class="demand-consent"><input id="crmDemandConsent" type="checkbox"> <span>I confirm the client agrees to share this demand summary and my verified creator name with approved Dashboard users. Contact details stay private.</span></label>
 <button id="verifyCRMEmail" type="button" class="secondary">Send email verification</button>
 <button id="createLeadBtn" type="button">Save New Lead</button>
 <p id="createLeadMessage" class="small" role="status" aria-live="polite"></p>
@@ -597,7 +597,7 @@ header{justify-content:center;text-align:center}
 <script type="module">
 
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
-import {initLeadsUniverse} from "./leads-universe.js";
+import {initLeadsUniverse} from "./leads-universe.js?v=dashboard-1";
 import {mountDemandFields} from "./demand-fields.js";
 
 import {
@@ -735,7 +735,7 @@ await signOut(auth);
 registrationInProgress=false;
 $("registerBtn").disabled=false;
 $("registerBtn").textContent="Register Account";
-message("This email already has a CRM account. Please go Back to Login and sign in.");
+message("This email already has a Dashboard account. Please go Back to Login and sign in.");
 return;
 }
 }
@@ -769,7 +769,7 @@ $("resendVerificationBtn").classList.add("hidden");
 $("refreshVerificationBtn").classList.add("hidden");
 $("pendingStatus").textContent=
 currentUser.emailVerified
-?"Your CRM profile has been created. Your account is waiting for Owner approval."
+?"Your Dashboard profile has been created. Your account is waiting for Owner approval."
 :"Verification email sent. Please check your inbox and spam folder, click the verification link, then log in to continue. Owner approval is also required.";
 
 message("");
@@ -927,7 +927,7 @@ list.appendChild(box);
 });
 
 if(count===0){
-list.textContent="No pending CRM users.";
+list.textContent="No pending Dashboard users.";
 }
 
 }catch(error){
@@ -1068,7 +1068,7 @@ item.className="activity-entry";
 const heading=document.createElement("strong");
 heading.textContent=isTransferEvent&&!isOwnerViewer
 ?"LEAD ASSIGNED TO YOU · OWNER"
-:(isEarlierConsultantActivity?"EARLIER ACTIVITY":(eventType.replaceAll("-"," ").toUpperCase()+" · "+(a.actorName||"CRM user")));
+:(isEarlierConsultantActivity?"EARLIER ACTIVITY":(eventType.replaceAll("-"," ").toUpperCase()+" · "+(a.actorName||"Dashboard user")));
 
 const summary=document.createElement("p");
 summary.textContent=isTransferEvent&&!isOwnerViewer
@@ -1140,7 +1140,7 @@ previousStatus=""
 return {
 eventType,
 actorUid:auth.currentUser.uid,
-actorName:auth.currentUser.displayName||auth.currentUser.email||"CRM user",
+actorName:auth.currentUser.displayName||auth.currentUser.email||"Dashboard user",
 summary,
 status,
 followUpDate,
@@ -1409,7 +1409,7 @@ details.textContent=
 "\nEnquiry Type: "+(lead.enquiryType||"Not specified")+
 "\nLocation: "+(lead.propertyLocation||"Not provided")+
 "\nStatus: "+(lead.status||"new")+
-"\nCreated By: "+(lead.createdByName|| (lead.source==="crm"?"CRM Consultant":"Website / Public Enquiry"))+
+"\nCreated By: "+(lead.createdByName|| (lead.source==="crm"?"Dashboard Consultant":"Website / Public Enquiry"))+
 "\nAssigned To: "+
 (lead.assignedAgentName||
 (lead.assignedTo&&lead.assignedTo!=="pending"&&lead.assignedTo!=="unassigned"
@@ -1675,7 +1675,7 @@ const box=document.createElement("div");box.className="queue-lead";
 const h=document.createElement("h3");h.textContent=lead.customerName||"Customer";
 const p=document.createElement("p");p.textContent=leadInfoText(lead)+"\nCurrent stage: "+(lead.status||"new")+"\nAssigned to: "+(lead.assignedAgentName||"Unassigned");
 const audit=document.createElement("p");
-audit.textContent="Original Created By: "+(lead.createdByName||(lead.source==="crm"?"CRM Consultant":"Website / Public Enquiry"))+"\nCreated At: "+formatDate(lead.createdAt);
+audit.textContent="Original Created By: "+(lead.createdByName||(lead.source==="crm"?"Dashboard Consultant":"Website / Public Enquiry"))+"\nCreated At: "+formatDate(lead.createdAt);
 const req=document.createElement("p");req.textContent="Requirement: "+(lead.message||"No message provided");
 box.append(h,p,audit,req,activityPanel(lead),makeTaskForm(lead,true));
 panel.appendChild(box);
@@ -1889,7 +1889,7 @@ output.textContent="";
 try{
 const profileSnap=await getDoc(doc(db,"users",user.uid));
 if(!profileSnap.exists()||profileSnap.data().role!=="crm"||profileSnap.data().status!=="approved"){
-throw new Error("Only an approved CRM consultant can create leads.");
+throw new Error("Only an approved Dashboard consultant can create leads.");
 }
 const profile=profileSnap.data();
 const leadRef=doc(collection(db,"leads"));
@@ -1900,7 +1900,7 @@ if(enquiryType!=="home-loan"){
  if(!$("crmDemandConsent").checked) throw new Error("Confirm the client agrees to share the demand summary.");
  demand=crmDemand.read();
  if(demand.purpose!==({buyer:"Buy",seller:"Sell",landlord:"Rent"}[enquiryType])) throw new Error("Purpose must match the lead type.");
- if(!profile.name||profile.name.length<2||profile.name.length>80) throw new Error("Your CRM profile needs a valid creator name.");
+ if(!profile.name||profile.name.length<2||profile.name.length>80) throw new Error("Your Dashboard profile needs a valid creator name.");
 }
 const batch=writeBatch(db);
 batch.set(leadRef,{
@@ -1918,7 +1918,7 @@ assignedAgentName:"Unassigned",
 followUpDate:"",
 remarks:"",
 createdBy:user.uid,
-createdByName:profile.name||user.displayName||user.email||"CRM consultant",
+createdByName:profile.name||user.displayName||user.email||"Dashboard consultant",
 createdAt:serverTimestamp(),
 updatedAt:serverTimestamp()
 });
@@ -2019,7 +2019,7 @@ if(!userSnap.exists()){
 $("pendingCard").classList.remove("hidden");
 
 $("pendingStatus").textContent=
-"Your CRM profile is not available. Please contact Owner.";
+"Your Dashboard profile is not available. Please contact Owner.";
 
 return;
 
@@ -2032,18 +2032,18 @@ if(data.role!=="crm"){
 $("pendingCard").classList.remove("hidden");
 
 $("pendingStatus").textContent=
-"This account is not registered as a JameenGhar CRM consultant. Please contact Owner.";
+"This account is not registered as a JameenGhar Dashboard consultant. Please contact Owner.";
 
 return;
 
 }
 
 // Require verification only for accounts created with the new flag.
-// Existing CRM users and the Owner account keep their current access flow.
+// Existing Dashboard users and the Owner account keep their current access flow.
 if(data.emailVerificationRequired===true&&!user.emailVerified){
 $("pendingCard").classList.remove("hidden");
 $("pendingStatus").textContent=
-"Please verify your email address before accessing JameenGhar CRM. Open the verification email, click the link, then select Refresh Status.";
+"Please verify your email address before accessing JameenGhar Dashboard. Open the verification email, click the link, then select Refresh Status.";
 $("resendVerificationBtn").classList.remove("hidden");
 $("refreshVerificationBtn").classList.remove("hidden");
 return;
