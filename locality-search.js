@@ -1,0 +1,97 @@
+// Search the same-origin GeoNames locality index without sending typed queries
+// to a geocoding service. Coordinates are used only to centre the map.
+const cache = new Map();
+const normalize = value => value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+function distance(a, b) {
+  let row = Array.from({length: b.length + 1}, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(next[j-1]+1, row[j]+1, row[j-1]+(a[i-1] === b[j-1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+}
+export function rankLocalities(rows, query) {
+  const [name, ...rest] = query.split(",").map(normalize), context = rest.join(" ").trim();
+  if (name.length < 2) return [];
+  const matches = [], seen = new Set();
+  for (const row of rows) {
+    const [label, lat, lng, district, state] = row, key = normalize(label);
+    if (!key || Math.abs(key.length-name.length) > Math.max(25, name.length)) continue;
+    const area = normalize(district + " " + state);
+    if (context && !context.split(" ").every(part => area.includes(part))) continue;
+    let score;
+    if (key === name) score = 0;
+    else if (key.startsWith(name)) score = 10 + Math.min(key.length-name.length, 20) / 10;
+    else if (name.length >= 5 && Math.abs(key.length-name.length) <= 2) {
+      const edits = distance(name, key); if (edits > (name.length >= 8 ? 2 : 1)) continue;
+      score = 20 + edits;
+    } else continue;
+    const id = key + "|" + normalize(district) + "|" + normalize(state);
+    if (seen.has(id)) continue;
+    seen.add(id); matches.push({row, score});
+  }
+  return matches.sort((a,b) => a.score-b.score || a.row[0].localeCompare(b.row[0])).slice(0, 8);
+}
+async function loadShard(letter) {
+  if (!cache.has(letter)) cache.set(letter, fetch(new URL(`./localities/${letter}.json`, import.meta.url))
+    .then(r => { if (!r.ok) throw new Error("Locality search unavailable"); return r.json(); })
+    .catch(error => { cache.delete(letter); throw error; }));
+  return cache.get(letter);
+}
+let instance = 0;
+export function attachLocalitySearch(input, {onFocus, onClear, onMessage = () => {}}) {
+  const list = document.createElement("div"); list.className = "locality-results";
+  list.id = "locality-results-" + (++instance); list.hidden = true; list.setAttribute("role", "listbox");
+  (input.closest("label") || input).insertAdjacentElement("afterend", list);
+  input.setAttribute("autocomplete", "off"); input.setAttribute("role", "combobox");
+  input.setAttribute("aria-autocomplete", "list"); input.setAttribute("aria-controls", list.id); input.setAttribute("aria-expanded", "false");
+  let timer, revision = 0, results = [], active = -1, auto = null;
+  const label = row => [row[0], row[3] || row[4]].filter((v,i,a) => v && a.indexOf(v) === i).join(", ");
+  function close() { list.hidden = true; input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant"); active = -1; }
+  function focus(row) { onFocus(row[1], row[2], label(row)); }
+  function choose(row) {
+    input.value = label(row).slice(0, 60); auto = null; ++revision; close(); focus(row);
+  }
+  function render() {
+    list.replaceChildren();
+    results.forEach(({row}, i) => {
+      const option = document.createElement("button"); option.type = "button"; option.id = list.id + "-" + i;
+      option.setAttribute("role", "option"); option.setAttribute("aria-selected", "false");
+      option.textContent = label(row) + (row[4] && !label(row).includes(row[4]) ? " · " + row[4] : "");
+      option.onpointerdown = e => e.preventDefault(); option.onclick = () => choose(row); list.append(option);
+    });
+    list.hidden = !results.length; input.setAttribute("aria-expanded", String(!!results.length));
+  }
+  input.addEventListener("input", () => {
+    clearTimeout(timer); const current = ++revision, query = input.value.trim(); auto = null; results = []; close(); onClear();
+    const first = normalize(query)[0];
+    if (!first || !/[a-z]/.test(first) || query.length < 2) return;
+    timer = setTimeout(async () => {
+      try {
+        const rows = await loadShard(first); if (current !== revision) return;
+        results = rankLocalities(rows, query); render();
+        const best = results[0], unique = best && (!results[1] || results[1].score > best.score);
+        if (unique && (best.score === 0 || (best.score >= 21 && query.length >= 6))) {
+          auto = best.row; focus(best.row);
+        } else if (!results.length) onMessage("No match yet. Choose a city or move the map manually.");
+      } catch { if (current === revision) onMessage("Search unavailable. Move the map manually."); }
+    }, 220);
+  });
+  input.addEventListener("keydown", e => {
+    if (e.key === "Escape") { close(); return; }
+    if ((e.key === "ArrowDown" || e.key === "ArrowUp") && results.length && !list.hidden) {
+      e.preventDefault(); active = (active + (e.key === "ArrowDown" ? 1 : -1) + results.length) % results.length;
+      [...list.children].forEach((el,i) => el.setAttribute("aria-selected", String(i === active)));
+      input.setAttribute("aria-activedescendant", list.children[active].id);
+    } else if (e.key === "Enter" && results.length && !list.hidden) {
+      e.preventDefault(); choose(results[active < 0 ? 0 : active].row);
+    }
+  });
+  input.addEventListener("blur", () => {
+    clearTimeout(timer); ++revision;
+    if (auto) { input.value = label(auto).slice(0, 60); auto = null; }
+    close();
+  });
+  return {reset() { clearTimeout(timer); ++revision; auto = null; results = []; close(); }};
+}

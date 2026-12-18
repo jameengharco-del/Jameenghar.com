@@ -68,3 +68,12 @@ body.universe-mode #ownerCard,body.universe-mode #approvedCard{display:none!impo
 .demand-dialog .demand-status{font-size:12px;margin:8px 0 0}
 .demand-dialog [hidden]{display:none!important}
 @media(max-width:450px){.demand-dialog{padding:17px}.demand-dialog .demand-map{height:135px}}
+
+.locality-results{display:grid;gap:2px;max-height:160px;overflow:auto;border:1px solid #c5d6ca;border-radius:9px;background:#fff;padding:3px;z-index:4}
+.locality-results[hidden]{display:none!important}
+.locality-results button{display:block;width:100%!important;text-align:left;border:0!important;border-radius:6px!important;background:#f4f8f4!important;color:#204733!important;padding:7px 9px!important;margin:0!important;font:13px/1.3 system-ui,sans-serif!important;cursor:pointer}
+.locality-results button:hover,.locality-results button[aria-selected=true]{background:#dff3e5!important}
+.locality-credit{font-size:10px;color:#52675a}.locality-credit a{color:#296647;text-decoration:underline}
+.demand-dialog .demand-map{height:210px;cursor:grab}
+.demand-map:active{cursor:grabbing}.demand-map:focus-visible{outline:2px solid #168657;outline-offset:2px}
+@media(max-width:450px){.demand-dialog .demand-map{height:185px}}

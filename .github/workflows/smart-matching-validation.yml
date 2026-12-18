@@ -33,5 +33,7 @@ jobs:
           node --check visitor-demand.js
           node --check leads-universe.js
           node --test scripts/test-demand-map.mjs
+      - name: Test locality search and approximate pins
+        run: node --test scripts/test-locality-search.mjs
       - name: Test verified demand privacy and access
         run: firebase emulators:exec --only firestore --project demo-jameenghar "node scripts/test-demand-rules.mjs"

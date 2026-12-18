@@ -2,7 +2,7 @@ import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-
 import {getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification,
   sendPasswordResetEmail, signOut, onAuthStateChanged, reload} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
 import {getFirestore, doc, collection, getDoc, setDoc, writeBatch, serverTimestamp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
-import {mountVisitorFields} from "./visitor-fields.js?v=buy-rent-1";
+import {mountVisitorFields} from "./visitor-fields.js?v=locality-1";
 
 export function initVisitorDemand(config) {
   const app = initializeApp(config, "visitor-demand"), auth = getAuth(app), db = getFirestore(app);
