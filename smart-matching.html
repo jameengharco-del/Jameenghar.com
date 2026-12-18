@@ -91,6 +91,7 @@ input,select,textarea{width:100%;padding:12px;border:1px solid #d2d9d1;border-ra
 </section>
 </main>
 <script type="module">
+import {scorePair} from "./smart-match-core.js";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
 import {getFirestore,doc,getDoc,getDocs,addDoc,collection,setDoc,updateDoc,runTransaction,serverTimestamp,arrayUnion,query,where} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
@@ -739,27 +740,6 @@ function distanceKm(a,b){
  const rad=x=>x*Math.PI/180,R=6371,dLat=rad(b.lat-a.lat),dLng=rad(b.lng-a.lng);
  const x=Math.sin(dLat/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLng/2)**2;
  return 2*R*Math.asin(Math.sqrt(x));
-}
-function scorePair(req,prop,km){
- const checks=[];
- const add=(name,ok,weight,detail)=>{checks.push({name,matched:!!ok,weight,detail});};
- const reqType=String(req.propertyType||"").toLowerCase(),propType=String(prop.propertyType||"").toLowerCase();
- add("Property type",reqType===propType||reqType==="other"||propType==="other",20,req.propertyType+" / "+prop.propertyType);
- const price=Number(prop.askingPrice||0),bmin=Number(req.budgetMin||0),bmax=Number(req.budgetMax||0);
- add("Budget",price>=bmin&&price<=bmax,20,"Asking ₹"+price.toLocaleString("en-IN")+" · Buyer ₹"+bmin.toLocaleString("en-IN")+"–₹"+bmax.toLocaleString("en-IN"));
- const area=Number(prop.area||0),amin=Number(req.areaMin||0),amax=Number(req.areaMax||0);
- const units=String(req.areaUnit||"").toLowerCase()===String(prop.areaUnit||"").toLowerCase();
- add("Area",units&&area>=amin&&area<=amax,15,String(prop.area)+" "+prop.areaUnit);
- const facing=String(req.facing||"").trim().toLowerCase(),pf=String(prop.facing||"").trim().toLowerCase();
- const reqMode=String(req.transactionType||"buy").toLowerCase(),propMode=String(prop.transactionType||"sale").toLowerCase();
- add("Sale / Rent",reqMode==="buy"&&propMode==="sale"||reqMode==="rent"&&propMode==="rent",10,reqMode+" / "+propMode);
- add("Facing",!facing||facing==="any"||facing===pf,10,pf||"Not specified");
- const road=String(req.roadWidth||"").trim().toLowerCase(),pr=String(prop.roadWidth||"").trim().toLowerCase();
- add("Road width",!road||road===pr,5,pr||"Not specified");
- const radius=Number(req.preferredRadiusKm||2);
- add("Distance",km<=radius,20,km.toFixed(2)+" km · Initial radius "+radius+" km");
- const score=Math.round(checks.reduce((n,x)=>n+(x.matched?x.weight:0),0));
- return {score,checks};
 }
 async function runSmartMatching(){
  const root=$("matchesQueue");root.textContent="Scanning approved requirements and properties…";
