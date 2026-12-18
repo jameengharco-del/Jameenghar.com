@@ -3,6 +3,58 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { initializeTestEnvironment, assertSucceeds, assertFails } from "@firebase/rules-unit-testing";
 import { doc, getDoc, setDoc, writeBatch } from "firebase/firestore";
+import worker from "./worker.js";
+
+test("Worker verifies an approved job against Firestore rules and keeps publishing disabled", async () => {
+  const db = testEnv.authenticatedContext(ownerUid, { email_verified: true }).firestore();
+  await commitOwnerApproval(db);
+  const now = Math.floor(Date.now() / 1000);
+  const encode = value => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const token = encode({ alg: "none", typ: "JWT" }) + "." + encode({
+    iss: "https://securetoken.google.com/" + projectId, aud: projectId,
+    sub: ownerUid, user_id: ownerUid, iat: now, exp: now + 3600, auth_time: now,
+    firebase: { sign_in_provider: "custom", identities: {} }
+  }) + ".";
+  const emulator = process.env.FIRESTORE_EMULATOR_HOST;
+  assert.ok(emulator, "Run this test through the Firestore Emulator");
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(input);
+    if (url.hostname === "identitytoolkit.googleapis.com") {
+      const supplied = JSON.parse(init.body).idToken;
+      return Response.json(supplied === token ? { users: [{ localId: ownerUid }] } : {}, {
+        status: supplied === token ? 200 : 401
+      });
+    }
+    if (url.hostname === "firestore.googleapis.com") {
+      return originalFetch("http://" + emulator + "/v1" + url.pathname, init);
+    }
+    throw new Error("Unexpected external request in emulator test");
+  };
+  const env = { FIREBASE_PROJECT_ID: projectId, FIREBASE_API_KEY: "emulator-only", PUBLISHING_ENABLED: "false" };
+  const request = (path, bearer = token) => new Request("https://worker.test" + path, {
+    method: "POST", headers: { authorization: "Bearer " + bearer, "content-type": "application/json" },
+    body: JSON.stringify({ marketplacePropertyId: listingId })
+  });
+  try {
+    const verified = await worker.fetch(request("/verify-approved"), env);
+    assert.equal(verified.status, 200);
+    const result = await verified.json();
+    assert.equal(result.status, "approved_job_verified");
+    assert.equal(result.marketplacePropertyId, listingId);
+    assert.equal(result.publishingEnabled, false);
+    assert.equal((await worker.fetch(request("/verify-approved", "invalid"), env)).status, 401);
+    assert.equal((await worker.fetch(request("/publish-approved"), env)).status, 423);
+    await testEnv.withSecurityRulesDisabled(async context => {
+      await setDoc(doc(context.firestore(), "marketplacePrivate", proofId), { proofStatus: "revoked" }, { merge: true });
+    });
+    const blocked = await worker.fetch(request("/verify-approved"), env);
+    assert.equal(blocked.status, 409);
+    assert.equal((await blocked.json()).status, "blocked");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
 
 const projectId = "demo-jameenghar-approval";
 const ownerUid = "P46WrdzpVWVHVC4t6vqIOYcZfxC3";
@@ -193,3 +245,4 @@ test("Smart Matching Owner UI approval handler uses the same four-document publi
   }
   assert.ok(!handler.includes("subtleLicensedInstrumentalEffectsAllowed:true"), "Owner approval must not permit instrumental/background music");
 });
+
