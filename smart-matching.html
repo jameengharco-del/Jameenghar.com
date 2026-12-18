@@ -5,30 +5,39 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>JameenGhar Smart Matching</title>
 <style>
-:root{--g:#064d2b;--g2:#0b6840;--o:#ff5a0a;--ink:#17251d;--muted:#64736a;--bg:#f6f8f5;--line:#e4eae5}
+:root{--g:#064d2b;--g2:#0b6840;--o:#ff5a0a;--o2:#e94d08;--ink:#17251d;--muted:#64736a;--bg:#f8f8f5;--line:#e7e9e3}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Arial,Helvetica,sans-serif}
-header{background:#fff;border-bottom:1px solid var(--line);padding:14px 5%;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-header img{width:190px;max-width:55vw;max-height:60px;object-fit:contain}.tag{color:var(--g);font-weight:700}
+header{background:#fff;border-bottom:3px solid var(--o);padding:14px 5%;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header img{width:190px;max-width:55vw;max-height:60px;object-fit:contain}.tag{color:var(--o2);font-weight:800;letter-spacing:.45px}
 main{max-width:980px;margin:28px auto;padding:0 16px 48px}.intro,.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:24px;margin-bottom:18px;box-shadow:0 8px 24px #12331b08}
-h1,h2{color:var(--g);margin:0 0 12px}.intro p,.muted{color:var(--muted);line-height:1.55}
-.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}.tabs button,button{border:0;border-radius:9px;padding:12px 16px;background:var(--g);color:white;font-weight:700;cursor:pointer}.tabs button.active{background:var(--o)}button:disabled{opacity:.55;cursor:wait}
+.intro{border-top:4px solid var(--g)}
+h1,h2{color:var(--g);margin:0 0 12px}h2{padding-bottom:8px;border-bottom:2px solid #ffe0d0}.intro p,.muted{color:var(--muted);line-height:1.55}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}.tabs button,button{border:0;border-radius:9px;padding:12px 16px;background:var(--o);color:#fff;font-weight:700;cursor:pointer;transition:background .15s ease,transform .15s ease}.tabs button{background:var(--g)}.tabs button.active{background:var(--o)}button:hover:not(:disabled){background:var(--o2);transform:translateY(-1px)}.tabs button:not(.active):hover:not(:disabled){background:var(--g2)}button:disabled{opacity:.55;cursor:wait;transform:none}
 form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.field{display:flex;flex-direction:column;gap:6px}.full{grid-column:1/-1}label{font-size:13px;font-weight:700;color:var(--g)}
-input,select,textarea{width:100%;padding:12px;border:1px solid #cdd8cf;border-radius:8px;background:#fff;color:var(--ink);font:inherit}textarea{min-height:90px;resize:vertical}.hint{font-size:12px;color:var(--muted);line-height:1.5}.notice{padding:12px;border-radius:9px;background:#f4f8f4;color:#34513d;font-size:13px;line-height:1.55}.hidden{display:none!important}#status{white-space:pre-wrap;margin-top:12px;font-size:14px}.success{color:#08783c}.error{color:#b42318}
+input,select,textarea{width:100%;padding:12px;border:1px solid #d2d9d1;border-radius:8px;background:#fff;color:var(--ink);font:inherit}input:focus,select:focus,textarea:focus{outline:2px solid #ffb18c;border-color:var(--o)}textarea{min-height:90px;resize:vertical}.hint{font-size:12px;color:var(--muted);line-height:1.5}.notice{padding:12px;border:1px solid #ffe2d2;border-left:3px solid var(--o);border-radius:9px;background:#fff8f3;color:#34513d;font-size:13px;line-height:1.55}.hidden{display:none!important}#status{white-space:pre-wrap;margin-top:12px;font-size:14px}.success{color:#08783c}.error{color:#b42318}
 @media(max-width:640px){form{grid-template-columns:1fr}.full{grid-column:auto}.intro,.panel{padding:18px}}
 </style>
 </head>
 <body>
-<header><a href="index.html"><img src="jameenghar-logo.png" alt="JameenGhar"></a><div class="tag">REAL ESTATE SMART MATCHING</div></header>
+<header><a href="index.html"><img src="jameenghar-logo.png" alt="JameenGhar"></a><div class="tag">REAL ESTATE SMART MATCHING</div><button type="button" id="smartLogout" class="hidden" style="background:var(--g)">Logout</button></header>
 <main>
 <section class="intro">
 <h1>JameenGhar Smart Matching</h1>
 <p>Post buyer requirements or seller/broker properties. All posts remain private for Owner verification until approved. Exact map pins and proof documents are never displayed publicly.</p>
 <div id="authStatus" class="notice">Checking your CRM access…</div>
+<section id="loginPanel" class="panel hidden" aria-labelledby="loginHeading">
+  <h2 id="loginHeading">CRM Login</h2>
+  <p class="muted">Sign in with your JameenGhar Owner account or an email-verified, Owner-approved CRM consultant account.</p>
+  <div class="field" style="margin:12px 0"><label for="loginEmail">CRM Email</label><input id="loginEmail" type="email" autocomplete="username" placeholder="Enter your registered CRM email" required></div>
+  <div class="field" style="margin:12px 0"><label for="loginPassword">Password</label><input id="loginPassword" type="password" autocomplete="current-password" placeholder="Enter your CRM password" required></div>
+  <button type="button" id="loginBtn">Login to Smart Matching</button>
+  <p id="loginMessage" class="notice" role="status" aria-live="polite" style="margin-top:12px">Use the same credentials as your JameenGhar CRM.</p>
+  <p class="hint"><a href="crm.html" style="color:var(--g);font-weight:700">Open main JameenGhar CRM</a></p>
+</section>
 </section>
 <section class="panel hidden" id="workspace">
 <div class="tabs"><button type="button" class="active" id="buyerTab">Post Buyer Requirement</button><button type="button" id="sellerTab">Post Seller / Broker Property</button></div>
-<section id="ownerPanel" class="hidden"><h2>Owner Verification Queue</h2><p class="muted">Only Owner can preview private property proof documents and approve/reject new posts.</p><div id="ownerQueue" class="notice">Loading pending posts…</div>
-<h2 style="margin-top:22px">Automatic Social Media Publishing</h2>
+<section id="ownerPanel" class="hidden"><h2>Owner Verification Queue</h2><p class="muted">Only Owner can preview private property proof documents and approve/reject new posts.</p><div id="ownerQueue" class="notice">Loading pending posts…</div><h2 style="margin-top:22px">Automatic Social Media Publishing</h2>
 <p class="muted">After Owner approval, the original Seller/Broker video will be prepared as a branded Reel/Short with mandatory AI voice-over. Delivery is limited to the official Facebook Page, Instagram, YouTube and LinkedIn accounts. Nothing is sent while a post is pending or rejected.</p>
 <div class="notice" style="display:flex;gap:14px;flex-wrap:wrap;align-items:center">
 <label style="display:flex;align-items:center;gap:6px"><input id="socialFacebook" type="checkbox" checked style="width:auto"> Facebook Page</label>
@@ -39,7 +48,7 @@ input,select,textarea{width:100%;padding:12px;border:1px solid #cdd8cf;border-ra
 <p class="hint">Audio policy: mandatory professional AI voice-over; no background music. Only subtle instrumental transition effects with verified commercial-use permission may be added. If free, commercially permitted voice generation or rendering is unavailable, keep the job pending/blocked—never use a paid service. Private owner details, exact address/map pin and proof documents are never shared.</p>
 <button type="button" id="refreshSocialQueue">Refresh Social Delivery Status</button>
 <div id="socialDeliveryQueue" class="notice">No social delivery records loaded yet.</div>
-<h2 style="margin-top:22px">Legacy Active Lead Migration</h2><p class="muted">Existing active Buyer, Seller and Landlord leads are copied into an Owner-only correction queue. Original CRM leads are never changed or deleted.</p><button type="button" id="migrateLegacy">Import Existing Active Leads</button><div id="migrationSummary" class="notice">Not run yet.</div><div id="legacyReviewQueue"></div><h2 style="margin-top:22px">Automatic Buyer ↔ Property Matches</h2><p class="muted">The system compares approved posts using the available fields and map coordinates. Missing coordinates stay in the Owner completion queue.</p><button type="button" id="runMatching">Run Matching Now</button><div id="matchesQueue" class="notice">No match scan run yet.</div><h2 style="margin-top:22px">Buyer & Seller Interest / Deal Approval</h2><button type="button" id="refreshInterestQueue">Refresh Interest Responses</button><div id="ownerInterestQueue" class="notice">Loading interest responses…</div></section>
+<h2 style="margin-top:22px">Legacy Active Lead Migration</h2><p class="muted">Existing active Buyer, Seller and Landlord leads are copied into an Owner-only correction queue. Original CRM leads are never changed or deleted.</p><button type="button" id="migrateLegacy">Import Existing Active Leads</button><div id="migrationSummary" class="notice">Not run yet.</div><div id="demoSeedStatus" class="notice" style="margin-top:10px">DEMO TEST DATA setup will run once for the six sample Buyer records. Synthetic map coordinates and sample budgets/areas are used; these are not real customer requirements.</div><div id="legacyReviewQueue"></div><h2 style="margin-top:22px">Demo Seller Property</h2><p class="muted">Create one clearly labelled synthetic Seller listing with generated demo photos, a silent demo video and a private test-proof image. This is not a real property or legal proof; it stays pending until Owner approval.</p><button type="button" id="createDemoSeller">Create Demo Seller Property</button><div id="demoSellerStatus" class="notice" style="margin-top:10px">No demo seller property created yet.</div><h2 style="margin-top:22px">Owner Demo Seller Invitations</h2><button type="button" id="refreshOwnerInvitations">Refresh Seller Invitations</button><div id="ownerMatchInvitations" class="notice">Checking Owner seller invitations…</div><h2 style="margin-top:22px">Automatic Buyer ↔ Property Matches</h2><p class="muted">The system compares approved posts using the available fields and map coordinates. Missing coordinates stay in the Owner completion queue.</p><button type="button" id="runMatching">Run Matching Now</button><div id="matchesQueue" class="notice">No match scan run yet.</div><h2 style="margin-top:22px">Buyer & Seller Interest / Deal Approval</h2><button type="button" id="refreshInterestQueue">Refresh Interest Responses</button><div id="ownerInterestQueue" class="notice">Loading interest responses…</div><h2 style="margin-top:22px">Managed Deal Tracking</h2><p class="muted">Track each Owner-approved match through introduction, site visit, negotiation, token, agreement, registry and closure. Only Owner can update stages, notes and follow-up dates.</p><button type="button" id="refreshManagedDeals">Refresh Managed Deals</button><div id="managedDealsQueue" class="notice">Loading managed deals…</div></section>
 <form id="buyerForm">
 <div class="field full"><label>Requirement Title *</label><input name="title" required maxlength="120" placeholder="e.g. 200 Gaj JDA plot required in Vaishali Nagar"></div>
 <div class="field"><label>Buy / Rent *</label><select name="transactionType" required><option value="buy">Buy</option><option value="rent">Rent</option></select></div>
@@ -83,27 +92,48 @@ input,select,textarea{width:100%;padding:12px;border:1px solid #cdd8cf;border-ra
 </main>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
-import {getAuth,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
-import {getFirestore,doc,getDoc,getDocs,addDoc,collection,setDoc,updateDoc,serverTimestamp,query,where,writeBatch} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
+import {getFirestore,doc,getDoc,getDocs,addDoc,collection,setDoc,updateDoc,serverTimestamp,arrayUnion,query,where} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
 const firebaseConfig={apiKey:"AIzaSyCLqBPwR6LfBHRe-pplNaRvztujCEOy2l8",authDomain:"jameenghar-ffdfd.firebaseapp.com",projectId:"jameenghar-ffdfd",storageBucket:"jameenghar-ffdfd.firebasestorage.app",messagingSenderId:"554797022939",appId:"1:554797022939:web:5abc3fd7e68ea6aeca56fe",measurementId:"G-RQJWG3PBY9"};
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
+const OWNER_UID="P46WrdzpVWVHVC4t6vqIOYcZfxC3";
 const WORKER="https://jameenghar-imagekit-auth.jameenghar-co.workers.dev";
 const $=id=>document.getElementById(id);
 let currentUser=null,userProfile=null,mode="buyer",isOwner=false;
 function say(t,kind=""){ $("status").className=kind; $("status").textContent=t; }
 function formData(form){return Object.fromEntries(new FormData(form).entries());}
+$("smartLogout").onclick=async()=>{const button=$("smartLogout");button.disabled=true;try{await signOut(auth);say("You have been logged out.","success");}catch(error){say(error.message||"Logout failed.","error");}finally{button.disabled=false;}};
+$("loginBtn").onclick=async()=>{
+ const email=$("loginEmail").value.trim(),password=$("loginPassword").value;
+ const message=$("loginMessage");
+ if(!email||!password){message.textContent="Please enter your CRM email and password.";return;}
+ $("loginBtn").disabled=true;message.textContent="Signing in and checking your CRM approval…";
+ try{await signInWithEmailAndPassword(auth,email,password);}
+ catch(error){message.textContent=error.code==="auth/invalid-credential"?"Email or password is incorrect. Please try again.":(error.message||"CRM login failed.");}
+ finally{$("loginBtn").disabled=false;}
+};
 function switchMode(next){mode=next;$("buyerForm").classList.toggle("hidden",next!=="buyer");$("sellerForm").classList.toggle("hidden",next!=="seller");$("buyerTab").classList.toggle("active",next==="buyer");$("sellerTab").classList.toggle("active",next==="seller");say("");}
 $("buyerTab").onclick=()=>switchMode("buyer");$("sellerTab").onclick=()=>switchMode("seller");
 onAuthStateChanged(auth,async user=>{
- currentUser=user; userProfile=null; $("workspace").classList.add("hidden");
- if(!user){$("authStatus").textContent="Please login through your approved JameenGhar CRM account first.";return;}
- try{const s=await getDoc(doc(db,"users",user.uid));if(!s.exists())throw new Error("CRM profile not found.");userProfile=s.data();
- isOwner=user.uid==="P46WrdzpVWVHVC4t6vqIOYcZfxC3"&&userProfile.role==="admin";
- if(!isOwner&&(user.emailVerified!==true||userProfile.role!=="crm"||userProfile.status!=="approved"))throw new Error("Only email-verified, Owner-approved CRM accounts can post here.");
- $("authStatus").textContent=isOwner?"Owner access verified. Review pending requirements, properties and private proof documents below.":"Signed in as an approved CRM user. New posts will remain pending Owner approval.";
- $("workspace").classList.remove("hidden");
- if(isOwner){$("buyerForm").classList.add("hidden");$("sellerForm").classList.add("hidden");$("buyerTab").classList.add("hidden");$("sellerTab").classList.add("hidden");$("ownerPanel").classList.remove("hidden");await loadOwnerQueue();await loadSocialDeliveryQueue();await loadMatchesQueue();await loadLegacyReviewQueue();await loadOwnerInterests();}else{$("marketplaceFeed").classList.remove("hidden");await loadMarketplaceFeed();}
- }catch(e){$("authStatus").textContent=e.message;}
+ currentUser=user; userProfile=null; isOwner=false; $("smartLogout").classList.toggle("hidden",!user); $("workspace").classList.add("hidden");
+ $("loginPanel").classList.toggle("hidden",!!user);
+ if(!user){$("authStatus").textContent="Please sign in with your approved JameenGhar CRM account.";return;}
+ try{
+  const s=await getDoc(doc(db,"users",user.uid));
+  if(!s.exists())throw new Error("CRM profile not found. Please use your registered JameenGhar CRM account.");
+  userProfile=s.data();
+  // Match the main CRM Owner rule: the fixed Owner Firebase UID is authoritative.
+  isOwner=user.uid===OWNER_UID;
+  if(!isOwner&&(user.emailVerified!==true||userProfile.role!=="crm"||userProfile.status!=="approved"))throw new Error("This account is not email-verified and Owner-approved for Smart Matching. Please sign in with the Owner account or an approved CRM consultant account.");
+  $("loginPanel").classList.add("hidden");
+  $("authStatus").textContent=isOwner?"Owner access verified. Review pending requirements, properties and private proof documents below.":"Signed in as an approved CRM user. New posts will remain pending Owner approval.";
+  $("workspace").classList.remove("hidden");
+  if(isOwner){$("buyerForm").classList.add("hidden");$("sellerForm").classList.add("hidden");$("buyerTab").classList.add("hidden");$("sellerTab").classList.add("hidden");$("ownerPanel").classList.remove("hidden");await loadOwnerQueue();await loadSocialDeliveryQueue();await loadMatchesQueue();await loadLegacyReviewQueue();await runDemoLegacyBuyerCorrections();await loadLegacyReviewQueue();await loadOwnerQueue();await loadDemoSellerStatus();await loadMyMatchInvitations("ownerMatchInvitations");await loadOwnerInterests();await loadManagedDeals();}else{$("marketplaceFeed").classList.remove("hidden");await loadMarketplaceFeed();}
+ }catch(e){
+  $("authStatus").textContent=e.message;
+  $("loginPanel").classList.remove("hidden");
+  $("loginMessage").textContent="Current session could not be approved. Sign in with the correct JameenGhar CRM account.";
+ }
 });
 async function loadMarketplaceFeed(){
  await loadMyMatchInvitations();
@@ -171,23 +201,185 @@ async function migrateLegacyLeads(){
 async function loadLegacyReviewQueue(){
  const root=$("legacyReviewQueue");root.textContent="Loading Owner correction queue…";
  try{
-  const snap=await getDocs(collection(db,"marketplacePrivate"));const rows=snap.docs.filter(x=>x.data().recordType==="legacy_data_completion"&&x.data().status==="needs_owner_review");
+  const [snap,users]=await Promise.all([getDocs(collection(db,"marketplacePrivate")),getDocs(collection(db,"users"))]);
+  const rows=snap.docs.filter(x=>x.data().recordType==="legacy_data_completion"&&x.data().status==="needs_owner_review");
+  const consultants=users.docs.filter(x=>x.data().role==="crm"&&x.data().status==="approved").map(x=>({id:x.id,...x.data()})).sort((a,b)=>String(a.name||a.email||"").localeCompare(String(b.name||b.email||"")));
   root.innerHTML="";
-  if(!rows.length){root.textContent="No legacy leads need correction. Run the migration scan to check existing active leads.";return;}
+  if(!rows.length){root.textContent="No legacy leads need correction. All migrated leads have been converted or are awaiting a new migration scan.";return;}
   for(const item of rows){
-   const d=item.data(),box=document.createElement("div");box.className="notice";box.style.margin="8px 0";
-   const h=document.createElement("strong");h.textContent=(d.enquiryType||"Lead").toUpperCase()+" · "+(d.propertyTitle||d.customerName||"Untitled legacy lead");
-   const p=document.createElement("p");p.textContent=[d.customerName,d.phone,d.email,d.propertyLocation,d.budget].filter(Boolean).join(" · ");
-   const m=document.createElement("p");m.className="hint";m.textContent="Missing: "+(d.missingFields||[]).join(", ");
-   const n=document.createElement("p");n.className="hint";n.textContent="Original private CRM Lead ID: "+(d.sourceLeadId||"");
-   box.append(h,p,m,n);root.append(box);
+   const d=item.data(),box=document.createElement("section");box.className="panel";box.style.margin="10px 0";
+   const h=document.createElement("h3");h.textContent=(d.enquiryType||"Lead").toUpperCase()+" · "+(d.propertyTitle||d.customerName||"Untitled legacy lead");
+   const contact=document.createElement("p");contact.className="muted";contact.textContent=[d.customerName,d.phone,d.email,d.propertyLocation,d.budget].filter(Boolean).join(" · ");
+   const missing=document.createElement("p");missing.className="hint";missing.textContent="Missing in original CRM lead: "+(d.missingFields||[]).join(", ");
+   const source=document.createElement("p");source.className="hint";source.textContent="Original private CRM Lead ID: "+(d.sourceLeadId||"")+" · Original CRM lead will remain unchanged.";
+   box.append(h,contact,missing,source);
+   if(d.enquiryType!=="buyer"){
+    const note=document.createElement("p");note.className="notice";note.textContent="This is a "+d.enquiryType+" lead. It remains safely in the Owner queue; property conversion needs the seller media and private proof verification workflow.";box.append(note);root.append(box);continue;
+   }
+   const form=document.createElement("form");form.style.marginTop="14px";
+   const field=(label,name,type,value,required=true,placeholder="")=>{
+    const wrap=document.createElement("div");wrap.className="field";
+    const lab=document.createElement("label");lab.textContent=label+(required?" *":"");
+    const input=document.createElement("input");input.name=name;input.type=type;input.value=value??"";input.required=required;if(placeholder)input.placeholder=placeholder;
+    if(type==="number"){input.min="0";input.step="any";}
+    wrap.append(lab,input);return wrap;
+   };
+   const selectField=(label,name,options,selected)=>{
+    const wrap=document.createElement("div");wrap.className="field";const lab=document.createElement("label");lab.textContent=label+" *";
+    const sel=document.createElement("select");sel.name=name;sel.required=true;
+    if(selected===""){const empty=document.createElement("option");empty.value="";empty.textContent="Select";empty.selected=true;sel.append(empty);}
+    for(const [value,text] of options){const opt=document.createElement("option");opt.value=value;opt.textContent=text;if(value===selected)opt.selected=true;sel.append(opt);}
+    wrap.append(lab,sel);return wrap;
+   };
+   form.append(field("Requirement Title","title","text",d.propertyTitle||d.customerName,true,"e.g. 2 BHK apartment required"));
+   form.append(selectField("Buy / Rent","transactionType",[["buy","Buy"],["rent","Rent"]],"buy"));
+   form.append(selectField("Property Type","propertyType",[["Plot","Plot"],["Independent House","Independent House"],["Flat / Apartment","Flat / Apartment"],["Villa","Villa"],["Commercial","Commercial"],["Agricultural Land","Agricultural Land"],["Other","Other"]],""));
+   const rawLocation=String(d.propertyLocation||"").trim(),localityValue=rawLocation.replace(/,\\s*jaipur$/i,"").trim()||rawLocation;
+   const rawBudget=String(d.budget||"").toLowerCase().replace(/,/g,"").trim();
+   let parsedBudget="";
+   let moneyMatch=rawBudget.match(/([0-9]+(?:\\.[0-9]+)?)\\s*(?:cr|crore)\\b/);
+   if(moneyMatch)parsedBudget=String(Math.round(Number(moneyMatch[1])*10000000));
+   else{moneyMatch=rawBudget.match(/([0-9]+(?:\\.[0-9]+)?)\\s*(?:lakh|lac|l)\\b/);if(moneyMatch)parsedBudget=String(Math.round(Number(moneyMatch[1])*100000));else if(/^[0-9]+(?:\\.[0-9]+)?$/.test(rawBudget))parsedBudget=String(Math.round(Number(rawBudget)));}
+   form.append(field("City","city","text","Jaipur"));
+   form.append(field("Locality / Area","locality","text",localityValue));
+   form.append(field("Google Maps link with exact coordinates (Owner-only)","mapPin","url","",true,"Paste a full Google Maps link containing the map pin"));
+   form.append(field("Minimum Budget (₹)","budgetMin","number",parsedBudget,true,d.budget?"Original CRM budget: "+d.budget:"e.g. 5000000"));
+   form.append(field("Maximum Budget (₹)","budgetMax","number",parsedBudget,true,d.budget?"Original CRM budget: "+d.budget:"e.g. 10000000"));
+   form.append(field("Minimum Area","areaMin","number","",true,"Area minimum"));
+   form.append(field("Maximum Area","areaMax","number","",true,"Area maximum"));
+   form.append(selectField("Area Unit","areaUnit",[["Gaj","Gaj"],["Sq Ft","Sq Ft"],["Sq Meter","Sq Meter"],["Bigha","Bigha"]],"Gaj"));
+   form.append(selectField("Preferred Search Radius","preferredRadiusKm",[["1","1 km"],["2","2 km"],["5","5 km"],["10","10 km"]],"5"));
+   form.append(field("Preferred Facing","facing","text","Any",false,"North / East / Any"));
+   form.append(field("Road Width","roadWidth","text","",false,"e.g. 30 ft"));
+   const remarks=document.createElement("div");remarks.className="field full";const remarksLabel=document.createElement("label");remarksLabel.textContent="Additional Requirements";const remarksInput=document.createElement("textarea");remarksInput.name="additionalRequirements";remarksInput.maxLength=1000;remarksInput.value=d.message||"";remarks.append(remarksLabel,remarksInput);form.append(remarks);
+   const consultant=selectField("Assign Buyer-side CRM Consultant", "consultantUid", [["","Select approved consultant"],...consultants.map(c=>[c.id,(c.name||c.email||c.id)+" · "+(c.email||"")])],"");consultant.classList.add("full");form.append(consultant);
+   const privateNote=document.createElement("p");privateNote.className="hint full";privateNote.textContent="Customer name, mobile, email and exact map pin stay in Owner-only private records. The selected approved consultant receives any match invitation; these details are never shown on the shared marketplace.";form.append(privateNote);
+   const submitWrap=document.createElement("div");submitWrap.className="full";const submit=document.createElement("button");submit.type="submit";submit.textContent="Save Corrections & Create Pending Buyer Requirement";submit.disabled=!consultants.length;submitWrap.append(submit);form.append(submitWrap);
+   if(!consultants.length){const warn=document.createElement("p");warn.className="error";warn.textContent="No approved CRM consultants found. Approve a consultant account first.";form.append(warn);}
+   form.addEventListener("submit",async e=>{
+    e.preventDefault();submit.disabled=true;
+    try{
+     const v=formData(form),minBudget=Number(v.budgetMin),maxBudget=Number(v.budgetMax),minArea=Number(v.areaMin),maxArea=Number(v.areaMax);
+     if(minBudget<=0||maxBudget<minBudget||minArea<=0||maxArea<minArea)throw new Error("Please check the budget and area ranges.");
+     if(!coordinatesFromMapPin(v.mapPin))throw new Error("The Google Maps link must contain exact latitude and longitude. Open the pin in Google Maps and copy the full URL.");
+     const assigned=consultants.find(c=>c.id===v.consultantUid);if(!assigned)throw new Error("Select an approved CRM consultant.");
+     const requirementId="legacy_"+String(d.sourceLeadId||item.id).replace(/[^A-Za-z0-9]/g,"");
+     const privateId="requirement_"+requirementId;
+     const privateData={
+      recordType:"buyer_requirement",recordId:requirementId,createdBy:assigned.id,
+      createdByName:assigned.name||assigned.email||"CRM consultant",contactEmail:assigned.email||"",
+      mapPin:v.mapPin.trim(),sourceLeadId:d.sourceLeadId||"",customerName:d.customerName||"",
+      customerPhone:d.phone||"",customerEmail:d.email||"",createdAt:serverTimestamp()
+     };
+     const publicData={
+      title:v.title.trim(),transactionType:v.transactionType,propertyType:v.propertyType,
+      city:v.city.trim(),locality:v.locality.trim(),approxArea:v.locality.trim()+", "+v.city.trim(),
+      budgetMin:minBudget,budgetMax:maxBudget,areaMin:minArea,areaMax:maxArea,areaUnit:v.areaUnit,
+      preferredRadiusKm:Number(v.preferredRadiusKm),facing:(v.facing||"Any").trim(),
+      roadWidth:(v.roadWidth||"").trim(),additionalRequirements:(v.additionalRequirements||"").trim(),
+      status:"pending_review",createdAt:serverTimestamp(),updatedAt:serverTimestamp()
+     };
+     await setDoc(doc(db,"marketplacePrivate",privateId),privateData);
+     await setDoc(doc(db,"marketplaceRequirements",requirementId),publicData);
+     await updateDoc(doc(db,"marketplacePrivate",item.id),{
+      status:"converted_to_requirement",missingFields:[],convertedRequirementId:requirementId,
+      assignedConsultantUid:assigned.id,assignedConsultantName:assigned.name||assigned.email||"",
+      correctionCompletedAt:serverTimestamp(),correctionCompletedBy:currentUser.uid,
+      correctionSummary:{title:publicData.title,propertyType:publicData.propertyType,city:publicData.city,locality:publicData.locality,budgetMin:minBudget,budgetMax:maxBudget,areaMin:minArea,areaMax:maxArea,areaUnit:publicData.areaUnit,preferredRadiusKm:publicData.preferredRadiusKm}
+     });
+     say("Corrections saved. Buyer requirement is now in Owner Verification Queue as Pending Review. Original CRM lead remains unchanged.","success");
+     await loadLegacyReviewQueue();await loadOwnerQueue();
+    }catch(err){say(err.message,"error");submit.disabled=false;}
+   });
+   box.append(form);root.append(box);
   }
  }catch(e){root.textContent="Could not load legacy correction queue: "+e.message;}
 }
+
+async function runDemoLegacyBuyerCorrections(){
+ const status=$("demoSeedStatus");
+ const jobRef=doc(db,"marketplaceMigrationJobs","demoBuyerCorrectionV1");
+ const demoByPhone={
+  "9079769751":{title:"DEMO ONLY — 2 BHK Flat required in Vaishali Nagar",propertyType:"Flat / Apartment",budgetMin:6000000,budgetMax:8500000,areaMin:950,areaMax:1300,lat:26.9124,lng:75.7397,locality:"Vaishali Nagar",radius:5},
+  "6377489703":{title:"DEMO ONLY — 2 BHK Flat required in Vaishali Nagar",propertyType:"Flat / Apartment",budgetMin:5500000,budgetMax:8000000,areaMin:900,areaMax:1250,lat:26.9142,lng:75.7415,locality:"Vaishali Nagar",radius:5},
+  "9664354256":{title:"DEMO ONLY — 3 BHK Apartment required in Mansarovar",propertyType:"Flat / Apartment",budgetMin:18000000,budgetMax:22000000,areaMin:1400,areaMax:1800,lat:26.8507,lng:75.7646,locality:"Mansarovar",radius:5},
+  "9024180067":{title:"DEMO ONLY — 2 BHK Flat required in Vaishali Nagar",propertyType:"Flat / Apartment",budgetMin:7000000,budgetMax:9500000,areaMin:1000,areaMax:1400,lat:26.9161,lng:75.7372,locality:"Vaishali Nagar",radius:5},
+  "9982133606":{title:"DEMO ONLY — 3 BHK Apartment required in Jagatpura",propertyType:"Flat / Apartment",budgetMin:23000000,budgetMax:25000000,areaMin:1500,areaMax:1900,lat:26.8213,lng:75.8630,locality:"Jagatpura",radius:10},
+  "9999999999":{title:"DEMO ONLY — 2 BHK Flat required in Jaipur",propertyType:"Flat / Apartment",budgetMin:4500000,budgetMax:6500000,areaMin:900,areaMax:1200,lat:26.9124,lng:75.7873,locality:"Jaipur",radius:5}
+ };
+ try{
+  const prior=await getDoc(jobRef);
+  if(prior.exists()&&prior.data().status==="completed"){
+   status.textContent="DEMO TEST DATA already created once · "+(prior.data().createdCount||6)+" sample Buyer requirements are in Owner Verification Queue. No duplicates were created.";
+   return;
+  }
+  status.textContent="Creating six DEMO TEST buyer requirements with synthetic Jaipur map pins and sample ranges…";
+  const [privateSnap,userSnap]=await Promise.all([getDocs(collection(db,"marketplacePrivate")),getDocs(collection(db,"users"))]);
+  const rows=privateSnap.docs.filter(x=>{
+   const d=x.data();return d.recordType==="legacy_data_completion"&&demoByPhone[String(d.phone||"").replace(/\D/g,"")]&&(d.status==="needs_owner_review"||d.status==="converted_to_requirement");
+  });
+  const byPhone=new Map(rows.map(x=>[String(x.data().phone||"").replace(/\D/g,""),x]));
+  const missing=Object.keys(demoByPhone).filter(phone=>!byPhone.has(phone));
+  if(missing.length){status.textContent="DEMO setup waiting: found "+byPhone.size+"/6 expected test Buyer records. Missing test records: "+missing.join(", ")+". No data was changed.";return;}
+  const consultants=userSnap.docs.filter(x=>x.data().role==="crm"&&x.data().status==="approved")
+   .map(x=>({id:x.id,...x.data()})).sort((a,b)=>String(a.name||a.email||"").localeCompare(String(b.name||b.email||"")));
+  if(!consultants.length){status.textContent="DEMO setup paused: no approved CRM consultants were found. No requirements were created.";return;}
+  await setDoc(jobRef,{status:"running",expectedCount:6,syntheticDemoData:true,startedBy:currentUser.uid,updatedAt:serverTimestamp()},{merge:true});
+  let completed=0,created=0;
+  const phones=Object.keys(demoByPhone);
+  for(let index=0;index<phones.length;index++){
+   const phone=phones[index],row=byPhone.get(phone),d=row.data(),cfg=demoByPhone[phone];
+   const requirementId="legacy_"+String(d.sourceLeadId||row.id).replace(/[^A-Za-z0-9]/g,"");
+   const privateId="requirement_"+requirementId;
+   const assigned=consultants[index%consultants.length];
+   const alreadyConverted=d.status==="converted_to_requirement"&&d.convertedRequirementId===requirementId;
+   if(!alreadyConverted){
+    const privateData={
+     recordType:"buyer_requirement",recordId:requirementId,createdBy:assigned.id,
+     createdByName:assigned.name||assigned.email||"Approved CRM consultant",contactEmail:assigned.email||"",
+     mapPin:"https://www.google.com/maps?q="+cfg.lat+","+cfg.lng,
+     mapPinLabel:"SYNTHETIC DEMO COORDINATE — approximate locality pin, not a real property location",
+     sourceLeadId:d.sourceLeadId||"",customerName:d.customerName||"",customerPhone:d.phone||"",
+     customerEmail:d.email||"",isDemoData:true,createdAt:serverTimestamp()
+    };
+    const publicData={
+     title:cfg.title,transactionType:"buy",propertyType:cfg.propertyType,city:"Jaipur",
+     locality:cfg.locality,approxArea:cfg.locality+", Jaipur",
+     budgetMin:cfg.budgetMin,budgetMax:cfg.budgetMax,areaMin:cfg.areaMin,areaMax:cfg.areaMax,
+     areaUnit:"Sq Ft",preferredRadiusKm:cfg.radius,facing:"Any",roadWidth:"",
+     additionalRequirements:"DEMO TEST DATA ONLY — synthetic sample requirement for Smart Matching QA. This is not a real buyer enquiry; do not contact as a live customer.",
+     status:"pending_review",createdAt:serverTimestamp(),updatedAt:serverTimestamp()
+    };
+    await setDoc(doc(db,"marketplacePrivate",privateId),privateData,{merge:true});
+    await setDoc(doc(db,"marketplaceRequirements",requirementId),publicData,{merge:true});
+    await updateDoc(doc(db,"marketplacePrivate",row.id),{
+     status:"converted_to_requirement",missingFields:[],convertedRequirementId:requirementId,
+     assignedConsultantUid:assigned.id,assignedConsultantName:assigned.name||assigned.email||"",
+     correctionCompletedAt:serverTimestamp(),correctionCompletedBy:currentUser.uid,
+     correctionSummary:{title:cfg.title,propertyType:cfg.propertyType,city:"Jaipur",locality:cfg.locality,
+      budgetMin:cfg.budgetMin,budgetMax:cfg.budgetMax,areaMin:cfg.areaMin,areaMax:cfg.areaMax,
+      areaUnit:"Sq Ft",preferredSearchRadiusKm:cfg.radius,demoData:true}
+    });
+    created++;
+   }
+   completed++;
+  }
+  await setDoc(jobRef,{status:"completed",expectedCount:6,createdCount:completed,createdNewCount:created,
+   syntheticDemoData:true,assignedConsultants:consultants.map(x=>x.id),completedBy:currentUser.uid,
+   completedAt:serverTimestamp(),updatedAt:serverTimestamp()},{merge:true});
+  status.textContent="DEMO TEST DATA ready · "+completed+" of 6 Buyer requirements created/confirmed as Pending Review · "+created+" newly created · synthetic Jaipur pins · sample budgets and areas · original CRM leads unchanged. Review them in Owner Verification Queue.";
+ }catch(error){
+  status.textContent="DEMO setup error: "+(error.message||String(error))+". It is safe to reload and retry; deterministic IDs prevent duplicate requirements.";
+  say("Demo buyer test setup needs attention: "+(error.message||String(error)),"error");
+  try{await setDoc(jobRef,{status:"failed",error:String(error.message||error),updatedAt:serverTimestamp()},{merge:true});}catch(_){}
+ }
+}
+
 $("migrateLegacy").onclick=migrateLegacyLeads;
 $("refreshMyInvitations").onclick=loadMyMatchInvitations;
-async function loadMyMatchInvitations(){
- const root=$("myMatchInvitations");
+$("refreshOwnerInvitations").onclick=()=>loadMyMatchInvitations("ownerMatchInvitations");
+async function loadMyMatchInvitations(rootId="myMatchInvitations"){
+ const root=$(rootId);
  try{
   const snap=await getDocs(query(collection(db,"marketplaceNotifications"),where("toUid","==",currentUser.uid)));
   const items=snap.docs.filter(x=>["match_invitation","deal_update"].includes(x.data().type)&&!x.data().read);
@@ -202,7 +394,7 @@ async function loadMyMatchInvitations(){
     for(const [response,label] of [["interested","I am Interested"],["declined","Not Interested"]]){
      const b=document.createElement("button");b.textContent=label;b.onclick=async()=>{b.disabled=true;try{
       await setDoc(doc(db,"marketplaceInterests",d.matchId+"_"+currentUser.uid),{matchId:d.matchId,interestByUid:currentUser.uid,side:d.side,response,status:"responded",respondedAt:serverTimestamp()});
-      await updateDoc(doc(db,"marketplaceNotifications",item.id),{read:true,readAt:serverTimestamp()});b.textContent="Response Sent";await loadMyMatchInvitations();
+      await updateDoc(doc(db,"marketplaceNotifications",item.id),{read:true,readAt:serverTimestamp()});b.textContent="Response Sent";await loadMyMatchInvitations(rootId);
      }catch(e){say(e.message,"error");b.disabled=false;}};actions.append(b);
     }box.append(actions);
    }root.append(box);
@@ -252,6 +444,223 @@ async function loadOwnerInterests(){
   root.append(box);
  }
 }
+
+const MANAGED_DEAL_STAGES=[
+ ["owner_contact_and_coordination","Owner contact & coordination"],
+ ["buyer_seller_introduction","Buyer–Seller introduction"],
+ ["site_visit_scheduled","Site visit scheduled"],
+ ["site_visit_completed","Site visit completed"],
+ ["negotiation","Negotiation"],
+ ["token_received","Token received"],
+ ["agreement_in_progress","Agreement in progress"],
+ ["agreement_signed","Agreement signed"],
+ ["registry_completed","Registry completed"],
+ ["closed_won","Deal closed — won"],
+ ["closed_lost","Deal closed — lost"],
+ ["on_hold","On hold"]
+];
+function managedDealStageLabel(stage){
+ const found=MANAGED_DEAL_STAGES.find(([value])=>value===stage);
+ return found?found[1]:(stage||"Stage not set");
+}
+function formatManagedDealDate(value){
+ if(!value)return "";
+ const date=value.toDate?value.toDate():new Date(value);
+ return Number.isNaN(date.getTime())?"":date.toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"});
+}
+function setManagedDealSaveFeedback(node,message,state){
+ if(!node)return;
+ node.textContent=message;
+ node.style.display="block";
+ if(state==="success"){
+  node.style.background="#e9f7ee";
+  node.style.color="#176534";
+  node.style.border="1px solid #a8d9b8";
+ }else if(state==="error"){
+  node.style.background="#fff0f0";
+  node.style.color="#a12626";
+  node.style.border="1px solid #e5b4b4";
+ }else{
+  node.style.background="#eef5ff";
+  node.style.color="#174a7e";
+  node.style.border="1px solid #b8d0ef";
+ }
+}
+function compactManagedDealHistory(history){
+ const seen=new Set();
+ return (Array.isArray(history)?history:[]).filter(item=>{
+  const rawTime=item&&item.updatedAt&&item.updatedAt.toDate?item.updatedAt.toDate():new Date(item&&item.updatedAt||"");
+  const minute=rawTime&&!Number.isNaN(rawTime.getTime())?rawTime.toISOString().slice(0,16):String(item&&item.updatedAt||"");
+  const key=JSON.stringify([item&&item.stage||"",String(item&&item.note||"").trim(),item&&item.followUpDate||"",item&&item.updatedBy||"",minute]);
+  if(seen.has(key))return false;
+  seen.add(key);
+  return true;
+ });
+}
+$("refreshManagedDeals").onclick=loadManagedDeals;
+async function loadManagedDeals(){
+ const root=$("managedDealsQueue");
+ root.textContent="Loading managed deals…";
+ try{
+  const snap=await getDocs(collection(db,"marketplaceDeals"));
+  const deals=snap.docs.map(item=>({id:item.id,...item.data()}));
+  for(const deal of deals){
+   const originalHistory=Array.isArray(deal.stageHistory)?deal.stageHistory:[];
+   const cleanedHistory=compactManagedDealHistory(originalHistory);
+   if(cleanedHistory.length!==originalHistory.length){
+    deal.stageHistory=cleanedHistory;
+    try{
+     await updateDoc(doc(db,"marketplaceDeals",deal.id),{stageHistory:cleanedHistory});
+    }catch(cleanError){
+     console.warn("Could not compact duplicate managed-deal history entries:",cleanError);
+    }
+   }
+  }
+  deals.sort((a,b)=>{
+   const av=a.updatedAt?.toMillis?a.updatedAt.toMillis():(a.approvedAt?.toMillis?a.approvedAt.toMillis():0);
+   const bv=b.updatedAt?.toMillis?b.updatedAt.toMillis():(b.approvedAt?.toMillis?b.approvedAt.toMillis():0);
+   return bv-av;
+  });
+  root.innerHTML="";
+  if(!deals.length){root.textContent="No managed deals yet. Deals appear here after both parties express interest and Owner approval.";return;}
+  for(const deal of deals){
+   const card=document.createElement("article");
+   card.style.cssText="padding:14px;border:1px solid #dce8de;border-radius:12px;margin:10px 0;background:#fff";
+   const [propertySnap,requirementSnap]=await Promise.all([
+    deal.propertyId?getDoc(doc(db,"marketplaceProperties",deal.propertyId)):Promise.resolve(null),
+    deal.requirementId?getDoc(doc(db,"marketplaceRequirements",deal.requirementId)):Promise.resolve(null)
+   ]);
+   const property=propertySnap&&propertySnap.exists()?propertySnap.data():{};
+   const requirement=requirementSnap&&requirementSnap.exists()?requirementSnap.data():{};
+   const heading=document.createElement("h3");
+   heading.style.cssText="margin:0 0 8px;color:var(--g)";
+   heading.textContent=property.title||("Managed Deal "+deal.id);
+   const summary=document.createElement("p");
+   summary.className="hint";
+   summary.textContent=[property.approxArea||property.locality||"Location not set",requirement.title||"Buyer requirement", "Deal ID: "+deal.id].join(" · ");
+   const stageLine=document.createElement("p");
+   stageLine.style.cssText="margin:8px 0;font-weight:700;color:var(--g)";
+   stageLine.textContent="Current stage: "+managedDealStageLabel(deal.stage);
+   const statusLine=document.createElement("p");
+   statusLine.className="hint";
+   statusLine.textContent="Deal status: "+(deal.status||"owner_approved_managed")+" · Approved: "+(formatManagedDealDate(deal.approvedAt)||"Date unavailable");
+   card.append(heading,summary,stageLine,statusLine);
+   const form=document.createElement("div");
+   form.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:12px";
+   const stageWrap=document.createElement("label");
+   stageWrap.className="field";
+   stageWrap.textContent="Update deal stage";
+   const stageSelect=document.createElement("select");
+   for(const [value,label] of MANAGED_DEAL_STAGES){
+    const option=document.createElement("option");option.value=value;option.textContent=label;stageSelect.append(option);
+   }
+   if(MANAGED_DEAL_STAGES.some(([value])=>value===deal.stage))stageSelect.value=deal.stage;
+   else stageSelect.value="owner_contact_and_coordination";
+   stageWrap.append(stageSelect);
+   const followWrap=document.createElement("label");
+   followWrap.className="field";
+   followWrap.textContent="Next follow-up date";
+   const followInput=document.createElement("input");followInput.type="date";followInput.value=deal.nextFollowUpDate||"";
+   followWrap.append(followInput);
+   form.append(stageWrap,followWrap);
+   const noteWrap=document.createElement("label");
+   noteWrap.className="field full";
+   noteWrap.textContent="Owner note / latest update";
+   const noteInput=document.createElement("textarea");
+   noteInput.rows=3;noteInput.maxLength=1500;noteInput.placeholder="e.g. Buyer and seller introduction completed; site visit confirmation pending.";
+   noteInput.value=deal.ownerRemarks||"";
+   noteWrap.append(noteInput);
+   const save=document.createElement("button");
+   save.type="button";save.textContent="Save Deal Update";
+   save.style.marginTop="10px";
+   const saveStatus=document.createElement("p");
+   saveStatus.dataset.managedDealSaveStatus=deal.id;
+   saveStatus.setAttribute("role","status");
+   saveStatus.setAttribute("aria-live","polite");
+   saveStatus.style.cssText="display:none;margin:10px 0 0;padding:10px 12px;border-radius:8px;font-weight:700";
+   save.onclick=async()=>{
+    const nextStage=stageSelect.value;
+    if(!MANAGED_DEAL_STAGES.some(([value])=>value===nextStage)){say("Please select a valid deal stage.","error");return;}
+    save.disabled=true;save.textContent="Saving…";
+    setManagedDealSaveFeedback(saveStatus,"Saving your update… Please do not click Save again.","pending");
+    try{
+     const note=noteInput.value.trim(),followDate=followInput.value;
+     const dealRef=doc(db,"marketplaceDeals",deal.id);
+     const latestSnap=await getDoc(dealRef);
+     if(!latestSnap.exists())throw new Error("This managed deal no longer exists.");
+     const latest=latestSnap.data();
+     const currentStage=latest.stage||"owner_contact_and_coordination";
+     const currentNote=String(latest.ownerRemarks||"").trim();
+     const currentFollow=latest.nextFollowUpDate||"";
+     if(nextStage===currentStage&&note===currentNote&&followDate===currentFollow){
+      const unchangedMessage="Already saved. No changes detected, so Activity History was not changed. You do not need to save again.";
+      setManagedDealSaveFeedback(saveStatus,unchangedMessage,"success");
+      say(unchangedMessage,"success");
+      save.disabled=false;save.textContent="Save Deal Update";
+      return;
+     }
+     const nextStatus=nextStage==="closed_won"?"closed_won":nextStage==="closed_lost"?"closed_lost":"owner_approved_managed";
+     const historyEntry={
+      stage:nextStage,
+      note,
+      followUpDate:followDate,
+      updatedAt:new Date().toISOString(),
+      updatedBy:currentUser.uid
+     };
+     const cleanedHistory=compactManagedDealHistory(latest.stageHistory);
+     await updateDoc(dealRef,{
+      stage:nextStage,
+      status:nextStatus,
+      nextFollowUpDate:followDate,
+      ownerRemarks:note,
+      updatedAt:serverTimestamp(),
+      updatedBy:currentUser.uid,
+      stageHistory:[...cleanedHistory,historyEntry]
+     });
+     const savedMessage="Saved successfully at "+formatManagedDealDate(new Date())+". Stage: "+managedDealStageLabel(nextStage)+". No need to press Save again.";
+     setManagedDealSaveFeedback(saveStatus,savedMessage,"success");
+     say(savedMessage,"success");
+     await loadManagedDeals();
+     const refreshedStatus=[...$("managedDealsQueue").querySelectorAll("[data-managed-deal-save-status]")].find(node=>node.dataset.managedDealSaveStatus===deal.id);
+     if(refreshedStatus)setManagedDealSaveFeedback(refreshedStatus,savedMessage,"success");
+    }catch(error){
+     const failureMessage="Save failed: "+(error.message||String(error))+". Please check the details and try again.";
+     setManagedDealSaveFeedback(saveStatus,failureMessage,"error");
+     say(failureMessage,"error");
+     save.disabled=false;save.textContent="Save Deal Update";
+    }
+   };
+   const historyBox=document.createElement("details");
+   historyBox.style.cssText="margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:8px";
+   const historySummary=document.createElement("summary");
+   historySummary.style.cssText="font-weight:700;color:var(--g);cursor:pointer";
+   const history=compactManagedDealHistory(deal.stageHistory);
+   historySummary.textContent="Activity History ("+history.length+" updates)";
+   historyBox.append(historySummary);
+   const historyList=document.createElement("ol");
+   historyList.style.cssText="padding-left:20px;margin:10px 0";
+   history.reverse();
+   if(!history.length){
+    const li=document.createElement("li");
+    li.textContent="Managed deal started · "+(formatManagedDealDate(deal.approvedAt)||"Approval date unavailable")+". Stage updates will appear here.";
+    historyList.append(li);
+   }else{
+    for(const item of history){
+     const li=document.createElement("li");
+     li.style.marginBottom="8px";
+     li.textContent=[formatManagedDealDate(item.updatedAt)||"Stage update",managedDealStageLabel(item.stage),item.note,item.followUpDate?"Next follow-up: "+item.followUpDate:""].filter(Boolean).join(" · ");
+     historyList.append(li);
+    }
+   }
+   historyBox.append(historyList);
+   card.append(form,noteWrap,save,saveStatus,historyBox);
+   root.append(card);
+  }
+ }catch(error){
+  root.textContent="Could not load managed deals: "+(error.message||String(error));
+ }
+}
+
 async function ownerProofPreview(fileId){
  const response=await fetch(WORKER+"/smart-proof-view",{method:"POST",headers:{"Authorization":"Bearer "+await currentUser.getIdToken(),"Content-Type":"application/json"},body:JSON.stringify({fileId})});
  const data=await response.json();if(!response.ok||!data.signedUrl)throw new Error(data.error||"Could not open private proof document.");return data.signedUrl;
@@ -279,7 +688,7 @@ async function loadOwnerQueue(){
    if(privateDataSnap.exists()){const mapLink=document.createElement("a");mapLink.href=privateDataSnap.data().mapPin;mapLink.target="_blank";mapLink.rel="noopener";mapLink.textContent="Open exact property pin (Owner only)";mapLink.style.cssText="display:block;margin:8px 0;color:#064d2b;font-weight:bold";card.append(mapLink);}
    const proof=document.createElement("div");proof.className="notice";proof.textContent="Loading private proof document…";
    const actions=document.createElement("div");actions.style.cssText="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px";
-   const approve=document.createElement("button");approve.textContent="Approve & Publish";
+   const approve=document.createElement("button");approve.textContent="Approve & Activate";
    const reject=document.createElement("button");reject.textContent="Reject";reject.style.background="#a12b22";
    approve.onclick=()=>reviewProperty(snap.id,p,"active","approved",approve,reject);
    reject.onclick=()=>reviewProperty(snap.id,p,"rejected","rejected",approve,reject);
@@ -393,6 +802,125 @@ async function loadMatchesQueue(){
   box.append(h,p,criteria,invite);root.append(box);
  }
 }
+
+async function loadDemoSellerStatus(){
+ const button=$("createDemoSeller"),status=$("demoSellerStatus");
+ try{
+  const snap=await getDoc(doc(db,"marketplaceMigrationJobs","demoSellerPropertyV1"));
+  if(snap.exists()&&snap.data().status==="completed"){
+   button.disabled=true;button.textContent="Demo Seller Property Already Created";
+   status.textContent="DEMO Seller Property created · "+(snap.data().title||"DEMO ONLY — Jaipur sample flat")+" · Pending Owner verification. No duplicate will be created.";
+  }else if(snap.exists()&&snap.data().status==="running"){
+   status.textContent="A demo seller creation is already running. Refresh this page after it completes before retrying.";
+  }
+ }catch(e){status.textContent="Could not read demo seller status: "+e.message;}
+}
+function makeDemoCanvas(label,subline){
+ const canvas=document.createElement("canvas");canvas.width=1280;canvas.height=800;
+ const ctx=canvas.getContext("2d");
+ const paint=()=>{
+  const grad=ctx.createLinearGradient(0,0,1280,800);grad.addColorStop(0,"#064d2b");grad.addColorStop(1,"#ff5a0a");
+  ctx.fillStyle=grad;ctx.fillRect(0,0,1280,800);
+  ctx.fillStyle="rgba(255,255,255,.12)";ctx.fillRect(70,70,1140,660);
+  ctx.strokeStyle="rgba(255,255,255,.55)";ctx.lineWidth=5;ctx.strokeRect(70,70,1140,660);
+  ctx.fillStyle="#fff";ctx.textAlign="center";ctx.font="bold 68px Arial";ctx.fillText("JAMEENGHAR",640,245);
+  ctx.font="bold 82px Arial";ctx.fillText("DEMO ONLY",640,380);
+  ctx.font="bold 42px Arial";ctx.fillText(label,640,475);
+  ctx.font="30px Arial";ctx.fillText(subline,640,555);
+  ctx.font="bold 26px Arial";ctx.fillText("SYNTHETIC TEST MEDIA · NOT A REAL PROPERTY",640,650);
+ };
+ paint();return {canvas,paint};
+}
+function canvasToDemoFile(canvas,name){
+ return new Promise((resolve,reject)=>canvas.toBlob(blob=>{
+  if(!blob)return reject(new Error("Could not generate demo image."));
+  resolve(new File([blob],name,{type:"image/webp"}));
+ },"image/webp",0.9));
+}
+async function createDemoTourVideo(){
+ const {canvas,paint}=makeDemoCanvas("SILENT PROPERTY TOUR","Short synthetic video for matching workflow QA");
+ if(typeof canvas.captureStream!=="function"||typeof MediaRecorder==="undefined")throw new Error("Demo video generation requires the latest Chrome browser.");
+ const stream=canvas.captureStream(8);
+ const mime=["video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"].find(x=>MediaRecorder.isTypeSupported(x))||"";
+ if(!mime)throw new Error("This browser cannot create the demo WebM video.");
+ const recorder=new MediaRecorder(stream,{mimeType:mime}),chunks=[];
+ const finished=new Promise((resolve,reject)=>{
+  recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
+  recorder.onerror=()=>reject(new Error("Could not record the demo property video."));
+  recorder.onstop=()=>resolve(new Blob(chunks,{type:recorder.mimeType||mime}));
+ });
+ recorder.start();
+ for(let frame=0;frame<12;frame++){
+  paint();
+  const ctx=canvas.getContext("2d");
+  ctx.fillStyle="rgba(255,255,255,.9)";ctx.font="bold 32px Arial";ctx.textAlign="center";
+  ctx.fillText("DEMO TOUR FRAME "+(frame+1),640,710);
+  await new Promise(resolve=>setTimeout(resolve,180));
+ }
+ recorder.stop();const blob=await finished;stream.getTracks().forEach(track=>track.stop());
+ if(!blob.size)throw new Error("Generated demo video is empty.");
+ return new File([blob],"jameenghar-demo-silent-tour.webm",{type:"video/webm"});
+}
+async function createDemoSellerProperty(){
+ const button=$("createDemoSeller"),status=$("demoSellerStatus");
+ button.disabled=true;status.textContent="Preparing clearly marked demo photos, silent video and private test-proof image…";
+ const jobRef=doc(db,"marketplaceMigrationJobs","demoSellerPropertyV1");
+ try{
+  const prior=await getDoc(jobRef);
+  if(prior.exists()&&prior.data().status==="completed"){
+   status.textContent="Demo seller property already exists. No duplicate was created.";button.textContent="Demo Seller Property Already Created";return;
+  }
+  await setDoc(jobRef,{status:"running",syntheticDemoData:true,startedBy:currentUser.uid,updatedAt:serverTimestamp()},{merge:true});
+  const frontCanvas=makeDemoCanvas("FRONT VIEW MOCKUP","Illustrative artwork — not a property photograph");
+  const interiorCanvas=makeDemoCanvas("INTERIOR VIEW MOCKUP","Illustrative artwork — not a property photograph");
+  const proofCanvas=makeDemoCanvas("TEST PROOF DOCUMENT","NOT LEGAL EVIDENCE · DEMO ONLY");
+  const frontFile=await canvasToDemoFile(frontCanvas.canvas,"demo-front-view.webp");
+  const interiorFile=await canvasToDemoFile(interiorCanvas.canvas,"demo-interior-view.webp");
+  const proofFile=await canvasToDemoFile(proofCanvas.canvas,"demo-test-proof.webp");
+  const videoFile=await createDemoTourVideo();
+  status.textContent="Uploading demo photos and silent tour through the secured ImageKit Worker…";
+  const front=await uploadPublicFile(await compressPhoto(frontFile),"/smart-matching/properties/photos");
+  const interior=await uploadPublicFile(await compressPhoto(interiorFile),"/smart-matching/properties/photos");
+  const video=await uploadPublicFile(videoFile,"/smart-matching/properties/videos");
+  status.textContent="Uploading the synthetic test-proof image privately…";
+  const proof=await uploadPrivateProof(proofFile);
+  if(proof.isPrivateFile!==true)throw new Error("The demo proof upload was not confirmed private.");
+  const privateRef=doc(collection(db,"marketplacePrivate"));
+  const publicRef=doc(collection(db,"marketplaceProperties"));
+  const pin="https://www.google.com/maps?q=26.9124,75.7397";
+  await setDoc(privateRef,{
+   recordType:"seller_property",recordId:publicRef.id,createdBy:currentUser.uid,
+   createdByName:"JameenGhar Owner — Demo Seller",contactEmail:currentUser.email||"",
+   mapPin:pin,proofFileId:proof.fileId,proofFilePath:proof.filePath,
+   proofFileSize:proof.fileSize,proofMimeType:proof.fileType,proofStatus:"pending",
+   isDemoData:true,createdAt:serverTimestamp()
+  });
+  await setDoc(publicRef,{
+   title:"DEMO ONLY — 2 BHK Sample Flat in Vaishali Nagar",
+   transactionType:"sale",propertyType:"Flat / Apartment",city:"Jaipur",
+   locality:"Vaishali Nagar",approxArea:"Vaishali Nagar, Jaipur",
+   askingPrice:7500000,area:1100,areaUnit:"Sq Ft",facing:"Any",roadWidth:"30 ft",
+   photoUrls:[front.url,interior.url],photoTypes:["front","interior"],
+   videoUrl:video.url,videoDurationSeconds:2.7,videoFileSize:video.fileSize,
+   photoCount:2,proofStatus:"pending",proofDocumentId:privateRef.id,
+   status:"pending_verification",demoTestOnly:true,
+   createdAt:serverTimestamp(),updatedAt:serverTimestamp()
+  });
+  await setDoc(jobRef,{status:"completed",syntheticDemoData:true,propertyId:publicRef.id,
+   proofDocumentId:privateRef.id,title:"DEMO ONLY — 2 BHK Sample Flat in Vaishali Nagar",
+   completedBy:currentUser.uid,completedAt:serverTimestamp(),updatedAt:serverTimestamp()},{merge:true});
+  status.textContent="DEMO Seller Property created successfully · 2 synthetic images · silent demo video · private test-proof image · asking price ₹75 lakh · 1,100 Sq Ft · Pending Owner Verification. This is test data only.";
+  button.textContent="Demo Seller Property Created";
+  await loadOwnerQueue();
+ }catch(error){
+  status.textContent="Demo Seller creation failed: "+(error.message||String(error))+". No real property was created. Please retry only after reviewing this message.";
+  say("Demo Seller creation failed: "+(error.message||String(error)),"error");
+  button.disabled=false;
+  try{await setDoc(jobRef,{status:"failed",error:String(error.message||error),updatedAt:serverTimestamp()},{merge:true});}catch(_){}
+ }
+}
+$("createDemoSeller").onclick=createDemoSellerProperty;
+
 $("runMatching").onclick=runSmartMatching;
 function selectedSocialChannels(){
  const map={facebook:"socialFacebook",instagram:"socialInstagram",youtube:"socialYoutube",linkedin:"socialLinkedin"};

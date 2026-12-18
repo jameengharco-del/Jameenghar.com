@@ -31,8 +31,8 @@ fetch_verified "https://github.com/thewh1teagle/kokoro-onnx/releases/download/mo
   "$base/models/kokoro-v1.0.int8.onnx" "ae315a79b623f244700e4afb9246c46a26066782e049ba174bf3ba433970ee9c"
 fetch_verified "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/voices-v1.0.bin" \
   "$base/models/voices-v1.0.bin" "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d"
-if [ ! -f "$base/logo.png" ] && [ -f "$base/../jameenghar-logo.png" ]; then
-  cp "$base/../jameenghar-logo.png" "$base/logo.png"
+if [ ! -f "$base/logo.png" ] && [ -f "$base/../../../jameenghar-logo.png" ]; then
+  cp "$base/../../../jameenghar-logo.png" "$base/logo.png"
 fi
 if [ ! -f "$base/logo.png" ]; then
   echo "JameenGhar logo is missing." >&2
