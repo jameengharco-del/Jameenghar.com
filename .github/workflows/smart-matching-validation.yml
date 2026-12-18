@@ -26,3 +26,12 @@ jobs:
         run: firebase emulators:exec --only firestore --project demo-jameenghar "node scripts/test-smart-matching-rules.mjs"
       - name: Run CRM ownership and private-record security tests
         run: firebase emulators:exec --only firestore --project demo-jameenghar "node scripts/test-crm-access-rules.mjs"
+      - name: Check demand workflow JavaScript
+        run: |
+          node --check demand-map.js
+          node --check demand-fields.js
+          node --check visitor-demand.js
+          node --check leads-universe.js
+          node --test scripts/test-demand-map.mjs
+      - name: Test verified demand privacy and access
+        run: firebase emulators:exec --only firestore --project demo-jameenghar "node scripts/test-demand-rules.mjs"
