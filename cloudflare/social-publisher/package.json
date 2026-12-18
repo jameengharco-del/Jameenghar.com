@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test worker.test.mjs platform-adapters.test.mjs",
+    "test": "node --test worker.test.mjs platform-adapters.test.mjs auto-workflow.test.mjs",
     "test:emulator": "node --test approval-emulator.test.mjs"
   },
   "devDependencies": {
@@ -12,4 +12,5 @@
     "wrangler": "^4.135.0"
   }
 }
+
 

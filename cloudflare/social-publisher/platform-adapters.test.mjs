@@ -39,6 +39,25 @@ test("YouTube adapter uploads with explicit private visibility", async () => {
   assert.equal(JSON.parse(init.options.body).status.privacyStatus, "private");
 });
 
+test("YouTube public visibility requires an explicit public request", async () => {
+  const env = { PUBLISHING_ENABLED: "true", YOUTUBE_CLIENT_ID: "id", YOUTUBE_CLIENT_SECRET: "secret",
+    YOUTUBE_REFRESH_TOKEN: "refresh", YOUTUBE_CHANNEL_ID: "UC123" };
+  let visibility;
+  const fakeFetch = async (url, options = {}) => {
+    if (String(url).includes("oauth2.googleapis.com")) return jsonResponse({ access_token: "test-token" });
+    if (String(url) === videoUrl) return videoResponse();
+    if (String(url).includes("uploadType=resumable")) {
+      visibility = JSON.parse(options.body).status.privacyStatus;
+      return new Response(null, { headers: { location: "https://youtube.googleapis.com/upload/session/1" } });
+    }
+    if (String(url).includes("/upload/session/1")) return jsonResponse({ id: "abc123" }, 201);
+    throw new Error("Unexpected request");
+  };
+  const result = await publishYouTube(env, { ...item, privacyStatus: "public" }, fakeFetch);
+  assert.equal(visibility, "public");
+  assert.equal(result.privacy, "public");
+});
+
 test("LinkedIn adapter uploads chunks, finalizes, then creates an organization post", async () => {
   const env = { PUBLISHING_ENABLED: "true", LINKEDIN_ACCESS_TOKEN: "test-token",
     LINKEDIN_ORGANIZATION_ID: "144259707", LINKEDIN_VERSION: "202611" };
@@ -92,3 +111,4 @@ test("adapters reject unapproved media hosts before calling providers", async ()
   await assert.rejects(() => publishYouTube(env, { ...item, videoUrl: "https://evil.example/video.mp4" },
     () => { throw new Error("network must not be used"); }), /approved HTTPS media host/);
 });
+

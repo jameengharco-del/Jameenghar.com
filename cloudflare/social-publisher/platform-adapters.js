@@ -54,6 +54,7 @@ async function publishYouTube(env, item, fetchFn = fetch) {
   const videoUrl = assertMediaUrl(item.videoUrl);
   const title = assertText(item.title, "Title", 100);
   const description = assertText(item.description, "Description", 5000);
+  const privacyStatus = item.privacyStatus === "public" ? "public" : "private";
   for (const key of ["YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN", "YOUTUBE_CHANNEL_ID"]) {
     if (!env[key]) throw new Error("YouTube connector is not configured.");
   }
@@ -70,7 +71,7 @@ async function publishYouTube(env, item, fetchFn = fetch) {
       "content-type": "application/json; charset=UTF-8", "x-upload-content-length": String(media.length),
       "x-upload-content-type": media.type },
     body: JSON.stringify({ snippet: { title, description, categoryId: "29" },
-      status: { privacyStatus: "private", selfDeclaredMadeForKids: false } })
+      status: { privacyStatus, selfDeclaredMadeForKids: false } })
   });
   if (!init.ok) throw new Error("YouTube upload session could not be created (" + init.status + ").");
   const uploadUrl = init.headers.get("location");
@@ -81,7 +82,7 @@ async function publishYouTube(env, item, fetchFn = fetch) {
     authorization: "Bearer " + token.access_token, "content-type": media.type
   }, body: media.bytes }), "YouTube video upload");
   if (!uploaded.id) throw new Error("YouTube upload response did not include a video ID.");
-  return { platform: "youtube", id: uploaded.id, url: "https://www.youtube.com/watch?v=" + encodeURIComponent(uploaded.id), privacy: "private" };
+  return { platform: "youtube", id: uploaded.id, url: "https://www.youtube.com/watch?v=" + encodeURIComponent(uploaded.id), privacy: privacyStatus };
 }
 
 async function publishLinkedIn(env, item, fetchFn = fetch) {
@@ -204,3 +205,4 @@ async function publishMetaFacebook(env, item, fetchFn = fetch) {
 }
 
 export { assertMediaUrl, publishLinkedIn, publishMetaFacebook, publishMetaInstagram, publishYouTube };
+
