@@ -9,7 +9,7 @@ export function initVisitorDemand(config) {
   const dialog = document.createElement("dialog"); dialog.className = "demand-dialog";
   dialog.innerHTML = `<button type="button" class="demand-close" aria-label="Close">✕</button>
     <div class="visitor-eyebrow">JameenGhar · Property match</div>
-    <h2>Find your next property</h2><p class="visitor-subtitle">Share a few details with our verified CRM community.</p>
+    <h2>Find your next property</h2><p class="visitor-subtitle">Share a few details with our verified Dashboard community.</p>
     <div class="visitor-progress" aria-live="polite"><span data-progress>1 of 3 · Property details</span><i><b></b></i></div>
     <form data-demand-form novalidate>
       <section data-step="1"><div data-basics></div>
@@ -25,7 +25,7 @@ export function initVisitorDemand(config) {
         <button type="button" class="demand-secondary" data-mode>Use existing account</button>
         <button type="button" class="demand-secondary" data-reset hidden>Reset password</button>
       </div>
-      <label class="demand-consent" data-resume-hide><input type="checkbox" data-consent required> <span>Show my name and demand summary to approved CRM users after email verification. My email and password stay hidden.</span></label>
+      <label class="demand-consent" data-resume-hide><input type="checkbox" data-consent required> <span>Show my name and demand summary to approved Dashboard users after email verification. My email and password stay hidden.</span></label>
       <div class="visitor-actions"><button type="button" class="demand-secondary" data-final-back data-resume-hide>← Back</button>
       <button type="submit" class="demand-action" data-submit>Verify &amp; submit</button></div></section>
       <button type="button" class="demand-secondary" data-check hidden>Check verification and submit</button>
