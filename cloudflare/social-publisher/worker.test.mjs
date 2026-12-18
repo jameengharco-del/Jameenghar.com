@@ -24,6 +24,14 @@ test("health endpoint confirms publishing is disabled", async () => {
   assert.equal(data.publishingEnabled, false);
 });
 
+test("health is readable by the owner website without allowing other origins", async () => {
+  const health = origin => worker.fetch(new Request("https://social-publisher.test/health", {
+    headers: { origin }
+  }), env);
+  assert.equal((await health("https://jameenghar.com")).headers.get("access-control-allow-origin"), "https://jameenghar.com");
+  assert.equal((await health("https://example.com")).headers.get("access-control-allow-origin"), null);
+});
+
 test("unknown routes are not found", async () => {
   const response = await call("/publish", { method: "POST" });
   assert.equal(response.status, 404);
