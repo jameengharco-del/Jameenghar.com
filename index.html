@@ -6,7 +6,7 @@
   <meta name="description" content="Find properties to buy, sell or rent with JameenGhar.com.">
   <title>JameenGhar.com — Buy | Sell | Rent</title>
   <style>
-    .buyer-nav[hidden]{display:none!important}.buyer-pending main{display:none}
+    .buyer-nav[hidden],#buyerRetry[hidden]{display:none!important}.buyer-pending main{display:none}
     .buyer-nav{padding:10px 13px;white-space:nowrap}
     .buyer-bar{position:sticky;top:79px;z-index:9;background:#064d2b;color:white;padding:10px 0;box-shadow:0 3px 9px #0002}
     .buyer-bar[hidden],.buyer-dialog[hidden]{display:none!important}
@@ -85,7 +85,8 @@
   <button type="button" id="buyerPlanet" aria-pressed="false">✦ My Planet</button>
   <button type="button" id="buyerSignOut">Sign out</button>
 </div></div>
-<div id="buyerIntro" hidden><div class="wrap" id="buyerSummary" role="status"></div></div>
+<div id="buyerIntro" hidden><div class="wrap"><span id="buyerSummary" role="status"></span>
+  <button class="btn btn-outline" id="buyerRetry" type="button" hidden>Retry loading properties</button></div></div>
 <main>
   <section class="hero">
     <div class="wrap hero-grid">
@@ -331,7 +332,7 @@ const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 let remoteListings = [];
 const buyerMode = new URLSearchParams(location.search).get("buyer") === "1";
-let buyerMatches = null, buyerVerified = false, listingsLoaded = false;
+let buyerMatches = null, listingsLoaded = false, listingsFailed = false;
 let selectedBuyerProperty = null;
 
 async function saveWebsiteLead(details) {
@@ -402,6 +403,7 @@ function closeModal(){ $("#postModal").classList.remove("show");document.body.st
 function openBuyerModal(property){selectedBuyerProperty=property;$("#buyerPropertyDetails").textContent=property.title+" · "+property.location;$("#buyerEnquiryMessage").textContent="";$("#buyerEnquiryModal").classList.add("show");document.body.style.overflow="hidden";}
 function closeBuyerModal(){$("#buyerEnquiryModal").classList.remove("show");document.body.style.overflow="";}
 async function loadPublishedProperties(){
+ listingsLoaded=false;listingsFailed=false;
  try{
    const snap=await getDocs(query(collection(db,"properties"),where("isPublished","==",true)));
    remoteListings=snap.docs.map(d=>{const x=d.data();const rawPurpose=String(x.purpose||x.transactionType||"Buy").toLowerCase();const purpose=(rawPurpose.includes("rent")||rawPurpose.includes("lease"))?"Rent":"Buy";const rawKind=String(x.propertyType||x.kind||x.category||"Other");const kindMap={plot:"Plot / Land",land:"Plot / Land",residential:"Apartment / Flat",flat:"Apartment / Flat",apartment:"Apartment / Flat",house:"Independent House",villa:"Villa",commercial:"Commercial"};const kind=kindMap[rawKind.toLowerCase()]||rawKind;const locality=x.locality||x.city||x.propertyLocation||"Jaipur";return {id:d.id,purpose,kind,locality:x.locality||"",city:x.city||"",price:Number(x.price||0),title:x.title||kind+" in "+locality,location:[x.locality,x.city].filter(Boolean).join(", ")||locality,beds:x.beds||"—",area:x.areaGaj?x.areaGaj+" gaj":(x.area||"Details on request"),tag:"Verified listing"};});
@@ -409,7 +411,7 @@ async function loadPublishedProperties(){
     const linked=remoteListings.find(p=>p.id===linkedPropertyId);
     if(linked){mode=linked.purpose;document.querySelectorAll("[data-mode]").forEach(b=>b.classList.toggle("active",b.dataset.mode===mode));}
    }
- }catch(error){console.error("Published property load failed:",error);}
+ }catch(error){listingsFailed=true;console.error("Published property load failed:",error);}
  listingsLoaded=true; renderListings(); document.dispatchEvent(new Event("buyer-listings-ready"));
 }
 document.querySelectorAll("[data-mode]").forEach(b=>b.addEventListener("click",()=>setMode(b.dataset.mode)));
@@ -426,12 +428,13 @@ $("#homeLoanForm").addEventListener("submit",async e=>{e.preventDefault();const 
 $("#year").textContent=new Date().getFullYear();renderListings();loadPublishedProperties();
 if (!buyerMode) import("./visitor-demand.js?v=buyer-1").then(m=>{m.initVisitorDemand(firebaseConfig);if(new URLSearchParams(location.search).get("startBuyer")==="1") document.querySelector("[data-open-demand]")?.click();}).catch(error=>console.error("Requirement form unavailable",error));
 import("./buyer-dashboard.js?v=buyer-1").then(m=>m.initBuyerDashboard(firebaseConfig, {
- buyerMode, getListings, listingsLoaded:()=>listingsLoaded,
- changeView:(planet,matches)=>{buyerMatches=planet?matches:null;mode="All";activeFilter="All";
+ buyerMode, getListings, listingsLoaded:()=>listingsLoaded&&!listingsFailed, listingsFailed:()=>listingsFailed,
+ changeView:(planet,matches,reset=true)=>{buyerMatches=planet?matches:null;if(!reset){renderListings();return;}mode="All";activeFilter="All";
  $("#city").value="";$("#kind").selectedIndex=0;$("#budget").selectedIndex=0;
  document.querySelectorAll("[data-filter]").forEach(b=>b.classList.toggle("active",b.dataset.filter==="All"));
  document.querySelectorAll("[data-mode]").forEach(b=>b.classList.toggle("active",false));renderListings();},
 })).catch(error=>console.error("Buyer dashboard unavailable",error));
+$("#buyerRetry").onclick=()=>loadPublishedProperties();
 </script>
 </body>
 </html>
