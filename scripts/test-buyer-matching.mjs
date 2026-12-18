@@ -20,3 +20,8 @@ test("CRM scoring still uses numeric distance",()=>{
  assert.ok(scorePair({preferredRadiusKm:2},{},1).checks.find(c=>c.name==="Distance").matched);
  assert.equal(scorePair({preferredRadiusKm:2},{},3).checks.find(c=>c.name==="Distance").matched,false);
 });
+test("nearby public localities use the approximate buyer pin",()=>{
+ const d={...demand,latCell:2686,lngCell:7576};
+ assert.ok(matchBuyerListing(d,{...listing,locality:"Nearby"}, {lat:26.87,lng:75.77})?.distanceKm<5);
+ assert.equal(matchBuyerListing(d,listing,{lat:27.2,lng:75.8}),null);
+});
