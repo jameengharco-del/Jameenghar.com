@@ -651,6 +651,9 @@ $("loginBox").classList.remove("hidden");
 message("");
 };
 
+// Open registration when visitors arrive from the website's Post Property menu.
+if(new URLSearchParams(window.location.search).get("mode")==="register") $("showRegister").click();
+
 /* FIX 1: Registration race condition corrected */
 
 $("registerBtn").onclick=async()=>{
