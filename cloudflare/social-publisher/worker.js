@@ -179,24 +179,32 @@ async function verifyMetaInstagramReadiness(request, env) {
 
   const version = env.META_GRAPH_API_VERSION || "v27.0";
   const base = "https://graph.facebook.com/" + encodeURIComponent(version);
-  async function metaGet(path, accessToken = userToken) {
+  class MetaCheckError extends Error {
+    constructor(check, httpStatus, data) {
+      super("Meta credential verification failed.");
+      this.details = { check, httpStatus,
+        ...(Number.isSafeInteger(data?.error?.code) ? { providerCode: data.error.code } : {}),
+        ...(Number.isSafeInteger(data?.error?.error_subcode) ? { providerSubcode: data.error.error_subcode } : {}) };
+    }
+  }
+  async function metaGet(path, accessToken = userToken, check = "user_permissions") {
     const url = new URL(base + "/" + path);
     url.searchParams.set("access_token", accessToken);
     const response = await fetch(url.toString(), { method: "GET" });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || data.error) {
       // Never return provider request URLs or credential-bearing details.
-      throw new Error("Meta credential verification failed. Check token validity, asset assignment, and granted permissions.");
+      throw new MetaCheckError(check, response.status, data);
     }
     return data;
   }
 
   try {
     const [account, page, permissionResult, pageIdentity] = await Promise.all([
-      metaGet(encodeURIComponent(instagramUserId) + "?fields=id,username"),
-      metaGet(encodeURIComponent(facebookPageId) + "?fields=id,name,instagram_business_account"),
+      metaGet(encodeURIComponent(instagramUserId) + "?fields=id,username", userToken, "instagram_account"),
+      metaGet(encodeURIComponent(facebookPageId) + "?fields=id,name,instagram_business_account", userToken, "facebook_page"),
       metaGet("me/permissions"),
-      metaGet("me?fields=id,name", pageToken)
+      metaGet("me?fields=id,name", pageToken, "page_token")
     ]);
     const granted = new Set((permissionResult.data || [])
       .filter(item => item.status === "granted")
@@ -232,11 +240,12 @@ async function verifyMetaInstagramReadiness(request, env) {
       publishingEnabled: false,
       nextStep: "Complete private media-container tests and review the Owner-authorized publishing adapters."
     });
-  } catch {
+  } catch (error) {
     return json({
       ok: false,
       status: "verification_failed",
       reason: "Meta could not verify this credential/account combination. Confirm the token type, expiration, app access, and Instagram asset assignment.",
+      ...(error instanceof MetaCheckError ? { diagnostic: error.details } : {}),
       publishingEnabled: false
     }, 401);
   }
