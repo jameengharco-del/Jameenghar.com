@@ -6,6 +6,21 @@
   <meta name="description" content="Find properties to buy, sell or rent with JameenGhar.com.">
   <title>JameenGhar.com — Buy | Sell | Rent</title>
   <style>
+    .buyer-nav[hidden]{display:none!important}.buyer-pending main{display:none}
+    .buyer-nav{padding:10px 13px;white-space:nowrap}
+    .buyer-bar{position:sticky;top:79px;z-index:9;background:#064d2b;color:white;padding:10px 0;box-shadow:0 3px 9px #0002}
+    .buyer-bar[hidden],.buyer-dialog[hidden]{display:none!important}
+    .buyer-bar .wrap{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+    .buyer-bar strong{margin-right:auto}.buyer-bar button{border:1px solid #ffffff80;background:transparent;color:white;border-radius:9px;padding:9px 12px;font-weight:750;cursor:pointer}
+    .buyer-bar button[aria-pressed=true]{background:#fff;color:#064d2b}
+    .buyer-dialog{width:min(420px,92vw);border:0;border-radius:18px;padding:24px;color:#17251d;box-shadow:0 16px 60px #0003}
+    .buyer-dialog::backdrop{background:#0b2116a8}.buyer-dialog label{display:block;margin:12px 0 5px;font-weight:700}
+    .buyer-dialog input{width:100%;padding:11px;border:1px solid #b9c8be;border-radius:8px}
+    .buyer-dialog .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+    .buyer-dialog p{line-height:1.5}.buyer-dialog .close-login{float:right;border:0;background:none;cursor:pointer;font-size:20px}
+    #buyerIntro{padding:14px 0;color:#064d2b;background:#edf7ef}#buyerIntro[hidden]{display:none}
+    @media(max-width:600px){.brand img{width:104px}.buyer-nav{padding:8px!important;font-size:11px!important}.navlinks a[href="daybnb.html"]{display:none!important}.buyer-bar{top:69px}}
+  
     :root{--green:#064d2b;--green2:#0b6840;--orange:#ff5a0a;--ink:#17251d;--muted:#64736a;--cream:#f6f8f5;--line:#e4eae5;--white:#fff}
     *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);background:#fff}
     a{color:inherit;text-decoration:none}button,input,select,textarea{font:inherit}.wrap{width:min(1160px,92%);margin:auto}
@@ -53,15 +68,24 @@
 <link rel="stylesheet" href="demand.css?v=locality-1">
 </head>
 <body>
+<script>if(new URLSearchParams(location.search).get("buyer")==="1") document.body.classList.add("buyer-pending");</script>
 <header>
   <div class="wrap nav">
     <a class="brand" href="#" aria-label="JameenGhar home"><img src="jameenghar-logo.png" alt="JameenGhar.com — Buy Sell Rent"></a>
     <nav class="navlinks" aria-label="Main navigation">
       <a href="#properties">Buy</a><a href="#properties" data-mode-link="Rent">Rent</a><a href="daybnb.html">JameenGhar Stays</a><a href="#how">How it works</a><a href="https://wa.me/919783813961?text=Namaste%20JameenGhar" target="_blank" rel="noopener noreferrer" aria-label="Chat with JameenGhar on WhatsApp">WhatsApp</a>
+      <button class="btn btn-outline buyer-nav" id="buyerNav" type="button">Buyer Login</button>
       <button class="btn btn-primary" id="postTop">＋ Post Property</button>
     </nav>
   </div>
 </header>
+<div class="buyer-bar" id="buyerBar" hidden><div class="wrap">
+  <strong id="buyerGreeting">Buyer Dashboard</strong>
+  <button type="button" id="buyerAll" aria-pressed="true">All Properties</button>
+  <button type="button" id="buyerPlanet" aria-pressed="false">✦ My Planet</button>
+  <button type="button" id="buyerSignOut">Sign out</button>
+</div></div>
+<div id="buyerIntro" hidden><div class="wrap" id="buyerSummary" role="status"></div></div>
 <main>
   <section class="hero">
     <div class="wrap hero-grid">
@@ -306,6 +330,8 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 let remoteListings = [];
+const buyerMode = new URLSearchParams(location.search).get("buyer") === "1";
+let buyerMatches = null, buyerVerified = false, listingsLoaded = false;
 let selectedBuyerProperty = null;
 
 async function saveWebsiteLead(details) {
@@ -355,10 +381,17 @@ if(linkedPropertyId){
 
 const $ = s => document.querySelector(s);
 const formatPrice = (n,purpose) => purpose==="Rent" ? "₹"+Number(n).toLocaleString("en-IN")+"/month" : Number(n)>=10000000 ? "₹"+(Number(n)/10000000).toFixed(2).replace(/\.00$/,"")+" Cr" : "₹"+(Number(n)/100000).toFixed(1).replace(/\.0$/,"")+" lakh";
-function getListings(){const all=[...starterListings,...remoteListings];return linkedPropertyId?all.filter(p=>p.id===linkedPropertyId):all}
+function getListings(){const all=buyerMode?remoteListings:[...starterListings,...remoteListings];return !buyerMode&&linkedPropertyId?all.filter(p=>p.id===linkedPropertyId):all}
+function visibleListings(){
+ const city=$("#city").value.trim().toLowerCase(),kind=$("#kind").value,budget=$("#budget").value;
+ return getListings().filter(p=>(buyerMode&&mode==="All"||mode==="Sell"||p.purpose===mode)
+  &&(activeFilter==="All"||p.kind===activeFilter)&&(!city||(p.location+" "+p.title).toLowerCase().includes(city))
+  &&(kind==="Any property"||p.kind===kind)&&(!budget||(p.price>=Number(budget.split("-")[0])&&p.price<=Number(budget.split("-")[1])))
+  &&(!buyerMode||buyerMatches===null||buyerMatches.has(p.id)))
+  .sort((a,b)=>buyerMode&&buyerMatches!==null?(buyerMatches.get(b.id)?.score||0)-(buyerMatches.get(a.id)?.score||0):0);
+}
 function renderListings(){
- const city=$("#city").value.trim().toLowerCase(), kind=$("#kind").value, budget=$("#budget").value;
- const cards=getListings().filter(p=>(mode==="Sell" ? true : p.purpose===mode) && (activeFilter==="All"||p.kind===activeFilter) && (!city||(p.location+" "+p.title).toLowerCase().includes(city)) && (kind==="Any property"||p.kind===kind) && (!budget||(p.price>=Number(budget.split("-")[0])&&p.price<=Number(budget.split("-")[1]))));
+ const cards=visibleListings();
  $("#propertyCards").innerHTML=cards.length?cards.map((p,i)=>`<article class="property"><div class="prop-visual"><span class="tag">${escapeHTML(p.tag||"New listing")}</span><div class="building"></div></div><div class="prop-body"><div class="price">${formatPrice(p.price,p.purpose)}</div><div class="prop-title">${escapeHTML(p.title)}</div><div class="location">📍 ${escapeHTML(p.location)}</div><div class="features"><span>🛏 ${escapeHTML(p.beds||"—")}</span><span>▧ ${escapeHTML(p.area||"Details on request")}</span><span>${escapeHTML(p.kind)}</span></div><button class="btn btn-outline enquire-button" data-listing-index="${i}" style="width:100%;margin-top:14px">Enquire now</button></div></article>`).join(""):`<div class="empty">No matching listings yet. Try a different filter or post your property.</div>`;
 }
 function escapeHTML(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -371,18 +404,18 @@ function closeBuyerModal(){$("#buyerEnquiryModal").classList.remove("show");docu
 async function loadPublishedProperties(){
  try{
    const snap=await getDocs(query(collection(db,"properties"),where("isPublished","==",true)));
-   remoteListings=snap.docs.map(d=>{const x=d.data();const rawPurpose=String(x.purpose||x.transactionType||"Buy").toLowerCase();const purpose=(rawPurpose.includes("rent")||rawPurpose.includes("lease"))?"Rent":"Buy";const rawKind=String(x.propertyType||x.kind||x.category||"Other");const kindMap={plot:"Plot / Land",land:"Plot / Land",residential:"Apartment / Flat",flat:"Apartment / Flat",apartment:"Apartment / Flat",house:"Independent House",villa:"Villa",commercial:"Commercial"};const kind=kindMap[rawKind.toLowerCase()]||rawKind;const locality=x.locality||x.city||x.propertyLocation||"Jaipur";return {id:d.id,purpose,kind,price:Number(x.price||0),title:x.title||kind+" in "+locality,location:[x.locality,x.city].filter(Boolean).join(", ")||locality,beds:x.beds||"—",area:x.areaGaj?x.areaGaj+" gaj":(x.area||"Details on request"),tag:"Verified listing"};});
+   remoteListings=snap.docs.map(d=>{const x=d.data();const rawPurpose=String(x.purpose||x.transactionType||"Buy").toLowerCase();const purpose=(rawPurpose.includes("rent")||rawPurpose.includes("lease"))?"Rent":"Buy";const rawKind=String(x.propertyType||x.kind||x.category||"Other");const kindMap={plot:"Plot / Land",land:"Plot / Land",residential:"Apartment / Flat",flat:"Apartment / Flat",apartment:"Apartment / Flat",house:"Independent House",villa:"Villa",commercial:"Commercial"};const kind=kindMap[rawKind.toLowerCase()]||rawKind;const locality=x.locality||x.city||x.propertyLocation||"Jaipur";return {id:d.id,purpose,kind,locality:x.locality||"",city:x.city||"",price:Number(x.price||0),title:x.title||kind+" in "+locality,location:[x.locality,x.city].filter(Boolean).join(", ")||locality,beds:x.beds||"—",area:x.areaGaj?x.areaGaj+" gaj":(x.area||"Details on request"),tag:"Verified listing"};});
    if(linkedPropertyId){
     const linked=remoteListings.find(p=>p.id===linkedPropertyId);
     if(linked){mode=linked.purpose;document.querySelectorAll("[data-mode]").forEach(b=>b.classList.toggle("active",b.dataset.mode===mode));}
    }
  }catch(error){console.error("Published property load failed:",error);}
- renderListings();
+ listingsLoaded=true; renderListings(); document.dispatchEvent(new Event("buyer-listings-ready"));
 }
 document.querySelectorAll("[data-mode]").forEach(b=>b.addEventListener("click",()=>setMode(b.dataset.mode)));
 document.querySelectorAll("[data-mode-link]").forEach(a=>a.addEventListener("click",()=>{mode=a.dataset.modeLink;document.querySelectorAll("[data-mode]").forEach(b=>b.classList.toggle("active",b.dataset.mode===mode));renderListings()}));
 document.querySelectorAll("[data-filter]").forEach(b=>b.addEventListener("click",()=>{activeFilter=b.dataset.filter;document.querySelectorAll("[data-filter]").forEach(x=>x.classList.toggle("active",x===b));renderListings()}));
-$("#propertyCards").addEventListener("click",e=>{const btn=e.target.closest(".enquire-button");if(!btn)return;const visible=getListings().filter(p=>(mode==="Sell"?true:p.purpose===mode)&&(activeFilter==="All"||p.kind===activeFilter)&&(!$("#city").value.trim()||(p.location+" "+p.title).toLowerCase().includes($("#city").value.trim().toLowerCase()))&&($("#kind").value==="Any property"||p.kind===$("#kind").value)&&(!$("#budget").value||(p.price>=Number($("#budget").value.split("-")[0])&&p.price<=Number($("#budget").value.split("-")[1]))));const property=visible[Number(btn.dataset.listingIndex)];if(property)openBuyerModal(property);});
+$("#propertyCards").addEventListener("click",e=>{const btn=e.target.closest(".enquire-button");if(!btn)return;const property=visibleListings()[Number(btn.dataset.listingIndex)];if(property)openBuyerModal(property);});
 $("#searchForm").addEventListener("submit",e=>{e.preventDefault();activeFilter="All";document.querySelectorAll("[data-filter]").forEach(x=>x.classList.toggle("active",x.dataset.filter==="All"));renderListings();$("#properties").scrollIntoView({behavior:"smooth"})});
 ["postTop","postSection","postCta","footerPost"].forEach(id=>$("#"+id).addEventListener("click",e=>{e.preventDefault();openModal()}));
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#postModal").classList.contains("show"))closeModal()});
@@ -391,7 +424,14 @@ $("#closeBuyerEnquiry").addEventListener("click",closeBuyerModal);$("#buyerEnqui
 $("#buyerEnquiryForm").addEventListener("submit",async e=>{e.preventDefault();const button=$("#buyerSubmit");button.disabled=true;button.textContent="Submitting...";try{await saveWebsiteLead({customerName:$("#buyerName").value,phone:$("#buyerPhone").value,email:$("#buyerEmail").value,enquiryType:"buyer",propertyTitle:selectedBuyerProperty?.title||"",propertyLocation:selectedBuyerProperty?.location||"",message:$("#buyerMessage").value||"Interested in this property."});e.target.reset();closeBuyerModal();alert("Thank you. Your property enquiry has been submitted successfully.");}catch(error){$("#buyerEnquiryMessage").textContent="Could not submit: "+error.message;}finally{button.disabled=false;button.textContent="Submit Enquiry";}});
 $("#homeLoanForm").addEventListener("submit",async e=>{e.preventDefault();const form=e.target;const button=form.querySelector('button[type="submit"]');const data=new FormData(form);button.disabled=true;button.textContent="Submitting...";$("#homeLoanMessage").textContent="Submitting your enquiry...";try{await saveWebsiteLead({customerName:String(data.get("name")||""),phone:String(data.get("mobile")||""),enquiryType:"home-loan",propertyLocation:String(data.get("city")||""),employmentType:String(data.get("employment")||""),message:"Home loan assistance requested."});form.reset();$("#homeLoanMessage").textContent="Thank you. Your home loan enquiry has been submitted.";}catch(error){$("#homeLoanMessage").textContent="Could not submit: "+error.message;}finally{button.disabled=false;button.textContent="Request Home Loan Assistance";}});
 $("#year").textContent=new Date().getFullYear();renderListings();loadPublishedProperties();
-import("./visitor-demand.js?v=locality-1").then(m=>m.initVisitorDemand(firebaseConfig)).catch(error=>console.error("Requirement form unavailable",error));
+if (!buyerMode) import("./visitor-demand.js?v=buyer-1").then(m=>{m.initVisitorDemand(firebaseConfig);if(new URLSearchParams(location.search).get("startBuyer")==="1") document.querySelector("[data-open-demand]")?.click();}).catch(error=>console.error("Requirement form unavailable",error));
+import("./buyer-dashboard.js?v=buyer-1").then(m=>m.initBuyerDashboard(firebaseConfig, {
+ buyerMode, getListings, listingsLoaded:()=>listingsLoaded,
+ changeView:(planet,matches)=>{buyerMatches=planet?matches:null;mode="All";activeFilter="All";
+ $("#city").value="";$("#kind").selectedIndex=0;$("#budget").selectedIndex=0;
+ document.querySelectorAll("[data-filter]").forEach(b=>b.classList.toggle("active",b.dataset.filter==="All"));
+ document.querySelectorAll("[data-mode]").forEach(b=>b.classList.toggle("active",false));renderListings();},
+})).catch(error=>console.error("Buyer dashboard unavailable",error));
 </script>
 </body>
 </html>
