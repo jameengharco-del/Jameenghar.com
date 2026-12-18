@@ -31,3 +31,40 @@ body.universe-mode #ownerCard,body.universe-mode #approvedCard{display:none!impo
 #universePanel[hidden],#universeFeed[hidden],#universeMore[hidden]{display:none!important}
 [data-map][hidden],.demand-dialog [hidden],#crmDemandFields[hidden],#crmDemandConsentLabel[hidden]{display:none!important}
 @media(max-width:450px){.demand-fields{grid-template-columns:1fr}.demand-map{height:200px}}
+
+/* Compact visitor form */
+.demand-dialog{box-sizing:border-box;width:min(420px,calc(100vw - 24px));padding:22px;border:1px solid #d8e8dd;border-radius:22px;background:linear-gradient(155deg,#f1faf3 0,#fff 145px);color:#18392b;max-height:92dvh;font:14px/1.4 system-ui,-apple-system,sans-serif}
+.demand-dialog *{box-sizing:border-box}
+.demand-dialog section{padding:0;margin:0}
+.visitor-eyebrow{font-size:11px;font-weight:750;letter-spacing:.09em;text-transform:uppercase;color:#08683e;margin:3px 0 6px}
+.demand-dialog h2{font-size:25px;line-height:1.15;letter-spacing:-.045em;color:#153b29;margin:0 0 4px}
+.demand-dialog .visitor-subtitle{color:#506557;font-size:13px;margin:0 0 12px}
+.visitor-progress{display:flex;align-items:center;gap:12px;font-size:11px;font-weight:650;color:#466353;margin-bottom:15px}
+.visitor-progress i{height:4px;background:#dbe9de;flex:1;border-radius:9px;overflow:hidden}
+.visitor-progress b{display:block;background:#168657;height:100%;width:50%;border-radius:9px;transition:width .2s}
+.visitor-basics,.visitor-place{display:grid;gap:9px}
+.demand-dialog label,.visitor-label{font-size:12px;font-weight:650;color:#274636;margin:0 0 4px}
+.visitor-basics label,.visitor-place label{display:block;margin:0}
+.demand-dialog input:not([type=checkbox]),.demand-dialog select{display:block;width:100%;min-width:0;height:39px;padding:8px 10px;border:1px solid #c5d6ca;border-radius:9px;background:#fff;color:#18392b;font:14px system-ui,-apple-system,sans-serif;margin:3px 0 0}
+.demand-dialog input:focus,.demand-dialog select:focus,.demand-dialog button:focus-visible{outline:2px solid #168657;outline-offset:2px}
+.visitor-purpose,.visitor-pair,.visitor-actions{display:flex;gap:8px}
+.visitor-purpose button{flex:1;background:#fff;border:1px solid #c5d6ca;border-radius:9px;color:#315542;padding:8px;font:650 14px system-ui;cursor:pointer}
+.visitor-purpose button[aria-pressed=true]{background:#dff3e5;border-color:#168657;color:#08683e}
+.visitor-pair label{flex:1;min-width:0}
+.visitor-pair label:last-child{flex:.8}
+.demand-dialog .visitor-next,.visitor-actions .demand-action{flex:1;background:#08683e;color:#fff;border:0;border-radius:10px;padding:11px;font:700 14px system-ui;cursor:pointer}
+.visitor-next{width:100%;margin-top:14px}
+.visitor-actions{margin-top:10px;align-items:stretch}
+.visitor-map-head{display:flex;align-items:center;justify-content:space-between;font-weight:650;font-size:12px}
+.visitor-map-head button{border:0;background:#e6f3e9;color:#08683e;border-radius:20px;padding:5px 9px;font:650 12px system-ui;cursor:pointer}
+.demand-dialog .demand-map{height:150px;border-radius:11px}
+.demand-map-marker{transform:translate(-50%,-100%);line-height:0;text-shadow:none}
+.visitor-place .demand-note{margin:-4px 0 0;font-size:11px}
+.demand-dialog [data-step="2"]>label:not(.demand-consent),.demand-dialog [data-account]>label{margin-top:8px}
+.demand-dialog .demand-consent{margin:10px 0 0;font-size:11px;line-height:1.4}
+.demand-dialog [data-account] .demand-note{font-size:11px;margin:5px 0}
+.demand-dialog [data-mode],.demand-dialog [data-reset],.demand-dialog [data-check],.demand-dialog [data-signout]{font-size:11px;padding:5px 8px;margin:3px 3px 0 0}
+.demand-dialog .demand-status:empty{display:none}
+.demand-dialog .demand-status{font-size:12px;margin:8px 0 0}
+.demand-dialog [hidden]{display:none!important}
+@media(max-width:450px){.demand-dialog{padding:17px}.demand-dialog .demand-map{height:135px}}
