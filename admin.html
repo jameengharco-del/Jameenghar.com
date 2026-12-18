@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>JameenGhar CRM | Real Estate Management</title>
+<title>JameenGhar Dashboard | Real Estate Management</title>
 
 <style>
 :root{
@@ -385,7 +385,7 @@ header{justify-content:center;text-align:center}
 <img src="jameenghar-logo.png" alt="JameenGhar.com Logo">
 </a>
 <div class="header-text">
-<h1>JameenGhar CRM</h1>
+<h1>JameenGhar Dashboard</h1>
 <p>Real Estate Management Portal</p>
 </div>
 </header>
@@ -398,14 +398,14 @@ header{justify-content:center;text-align:center}
 <div class="container">
 
 <div class="card" id="authCard">
-<h2>CRM Login</h2>
-<p class="card-description">Login to access your JameenGhar CRM account.</p>
+<h2>Dashboard Login</h2>
+<p class="card-description">Login to access your JameenGhar Dashboard account.</p>
 
 <div id="loginBox">
 <input id="loginEmail" type="email" placeholder="Email Address">
 <input id="loginPassword" type="password" placeholder="Password">
-<button id="loginBtn">Login to CRM</button>
-<button class="secondary" id="showRegister">Create CRM Account</button>
+<button id="loginBtn">Login to Dashboard</button>
+<button class="secondary" id="showRegister">Create Dashboard Account</button>
 </div>
 
 <div id="registerBox" class="hidden">
@@ -429,7 +429,7 @@ header{justify-content:center;text-align:center}
 
 <div class="card hidden" id="ownerCard">
 <h2>Owner Dashboard</h2>
-<p class="card-description">Manage CRM user registrations and property enquiries.</p>
+<p class="card-description">Manage Dashboard user registrations and property enquiries.</p>
 <div style="margin:14px 0 22px;padding:18px;border:1px solid #e4eae5;border-radius:12px;background:#f6f8f5"><strong style="color:#064d2b">Real Estate Smart Matching</strong><p class="card-description" style="margin:6px 0 10px">Review the new Buyer Requirement and Seller/Broker posting workflow. Property posts remain pending until Owner verification.</p><a href="smart-matching.html" style="display:block;text-align:center;padding:12px;background:#ff5a0a;color:#fff;border-radius:8px;font-weight:bold;text-decoration:none">Open Smart Matching Workspace</a></div>
   
 <div style="margin:20px 0;padding:20px;border:1px solid #e4eae5;border-radius:12px;background:#f6f8f5">
@@ -444,7 +444,7 @@ header{justify-content:center;text-align:center}
 </div>
 
 
-<h3>CRM & Owner Account Approvals</h3>
+<h3>Dashboard & Owner Account Approvals</h3>
 <div id="pendingUsers"></div>
 <button id="refreshUsers" class="secondary">Refresh Users</button>
 
@@ -516,7 +516,7 @@ header{justify-content:center;text-align:center}
 
 <div class="card hidden" id="approvedCard">
 <h2>My Assigned Leads</h2>
-<p class="card-description">Buyer and seller enquiries assigned to your CRM account by the Owner.</p>
+<p class="card-description">Buyer and seller enquiries assigned to your Dashboard account by the Owner.</p>
 
 <section class="followup-panel" id="consultantFollowupPanel">
 <div class="followup-heading">
@@ -738,7 +738,7 @@ box.className="userbox";
 const details=document.createElement("p");
 
 details.textContent=
-"Role: "+(user.role||"crm").toUpperCase()+
+"Role: "+(!user.role||user.role==="crm"?"Dashboard":user.role.toUpperCase())+
 " | Name: "+(user.name||"")+
 " | Email: "+(user.email||"")+
 " | Mobile: "+(user.phone||"");
@@ -932,7 +932,7 @@ const heading=document.createElement("strong");
 heading.textContent=
 (a.eventType||"update").replaceAll("-"," ").toUpperCase()+
 " · "+
-(a.actorName||"CRM user");
+(a.actorName||"Dashboard user");
 
 const summary=document.createElement("p");
 summary.textContent=a.summary||"Activity recorded.";
@@ -1002,7 +1002,7 @@ previousStatus=""
 return {
 eventType,
 actorUid:auth.currentUser.uid,
-actorName:auth.currentUser.displayName||auth.currentUser.email||"CRM user",
+actorName:auth.currentUser.displayName||auth.currentUser.email||"Dashboard user",
 summary,
 status,
 followUpDate,
@@ -1981,7 +1981,7 @@ if(!userSnap.exists()){
 $("pendingCard").classList.remove("hidden");
 
 $("pendingStatus").textContent=
-"Your CRM profile is not available. Please contact Owner.";
+"Your Dashboard profile is not available. Please contact Owner.";
 
 return;
 
@@ -1994,7 +1994,7 @@ if(data.role!=="crm"){
 $("pendingCard").classList.remove("hidden");
 
 $("pendingStatus").textContent=
-"This account is not registered as a JameenGhar CRM consultant. Please contact Owner.";
+"This account is not registered as a JameenGhar Dashboard consultant. Please contact Owner.";
 
 return;
 

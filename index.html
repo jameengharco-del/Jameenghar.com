@@ -265,13 +265,13 @@
 </footer>
 <div class="modal" id="postModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
   <div class="modal-box">
-    <div class="modal-head"><h2 id="modalTitle">Post Property through CRM</h2><button class="close" id="closeModal" aria-label="Close">✕</button></div>
-    <p>Create a JameenGhar CRM account to submit property listings for Owner verification.</p>
+    <div class="modal-head"><h2 id="modalTitle">Post Property through Dashboard</h2><button class="close" id="closeModal" aria-label="Close">✕</button></div>
+    <p>Create a JameenGhar Dashboard account to submit property listings for Owner verification.</p>
     <div style="display:grid;gap:12px;margin:20px 0">
-      <a class="btn btn-primary" href="crm.html?mode=register">Create CRM Account</a>
-      <a class="btn btn-outline" href="crm.html">Already have an account? Login to CRM</a>
+      <a class="btn btn-primary" href="crm.html?mode=register">Create Dashboard Account</a>
+      <a class="btn btn-outline" href="crm.html">Already have an account? Login to Dashboard</a>
     </div>
-    <p class="hint">Verify your email and wait for Owner approval. Approved CRM users can submit properties in Smart Matching.</p>
+    <p class="hint">Verify your email and wait for Owner approval. Approved Dashboard users can submit properties in Smart Matching.</p>
   </div>
 </div>
 <div class="modal" id="buyerEnquiryModal" role="dialog" aria-modal="true" aria-labelledby="buyerEnquiryTitle">
@@ -391,7 +391,7 @@ $("#closeBuyerEnquiry").addEventListener("click",closeBuyerModal);$("#buyerEnqui
 $("#buyerEnquiryForm").addEventListener("submit",async e=>{e.preventDefault();const button=$("#buyerSubmit");button.disabled=true;button.textContent="Submitting...";try{await saveWebsiteLead({customerName:$("#buyerName").value,phone:$("#buyerPhone").value,email:$("#buyerEmail").value,enquiryType:"buyer",propertyTitle:selectedBuyerProperty?.title||"",propertyLocation:selectedBuyerProperty?.location||"",message:$("#buyerMessage").value||"Interested in this property."});e.target.reset();closeBuyerModal();alert("Thank you. Your property enquiry has been submitted successfully.");}catch(error){$("#buyerEnquiryMessage").textContent="Could not submit: "+error.message;}finally{button.disabled=false;button.textContent="Submit Enquiry";}});
 $("#homeLoanForm").addEventListener("submit",async e=>{e.preventDefault();const form=e.target;const button=form.querySelector('button[type="submit"]');const data=new FormData(form);button.disabled=true;button.textContent="Submitting...";$("#homeLoanMessage").textContent="Submitting your enquiry...";try{await saveWebsiteLead({customerName:String(data.get("name")||""),phone:String(data.get("mobile")||""),enquiryType:"home-loan",propertyLocation:String(data.get("city")||""),employmentType:String(data.get("employment")||""),message:"Home loan assistance requested."});form.reset();$("#homeLoanMessage").textContent="Thank you. Your home loan enquiry has been submitted.";}catch(error){$("#homeLoanMessage").textContent="Could not submit: "+error.message;}finally{button.disabled=false;button.textContent="Request Home Loan Assistance";}});
 $("#year").textContent=new Date().getFullYear();renderListings();loadPublishedProperties();
-import("./visitor-demand.js?v=buy-rent-1").then(m=>m.initVisitorDemand(firebaseConfig)).catch(error=>console.error("Requirement form unavailable",error));
+import("./visitor-demand.js?v=dashboard-1").then(m=>m.initVisitorDemand(firebaseConfig)).catch(error=>console.error("Requirement form unavailable",error));
 </script>
 </body>
 </html>

@@ -17,7 +17,7 @@ export function initLeadsUniverse(db) {
     const details = document.createElement("p");
     details.textContent = "Budget / price ₹" + Number(d.budget).toLocaleString("en-IN") + " · " + d.locationLabel;
     const date = document.createElement("p"); date.className = "demand-note";
-    date.textContent = (d.source === "crm" ? "CRM" : "Website") + " · " + (d.createdAt?.toDate?.().toLocaleString("en-IN") || "Just now");
+    date.textContent = (d.source === "crm" ? "Dashboard" : "Website") + " · " + (d.createdAt?.toDate?.().toLocaleString("en-IN") || "Just now");
     const button = document.createElement("button"); button.type = "button"; button.className = "demand-secondary"; button.textContent = "View approximate map";
     const map = document.createElement("div"); map.hidden = true;
     let instance = null;
