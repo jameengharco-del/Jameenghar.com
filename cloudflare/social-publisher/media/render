@@ -1,0 +1,4 @@
+#!/bin/zsh
+set -eu
+runtime_dir="${0:A:h}"
+exec "$runtime_dir/venv/bin/python" "$runtime_dir/render.py" "$@"

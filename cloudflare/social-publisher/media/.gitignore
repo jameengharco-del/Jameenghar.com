@@ -1,0 +1,12 @@
+bin/
+cache/
+downloads/
+python/
+venv/
+models/
+renders/
+logo.png
+__pycache__/
+job-*/
+*.mp4
+*.wav
