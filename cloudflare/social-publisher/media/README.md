@@ -20,7 +20,7 @@ URL with an approved listing's actual values:
 
 The example facts file shows the accepted field names. Only provide facts
 approved for public use. The output is a 1080x1920 H.264/AAC MP4, at most
-30 seconds. Rendering stops if the voice-over does not fit the source clip.
+60 seconds. Rendering stops if the voice-over does not fit the source clip.
 Review the footage and output for private details before publication. The
 script does not upload or publish anything.
 
