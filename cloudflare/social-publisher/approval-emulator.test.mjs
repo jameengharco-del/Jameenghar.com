@@ -103,11 +103,15 @@ test("automatic publishing preflights, claims once and rejects changed consent w
     firebase: { sign_in_provider: "custom", identities: {} }
   }) + ".";
   const originalFetch = globalThis.fetch;
-  let providerWrites = 0, unexpected = 0;
+  let providerWrites = 0, unexpected = 0, patchFailure = "";
   globalThis.fetch = async (input, init) => {
     const url = new URL(input);
     if (url.hostname === "identitytoolkit.googleapis.com") return Response.json({ users: [{ localId: ownerUid }] });
-    if (url.hostname === "firestore.googleapis.com") return originalFetch("http://" + process.env.FIRESTORE_EMULATOR_HOST + url.pathname + url.search, init);
+    if (url.hostname === "firestore.googleapis.com") {
+      const response = await originalFetch("http://" + process.env.FIRESTORE_EMULATOR_HOST + url.pathname + url.search, init);
+      if (init?.method === "PATCH" && !response.ok) patchFailure = response.status + ": " + (await response.clone().text()).slice(0, 700);
+      return response;
+    }
     if (url.hostname === "oauth2.googleapis.com") return Response.json({ access_token: "fake" });
     if (url.hostname === "youtube.googleapis.com" && url.pathname === "/youtube/v3/channels")
       return Response.json({ items: [{ id: "UC-test" }] });
@@ -137,7 +141,7 @@ test("automatic publishing preflights, claims once and rejects changed consent w
     assert.equal((await ready.json()).status, "ready_to_publish");
     assert.equal(providerWrites, 0);
     const published = await worker.fetch(request(false), env);
-    assert.equal(published.status, 200);
+    assert.equal(published.status, 200, JSON.stringify(await published.clone().json()) + " " + patchFailure);
     assert.equal((await published.json()).status, "published");
     assert.equal(providerWrites, 2);
     assert.equal((await worker.fetch(request(false), env)).status, 409);
