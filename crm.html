@@ -436,6 +436,7 @@ header{justify-content:center;text-align:center}
 
 <div id="registerBox" class="hidden">
 <h2>Create Your Account</h2>
+<div id="registerSessionNotice" class="hidden"><p class="card-description">You are already signed in. Sign out to create another CRM account on this browser.</p><button class="secondary" id="signOutForRegistration" type="button">Sign out to continue</button></div>
 <input id="regName" type="text" placeholder="Full Name">
 <input id="regPhone" type="tel" placeholder="Mobile Number">
 <input id="regEmail" type="email" placeholder="Email Address">
@@ -628,6 +629,7 @@ let allLeads=[];
 let approvedAgents=[];
 let historySettingLoaded=false;
 let registrationInProgress=false;
+let registrationRequested=new URLSearchParams(window.location.search).get("mode")==="register";
 
 function message(text){
 $("message").textContent=text;
@@ -646,13 +648,17 @@ message("");
 };
 
 $("showLogin").onclick=()=>{
+registrationRequested=false;
+if(new URLSearchParams(window.location.search).get("mode")==="register") history.replaceState(null,"",window.location.pathname);
+if(auth.currentUser){window.location.replace(window.location.pathname);return;}
 $("registerBox").classList.add("hidden");
 $("loginBox").classList.remove("hidden");
 message("");
 };
 
 // Open registration when visitors arrive from the website's Post Property menu.
-if(new URLSearchParams(window.location.search).get("mode")==="register") $("showRegister").click();
+if(registrationRequested) $("showRegister").click();
+$("signOutForRegistration").onclick=async()=>{try{await signOut(auth);}catch(error){message(error.message);}};
 
 /* FIX 1: Registration race condition corrected */
 
@@ -1919,6 +1925,14 @@ onAuthStateChanged(auth,async user=>{
 if(registrationInProgress)return;
 
 hideAll();
+
+$("registerSessionNotice").classList.toggle("hidden",!user||!registrationRequested);
+$("registerBtn").disabled=Boolean(user&&registrationRequested);
+if(user&&registrationRequested){
+$("authCard").classList.remove("hidden");
+$("showRegister").click();
+return;
+}
 
 if(!user){
 
