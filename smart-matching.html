@@ -93,7 +93,7 @@ input,select,textarea{width:100%;padding:12px;border:1px solid #d2d9d1;border-ra
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
-import {getFirestore,doc,getDoc,getDocs,addDoc,collection,setDoc,updateDoc,serverTimestamp,arrayUnion,query,where} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
+import {getFirestore,doc,getDoc,getDocs,addDoc,collection,setDoc,updateDoc,runTransaction,serverTimestamp,arrayUnion,query,where} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
 const firebaseConfig={apiKey:"AIzaSyCLqBPwR6LfBHRe-pplNaRvztujCEOy2l8",authDomain:"jameenghar-ffdfd.firebaseapp.com",projectId:"jameenghar-ffdfd",storageBucket:"jameenghar-ffdfd.firebasestorage.app",messagingSenderId:"554797022939",appId:"1:554797022939:web:5abc3fd7e68ea6aeca56fe",measurementId:"G-RQJWG3PBY9"};
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
 const OWNER_UID="P46WrdzpVWVHVC4t6vqIOYcZfxC3";
@@ -690,9 +690,14 @@ async function loadOwnerQueue(){
    const actions=document.createElement("div");actions.style.cssText="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px";
    const approve=document.createElement("button");approve.textContent="Approve & Activate";
    const reject=document.createElement("button");reject.textContent="Reject";reject.style.background="#a12b22";
-   approve.onclick=()=>reviewProperty(snap.id,p,"active","approved",approve,reject);
+   const consent=document.createElement("label"),consentCheck=document.createElement("input");
+   consentCheck.type="checkbox";consentCheck.style.width="auto";
+   consent.append(consentCheck," I reviewed the original video, photos and public details for private information and authorize automatic public posting to the selected Facebook, Instagram and YouTube accounts after approval.");
+   approve.onclick=()=>reviewProperty(snap.id,p,"active","approved",approve,reject,consentCheck.checked===true);
    reject.onclick=()=>reviewProperty(snap.id,p,"rejected","rejected",approve,reject);
-   actions.append(approve,reject);card.append(h,detail,proof,actions);root.append(card);
+   actions.append(approve,reject);card.append(h,detail,proof);
+   if(!p.demoTestOnly&&!/^\s*DEMO ONLY\b/i.test(p.title||""))card.append(consent);
+   card.append(actions);root.append(card);
    try{
     const priv=await getDoc(doc(db,"marketplacePrivate",p.proofDocumentId));
     if(!priv.exists())throw new Error("Private verification record not found.");
@@ -995,6 +1000,96 @@ function addLocalRenderControls(card,item,detail){
  };
  card.append(button,message);
 }
+const AUTO_SOCIAL_FACTS=["propertyType","transactionType","city","locality","area","price","facing","roadWidth"];
+const AUTO_SOCIAL_CHANNELS=["facebook","instagram","youtube"];
+function autoConsentMatches(job,verified){
+ const c=job.autoPublishConsent,channels=job.selectedChannels;
+ return !!c&&c.version===1&&c.reviewedBy===currentUser.uid&&c.reviewedPublicContent===true&&
+  c.sourceVideoUrl===verified.sourceVideoUrl&&Array.isArray(channels)&&channels.length>0&&
+  new Set(channels).size===channels.length&&channels.every(x=>AUTO_SOCIAL_CHANNELS.includes(x))&&
+  Array.isArray(c.channels)&&JSON.stringify([...channels].sort())===JSON.stringify([...c.channels].sort())&&
+  (!channels.includes("youtube")||c.publicYouTube===true)&&!!c.publicFacts&&
+  AUTO_SOCIAL_FACTS.every(k=>(c.publicFacts[k]??null)===(verified.publicData?.[k]??null));
+}
+async function autoPublishRequest(id,platform,dryRun){
+ const response=await fetch(SOCIAL_WORKER+"/publish-approved",{method:"POST",
+  headers:{Authorization:"Bearer "+await currentUser.getIdToken(),"Content-Type":"application/json"},
+  body:JSON.stringify({marketplacePropertyId:id,platform,automatic:true,dryRun})});
+ const result=await response.json();
+ if(!response.ok||result.status!==(dryRun?"ready_to_publish":"published"))
+  throw new Error(result.reason||result.status||"Delivery could not be confirmed. Check the platform before retrying.");
+}
+async function runAutomaticSocialJob(id){
+ if(!isOwner||!currentUser)return;
+ const ref=doc(db,"socialPublishing",id),lease=crypto.randomUUID();
+ let claimed=false;
+ try{
+  claimed=await runTransaction(db,async tx=>{
+   const snap=await tx.get(ref);if(!snap.exists())return false;
+   const j=snap.data(),expired=j.autoWorkflowStatus==="running"&&Number(j.autoWorkflowLeaseUntil||0)<Date.now();
+   if(j.autoWorkflowStatus!=="queued"&&!expired)return false;
+   tx.update(ref,{autoWorkflowStatus:"running",autoWorkflowLease:lease,autoWorkflowLeaseUntil:Date.now()+1800000,updatedAt:serverTimestamp()});
+   return true;
+  });
+  if(!claimed)return;
+  const health=await fetch(SOCIAL_WORKER+"/health").then(r=>r.json());
+  if(!health.publishingEnabled||!health.automaticPublishingEnabled)throw new Error("Automatic publishing is disabled.");
+  let job=(await getDoc(ref)).data(),verified=await verifySocialJob(id);
+  if(!autoConsentMatches(job,verified))throw new Error("Owner consent or approved public details changed.");
+  if(job.productionStatus!=="rendered"||job.privacyReviewStatus!=="source_approved"){
+   const response=await fetch(LOCAL_RENDERER+"/render-approved",{method:"POST",
+    headers:{"Content-Type":"application/json"},body:JSON.stringify(verified)});
+   const rendered=await response.json();
+   if(!response.ok||rendered.propertyId!==id||rendered.sourceVideoUrl!==verified.sourceVideoUrl||
+      !(rendered.voiceSeconds>0)||!(rendered.durationSeconds>0&&rendered.durationSeconds<=60))
+    throw new Error("Rendering failed. Keep JameenGhar Renderer open on the Owner Mac.");
+   const fresh=await verifySocialJob(id);
+   if(!autoConsentMatches((await getDoc(ref)).data(),fresh))throw new Error("Approval changed during rendering.");
+   const fileResponse=await fetch(LOCAL_RENDERER+"/render-file/"+rendered.jobId);
+   if(!fileResponse.ok)throw new Error("Rendered video is unavailable.");
+   const file=new File([await fileResponse.blob()],"rendered.mp4",{type:"video/mp4"});
+   const saved=await uploadPublicFile(file,"/smart-matching/properties/videos");
+   if(!/^https:\/\/ik\.imagekit\.io\//.test(saved.url))throw new Error("Invalid media URL.");
+   await updateDoc(ref,{productionStatus:"rendered",audioStatus:"ai_voiceover_generated",
+    renderedVideoUrl:saved.url,renderedFromSourceVideoUrl:verified.sourceVideoUrl,
+    privacyReviewStatus:"source_approved",renderedAt:serverTimestamp(),updatedAt:serverTimestamp()});
+  }
+  job=(await getDoc(ref)).data();
+  const channels=job.selectedChannels||[];
+  if(channels.some(p=>!["awaiting_render","ready","published"].includes(job.channels?.[p]?.status)))
+   throw new Error("A delivery needs Owner review before retrying.");
+  const pending=channels.filter(p=>job.channels[p].status!=="published");
+  for(const platform of pending)await autoPublishRequest(id,platform,true);
+  for(const platform of pending)await autoPublishRequest(id,platform,false);
+  await updateDoc(ref,{autoWorkflowStatus:"complete",autoWorkflowMessage:"Selected channels delivered.",updatedAt:serverTimestamp()});
+ }catch(error){
+  if(claimed){
+   try{await updateDoc(ref,{autoWorkflowStatus:"blocked",autoWorkflowMessage:String(error.message||"Workflow stopped. Check delivery status.").slice(0,300),updatedAt:serverTimestamp()});}catch{}
+  }
+ }
+ if(claimed)await loadSocialDeliveryQueue();
+}
+function addAutomaticStatus(card,item){
+ const d=item.data(),status=document.createElement("p");status.className="hint";
+ status.textContent="Automatic workflow: "+(d.autoWorkflowStatus||"queued")+(d.autoWorkflowMessage?" · "+d.autoWorkflowMessage:"");
+ card.append(status);
+ if(d.autoWorkflowStatus==="blocked"){
+  const retry=document.createElement("button");retry.type="button";retry.textContent="Retry verified workflow";
+  retry.onclick=async()=>{
+   retry.disabled=true;
+   try{
+    const fresh=(await getDoc(doc(db,"socialPublishing",item.id))).data();
+    if((fresh.selectedChannels||[]).some(p=>!["awaiting_render","ready","published"].includes(fresh.channels?.[p]?.status)))
+     throw new Error("Check the platform before retrying an uncertain delivery.");
+    await updateDoc(doc(db,"socialPublishing",item.id),{autoWorkflowStatus:"queued",autoWorkflowMessage:"",updatedAt:serverTimestamp()});
+    await loadSocialDeliveryQueue();
+   }catch(e){status.textContent=e.message;retry.disabled=false;}
+  };
+  card.append(retry);
+ }
+ if(d.autoWorkflowStatus==="queued"||(d.autoWorkflowStatus==="running"&&Number(d.autoWorkflowLeaseUntil||0)<Date.now()))
+  void runAutomaticSocialJob(item.id);
+}
 function addPublishControls(card,item){
  const d=item.data(),message=document.createElement("p");message.className="hint";
  const labels={facebook:"Facebook",instagram:"Instagram",youtube:"YouTube (private)",linkedin:"LinkedIn"};
@@ -1022,9 +1117,9 @@ function addPublishControls(card,item){
  }
  card.append(message);
  fetch(SOCIAL_WORKER+"/health").then(r=>r.ok?r.json():{}).then(h=>{
-  const ready=h.publishingEnabled===true;
+  const ready=h.publishingEnabled===true&&h.automaticPublishingEnabled!==true;
   buttons.forEach(b=>{b.disabled=!ready;});
-  if(!ready)message.textContent="Social publishing is currently disabled.";
+  if(!ready)message.textContent="Use the new Owner-approved automatic workflow for social sharing.";
  }).catch(()=>{message.textContent="Publishing status unavailable.";});
 }
 async function loadSocialDeliveryQueue(){
@@ -1042,14 +1137,15 @@ async function loadSocialDeliveryQueue(){
    const channels=d.channels||{};
    detail.textContent="Video production: "+(d.productionStatus||"not started")+" · AI voice-over: "+(d.audioStatus||"pending")+" · "+Object.keys(labels).map(k=>labels[k]+": "+(channels[k]?.status||"not selected")).join(" · ");
    card.append(detail);
-   if(d.productionStatus==="awaiting_renderer"&&(d.selectedChannels||[]).length)addLocalRenderControls(card,item,detail);
-   if(d.productionStatus==="rendered"&&d.audioStatus==="ai_voiceover_generated"&&d.privacyReviewStatus==="approved")addPublishControls(card,item);
+   if(d.autoPublishConsent)addAutomaticStatus(card,item);
+   if(!d.autoPublishConsent&&d.productionStatus==="awaiting_renderer"&&(d.selectedChannels||[]).length)addLocalRenderControls(card,item,detail);
+   if(!d.autoPublishConsent&&d.productionStatus==="rendered"&&d.audioStatus==="ai_voiceover_generated"&&d.privacyReviewStatus==="approved")addPublishControls(card,item);
    root.append(card);
   });
  }catch(e){root.textContent="Could not load social delivery status: "+e.message;}
 }
 $("refreshSocialQueue")?.addEventListener("click",loadSocialDeliveryQueue);
-async function reviewProperty(id,p,nextStatus,proofStatus,approve,reject){
+async function reviewProperty(id,p,nextStatus,proofStatus,approve,reject,autoConsent=false){
  approve.disabled=true;reject.disabled=true;
  try{
   const privateRef=doc(db,"marketplacePrivate",p.proofDocumentId);
@@ -1082,6 +1178,9 @@ async function reviewProperty(id,p,nextStatus,proofStatus,approve,reject){
    };
    batch.set(publicRef,publicListing);
    const selected=selectedSocialChannels();
+   const auto=autoConsent&&p.demoTestOnly!==true&&!/^\s*DEMO ONLY\b/i.test(p.title||"")&&
+    selected.length>0&&selected.every(k=>AUTO_SOCIAL_CHANNELS.includes(k));
+   const publicFacts=Object.fromEntries(AUTO_SOCIAL_FACTS.map(k=>[k,publicListing[k]??null]));
    const channels={};
    ["facebook","instagram","youtube","linkedin"].forEach(k=>{
     channels[k]={status:selected.includes(k)?"awaiting_render":"not_selected",attemptCount:0,postId:""};
@@ -1091,12 +1190,15 @@ async function reviewProperty(id,p,nextStatus,proofStatus,approve,reject){
     websiteStatus:"published",sourceVideoUrl:p.videoUrl||"",sourceVideoDurationSeconds:Number(p.videoDurationSeconds||0),
     productionStatus:"awaiting_renderer",audioStatus:"voiceover_pending",audioPolicy:{backgroundMusic:false,aiVoiceoverRequired:true},
     channels,selectedChannels:selected,
+    ...(auto?{autoPublishConsent:{version:1,reviewedBy:currentUser.uid,reviewedPublicContent:true,
+     sourceVideoUrl:p.videoUrl,channels:selected,publicYouTube:selected.includes("youtube"),publicFacts},
+     autoWorkflowStatus:"queued"}:{}),
     status:selected.length?"awaiting_renderer":"not_selected",
     createdAt:serverTimestamp(),updatedAt:serverTimestamp()
    });
   }
   await batch.commit();
-  say(nextStatus==="active"?"Property approved and published on JameenGhar Buy/Rent. Branded video production and mandatory AI voice-over are marked pending renderer; social delivery stays blocked until the free production pipeline and official account connections are configured.":"Property rejected. It was not published or shared.","success");
+  say(nextStatus==="active"?"Property approved on JameenGhar. "+(autoConsent&&selectedSocialChannels().length?"The verified automatic social workflow is queued.":"Social sharing requires separate review."):"Property rejected. It was not published or shared.","success");
   await loadOwnerQueue();await loadSocialDeliveryQueue();await runSmartMatching();
  }catch(e){say(e.message,"error");approve.disabled=false;reject.disabled=false;}
 }

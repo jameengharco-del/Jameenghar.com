@@ -1,5 +1,24 @@
 # JameenGhar Social Publisher — Foundation
 
+## Current automatic workflow
+
+The Owner reviews the original video, photos, and public facts and explicitly
+opts in to public delivery for the selected Facebook, Instagram, and YouTube
+accounts when approving a real property. LinkedIn and demo listings remain
+blocked. The Owner dashboard runs the local renderer, verifies the approved
+source and facts again, and performs read-only provider preflights before
+dispatching. YouTube is public only with the explicit consent recorded for
+that job. Older jobs without consent are never automatically published.
+
+Keep the Owner dashboard open and the free JameenGhar Renderer running on
+the Owner Mac while jobs are processed. A failed or uncertain delivery stops
+the workflow. Check the platform before retrying. Provider credentials remain
+in Cloudflare secrets. No paid service or billing change is required by this
+workflow. Provider quotas and availability still apply.
+
+The historical sections below describe earlier foundation and preview
+setup. The production configuration enables the consent-gated workflow.
+
 Branch: `feature/social-publisher-foundation-20261201`
 
 ## Current status
@@ -137,3 +156,4 @@ Before adapter activation:
 - Store each credential only as a Cloudflare Worker Secret after its adapter is implemented.
 - Do not store raw tokens in GitHub or expose them in logs, chat, or browser code.
 - Keep posting disabled until a private/unlisted test upload or post has been explicitly authorized and verified.
+

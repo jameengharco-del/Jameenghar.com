@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import worker from "./worker.js";
+import worker, { autoConsentMatches } from "./worker.js";
 
 const env = { SOCIAL_PUBLISHER_SECRET: "test-secret-for-local-tests" };
 const call = (path, { method = "GET", token, body } = {}) => worker.fetch(
@@ -619,3 +619,30 @@ test("publishing endpoint is disabled by default", async () => {
   const response = await call("/publish-approved", { method: "POST", body: { platform: "facebook" } });
   assert.equal(response.status, 423);
 });
+
+test("automatic sharing requires exact Owner consent, public facts and selected channels", () => {
+  const approved = { sourceVideoUrl: "https://ik.imagekit.io/test/source.mp4",
+    publicData: { propertyType: "Flat", city: "Jaipur", price: 5000000 } };
+  const channels = ["facebook", "instagram", "youtube"];
+  const job = { selectedChannels: channels, autoPublishConsent: {
+    version: 1, reviewedBy: "P46WrdzpVWVHVC4t6vqIOYcZfxC3", reviewedPublicContent: true,
+    sourceVideoUrl: approved.sourceVideoUrl, channels, publicYouTube: true,
+    publicFacts: { ...approved.publicData }
+  }};
+  assert.equal(autoConsentMatches(job, approved), true);
+  for (const change of [
+    j => { j.autoPublishConsent.reviewedBy = "other"; },
+    j => { j.autoPublishConsent.publicYouTube = false; },
+    j => { j.selectedChannels.push("linkedin"); },
+    j => { j.autoPublishConsent.sourceVideoUrl = "https://ik.imagekit.io/test/other.mp4"; },
+    j => { j.autoPublishConsent.publicFacts.city = "Other"; }
+  ]) {
+    const copy = structuredClone(job); change(copy);
+    assert.equal(autoConsentMatches(copy, approved), false);
+  }
+  const unsafe = structuredClone(approved), unsafeJob = structuredClone(job);
+  unsafe.publicData.locality = "owner@example.com";
+  unsafeJob.autoPublishConsent.publicFacts.locality = unsafe.publicData.locality;
+  assert.equal(autoConsentMatches(unsafeJob, unsafe), false);
+});
+

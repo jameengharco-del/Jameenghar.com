@@ -81,6 +81,76 @@ const listingId = "emulator-listing-001";
 const proofId = "emulator-proof-001";
 let testEnv;
 
+test("automatic publishing preflights, claims once and rejects changed consent with mocked providers", async () => {
+  const db = testEnv.authenticatedContext(ownerUid, { email_verified: true }).firestore();
+  await commitOwnerApproval(db);
+  const listing = approvedListing();
+  const keys = ["propertyType", "transactionType", "city", "locality", "area", "price", "facing", "roadWidth"];
+  const publicFacts = Object.fromEntries(keys.map(key => [key, listing[key] ?? null]));
+  const sourceVideoUrl = listing.videoUrl;
+  await setDoc(doc(db, "socialPublishing", listingId), {
+    selectedChannels: ["youtube"], productionStatus: "rendered", audioStatus: "ai_voiceover_generated",
+    privacyReviewStatus: "source_approved", renderedFromSourceVideoUrl: sourceVideoUrl,
+    renderedVideoUrl: "https://ik.imagekit.io/5fto8udph/test/rendered.mp4",
+    autoPublishConsent: { version: 1, reviewedBy: ownerUid, reviewedPublicContent: true,
+      sourceVideoUrl, channels: ["youtube"], publicYouTube: true, publicFacts }
+  }, { merge: true });
+  const now = Math.floor(Date.now() / 1000);
+  const encode = value => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const token = encode({ alg: "none", typ: "JWT" }) + "." + encode({
+    iss: "https://securetoken.google.com/" + projectId, aud: projectId, sub: ownerUid,
+    user_id: ownerUid, iat: now, exp: now + 3600, auth_time: now,
+    firebase: { sign_in_provider: "custom", identities: {} }
+  }) + ".";
+  const originalFetch = globalThis.fetch;
+  let providerWrites = 0, unexpected = 0;
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(input);
+    if (url.hostname === "identitytoolkit.googleapis.com") return Response.json({ users: [{ localId: ownerUid }] });
+    if (url.hostname === "firestore.googleapis.com") return originalFetch("http://" + process.env.FIRESTORE_EMULATOR_HOST + url.pathname + url.search, init);
+    if (url.hostname === "oauth2.googleapis.com") return Response.json({ access_token: "fake" });
+    if (url.hostname === "youtube.googleapis.com" && url.pathname === "/youtube/v3/channels")
+      return Response.json({ items: [{ id: "UC-test" }] });
+    if (url.hostname === "ik.imagekit.io") return new Response(new Uint8Array([1, 2, 3]), {
+      headers: { "content-type": "video/mp4", "content-length": "3" }
+    });
+    if (url.hostname === "youtube.googleapis.com" && url.pathname === "/upload/youtube/v3/videos") {
+      providerWrites++;
+      assert.equal(JSON.parse(init.body).status.privacyStatus, "public");
+      return new Response(null, { headers: { location: "https://youtube.googleapis.com/upload/session/test" } });
+    }
+    if (url.hostname === "youtube.googleapis.com" && url.pathname === "/upload/session/test") {
+      providerWrites++; return Response.json({ id: "test-video" }, { status: 201 });
+    }
+    unexpected++;
+    throw new Error("Unexpected provider write");
+  };
+  const env = { FIREBASE_PROJECT_ID: projectId, FIREBASE_API_KEY: "test", PUBLISHING_ENABLED: "true",
+    AUTO_PUBLISH_ENABLED: "true", YOUTUBE_CLIENT_ID: "test", YOUTUBE_CLIENT_SECRET: "test",
+    YOUTUBE_REFRESH_TOKEN: "test", YOUTUBE_CHANNEL_ID: "UC-test" };
+  const request = (dryRun = true) => new Request("https://worker.test/publish-approved", { method: "POST",
+    headers: { authorization: "Bearer " + token, "content-type": "application/json" },
+    body: JSON.stringify({ marketplacePropertyId: listingId, platform: "youtube", automatic: true, dryRun }) });
+  try {
+    const ready = await worker.fetch(request(), env);
+    assert.equal(ready.status, 200);
+    assert.equal((await ready.json()).status, "ready_to_publish");
+    assert.equal(providerWrites, 0);
+    const published = await worker.fetch(request(false), env);
+    assert.equal(published.status, 200);
+    assert.equal((await published.json()).status, "published");
+    assert.equal(providerWrites, 2);
+    assert.equal((await worker.fetch(request(false), env)).status, 409);
+    assert.equal(providerWrites, 2);
+    await testEnv.withSecurityRulesDisabled(async context => {
+      await setDoc(doc(context.firestore(), "socialPublishing", listingId),
+        { autoPublishConsent: { reviewedPublicContent: false } }, { merge: true });
+    });
+    assert.equal((await worker.fetch(request(), env)).status, 409);
+    assert.equal(unexpected, 0);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
 before(async () => {
   const rules = await readFile(new URL("../../firestore.rules", import.meta.url), "utf8");
   testEnv = await initializeTestEnvironment({
@@ -264,4 +334,5 @@ test("Smart Matching Owner UI approval handler uses the same four-document publi
   }
   assert.ok(!handler.includes("subtleLicensedInstrumentalEffectsAllowed:true"), "Owner approval must not permit instrumental/background music");
 });
+
 

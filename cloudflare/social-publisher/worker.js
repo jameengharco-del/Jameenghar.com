@@ -487,6 +487,26 @@ async function updateChannel(env, id, token, updateTime, platform, channel) {
   return response.json();
 }
 
+const AUTO_CHANNELS = ["facebook", "instagram", "youtube"];
+const AUTO_FACTS = ["propertyType", "transactionType", "city", "locality", "area", "price", "facing", "roadWidth"];
+
+export function autoConsentMatches(job, approved) {
+  const consent = job?.autoPublishConsent;
+  const channels = job?.selectedChannels;
+  if (!consent || consent.version !== 1 || consent.reviewedBy !== OWNER_ADMIN_UID ||
+      consent.reviewedPublicContent !== true || consent.sourceVideoUrl !== approved?.sourceVideoUrl ||
+      !Array.isArray(channels) || !channels.length || new Set(channels).size !== channels.length ||
+      channels.some(channel => !AUTO_CHANNELS.includes(channel)) ||
+      !Array.isArray(consent.channels) || JSON.stringify([...channels].sort()) !== JSON.stringify([...consent.channels].sort()) ||
+      (channels.includes("youtube") && consent.publicYouTube !== true) || !consent.publicFacts) return false;
+  const privateText = /@|(?:\+?\d[\d ()-]{8,}\d)|\b\d{1,3}\.\d{4,}\b|[\r\n\u0000-\u001f]/;
+  return typeof approved?.sourceVideoUrl === "string" && AUTO_FACTS.every(key => {
+    const value = approved.publicData?.[key] ?? null;
+    return (consent.publicFacts[key] ?? null) === value &&
+      (typeof value !== "string" || (value.length <= 80 && !privateText.test(value)));
+  });
+}
+
 async function publishApproved(request, env) {
   if (String(env.PUBLISHING_ENABLED).toLowerCase() !== "true") {
     return json({ ok: false, status: "publishing_disabled" }, 423);
@@ -495,6 +515,14 @@ async function publishApproved(request, env) {
   try { body = await request.clone().json(); } catch { return json({ error: "Invalid JSON." }, 400); }
   const platform = body?.platform;
   if (!Object.hasOwn(PUBLISHERS, platform)) return json({ error: "Invalid platform." }, 400);
+  if (platform === "linkedin") return json({ ok: false, status: "blocked", reason: "LinkedIn is disabled." }, 409);
+  const automatic = body.automatic === true;
+  if (!automatic && String(env.AUTO_PUBLISH_ENABLED).toLowerCase() === "true") {
+    return json({ ok: false, status: "blocked", reason: "Owner-approved automatic workflow required." }, 409);
+  }
+  if (automatic && String(env.AUTO_PUBLISH_ENABLED).toLowerCase() !== "true") {
+    return json({ ok: false, status: "auto_publishing_disabled" }, 423);
+  }
   const verification = await verifyApprovedJob(request.clone(), env);
   if (!verification.ok) return verification;
   const approved = await verification.json();
@@ -505,9 +533,12 @@ async function publishApproved(request, env) {
     const social = await readFirestoreDocument(env.FIREBASE_PROJECT_ID, "socialPublishing/" + id, token, "social queue record");
     const j = decodeFirestoreMap(social?.fields || {});
     const channel = j.channels?.[platform];
+    const privacyReady = automatic
+      ? j.privacyReviewStatus === "source_approved" && autoConsentMatches(j, approved)
+      : j.privacyReviewStatus === "approved";
     if (!social?.updateTime || !j.selectedChannels?.includes(platform) ||
         j.productionStatus !== "rendered" || j.audioStatus !== "ai_voiceover_generated" ||
-        j.privacyReviewStatus !== "approved" || j.renderedFromSourceVideoUrl !== approved.sourceVideoUrl ||
+        !privacyReady || j.renderedFromSourceVideoUrl !== approved.sourceVideoUrl ||
         !isImageKitUrl(j.renderedVideoUrl) || !["awaiting_render", "ready"].includes(channel?.status)) {
       return json({ ok: false, status: "blocked", reason: "Reviewed media and an available selected channel are required." }, 409);
     }
@@ -516,6 +547,7 @@ async function publishApproved(request, env) {
     else if (platform === "linkedin") ready = await verifyLinkedInReadiness(env);
     else ready = await (await verifyMetaInstagramReadiness(request.clone(), env)).json();
     if (!ready.ok) return json({ ok: false, status: "connector_not_ready", connector: ready }, 409);
+    if (body.dryRun === true) return json({ ok: true, status: "ready_to_publish" });
     const attempt = { status: "publishing", attemptId: crypto.randomUUID(), attemptCount: Number(channel.attemptCount || 0) + 1 };
     claim = await updateChannel(env, id, token, social.updateTime, platform, attempt);
     const facts = approved.publicData || {};
@@ -523,7 +555,8 @@ async function publishApproved(request, env) {
     const propertyUrl = "https://jameenghar.com/?property=" + encodeURIComponent(approved.propertyId) + "#properties";
     const description = [title, ...["transactionType", "locality", "area", "price"].map(k =>
       facts[k] === undefined ? "" : String(facts[k])), propertyUrl].filter(Boolean).join(" · ").slice(0, 2200);
-    const result = await PUBLISHERS[platform](env, { videoUrl: j.renderedVideoUrl, title, description });
+    const result = await PUBLISHERS[platform](env, { videoUrl: j.renderedVideoUrl, title, description,
+      ...(automatic && platform === "youtube" ? { privacyStatus: "public" } : {}) });
     await updateChannel(env, id, token, claim.updateTime, platform, {
       ...attempt, status: "published", postId: String(result.id), ...(result.url ? { url: result.url } : {})
     });
@@ -561,7 +594,8 @@ export default {
         ok: true,
         service: "jameenghar-social-publisher",
         mode: String(env.PUBLISHING_ENABLED).toLowerCase() === "true" ? "publishing-enabled" : "preflight-only",
-        publishingEnabled: String(env.PUBLISHING_ENABLED).toLowerCase() === "true"
+        publishingEnabled: String(env.PUBLISHING_ENABLED).toLowerCase() === "true",
+        automaticPublishingEnabled: String(env.AUTO_PUBLISH_ENABLED).toLowerCase() === "true"
       }), request.headers.get("origin") || "");
     }
 
@@ -734,4 +768,5 @@ export default {
     }, 202);
   }
 };
+
 

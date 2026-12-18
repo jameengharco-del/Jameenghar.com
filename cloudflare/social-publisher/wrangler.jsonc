@@ -15,8 +15,9 @@
     "LINKEDIN_VERSION": "202611",
     "YOUTUBE_CLIENT_ID": "554797022939-apld3kc4kcqnmhqkvspd5aq2uqbaqn38.apps.googleusercontent.com",
     "YOUTUBE_CHANNEL_ID": "UCImzmjXbk7Rs961VD1aTGqA",
-    "PUBLISHING_ENABLED": "false",
-    "ENVIRONMENT": "preview"
+    "PUBLISHING_ENABLED": "true",
+    "AUTO_PUBLISH_ENABLED": "true",
+    "ENVIRONMENT": "production"
   },
   "previews": {
     "vars": {
@@ -29,8 +30,10 @@
       "YOUTUBE_CLIENT_ID": "554797022939-apld3kc4kcqnmhqkvspd5aq2uqbaqn38.apps.googleusercontent.com",
       "YOUTUBE_CHANNEL_ID": "UCImzmjXbk7Rs961VD1aTGqA",
       "ENVIRONMENT": "preview",
-      "PUBLISHING_ENABLED": "false"
+      "PUBLISHING_ENABLED": "false",
+      "AUTO_PUBLISH_ENABLED": "false"
     }
   }
 }
+
 
