@@ -370,6 +370,10 @@ async function verifyApprovedJob(request, env) {
 
     const p = marketplace.fields || {};
     const j = social.fields || {};
+    if (firestoreValue(p, "demoTestOnly") === true ||
+        /^\s*DEMO ONLY\b/i.test(String(firestoreValue(p, "title") || ""))) {
+      return json({ ok: false, status: "blocked", reason: "Demo properties cannot be shared." }, 409);
+    }
     if (firestoreValue(p, "status") !== "active" ||
         firestoreValue(p, "proofStatus") !== "approved" ||
         firestoreValue(p, "reviewedBy") !== ownerUid) {

@@ -45,6 +45,25 @@ test("Worker verifies an approved job against Firestore rules and keeps publishi
     assert.equal(result.publishingEnabled, false);
     assert.equal((await worker.fetch(request("/verify-approved", "invalid"), env)).status, 401);
     assert.equal((await worker.fetch(request("/publish-approved"), env)).status, 423);
+    const publishRequest = platform => new Request("https://worker.test/publish-approved", {
+      method: "POST", headers: { authorization: "Bearer " + token, "content-type": "application/json" },
+      body: JSON.stringify({ marketplacePropertyId: listingId, platform })
+    });
+    const enabled = { ...env, PUBLISHING_ENABLED: "true" };
+    for (const platform of ["facebook", "instagram", "youtube", "linkedin"]) {
+      const pending = await worker.fetch(publishRequest(platform), enabled);
+      assert.equal(pending.status, 409, "Unrendered jobs must remain blocked");
+    }
+    await testEnv.withSecurityRulesDisabled(async context => {
+      await setDoc(doc(context.firestore(), "marketplaceProperties", listingId), { demoTestOnly: true }, { merge: true });
+    });
+    const demo = await worker.fetch(request("/verify-approved"), env);
+    assert.equal(demo.status, 409);
+    assert.equal((await demo.json()).reason, "Demo properties cannot be shared.");
+    for (const platform of ["facebook", "instagram", "youtube", "linkedin"]) {
+      assert.equal((await worker.fetch(publishRequest(platform), enabled)).status, 409,
+        "Demo jobs must never be shared");
+    }
     await testEnv.withSecurityRulesDisabled(async context => {
       await setDoc(doc(context.firestore(), "marketplacePrivate", proofId), { proofStatus: "revoked" }, { merge: true });
     });
