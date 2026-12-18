@@ -469,22 +469,21 @@ const PUBLISHERS = {
 };
 
 async function updateChannel(env, id, token, updateTime, platform, channel) {
-  const url = new URL("https://firestore.googleapis.com/v1/projects/" +
-    encodeURIComponent(env.FIREBASE_PROJECT_ID) + "/databases/(default)/documents/socialPublishing/" + encodeURIComponent(id));
-  url.searchParams.append("updateMask.fieldPaths", "channels." + platform);
-  url.searchParams.append("updateMask.fieldPaths", "updatedAt");
-  url.searchParams.set("currentDocument.updateTime", updateTime);
+  const database = "projects/" + env.FIREBASE_PROJECT_ID + "/databases/(default)";
+  const url = "https://firestore.googleapis.com/v1/" + database + "/documents:commit";
   const fields = Object.fromEntries(Object.entries(channel).map(([key, value]) =>
     [key, typeof value === "number" ? { integerValue: String(value) } : { stringValue: String(value) }]));
   const response = await fetch(url, {
-    method: "PATCH", headers: { authorization: "Bearer " + token, "content-type": "application/json" },
-    body: JSON.stringify({ fields: {
+    method: "POST", headers: { authorization: "Bearer " + token, "content-type": "application/json" },
+    body: JSON.stringify({ writes: [{ update: { name: database + "/documents/socialPublishing/" + id, fields: {
       channels: { mapValue: { fields: { [platform]: { mapValue: { fields } } } } },
       updatedAt: { timestampValue: new Date().toISOString() }
-    } })
+    } }, updateMask: { fieldPaths: ["channels." + platform, "updatedAt"] }, currentDocument: { updateTime } }] })
   });
   if (!response.ok) throw new Error("Queue update failed (" + response.status + ").");
-  return response.json();
+  const result = await response.json();
+  if (!result.writeResults?.[0]?.updateTime) throw new Error("Queue update time was not returned.");
+  return result.writeResults[0];
 }
 
 const AUTO_CHANNELS = ["facebook", "instagram", "youtube"];
