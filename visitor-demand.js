@@ -101,13 +101,8 @@ export function initVisitorDemand(config) {
     const batch = writeBatch(db);
     batch.set(doc(db, "marketDemands", demandId), {...demand, createdAt: serverTimestamp()});
     batch.delete(ref); await batch.commit();
-    try { await signOut(auth); } catch {}
-    form.reset(); fields.reset(); resumeMode(false); setStage(1);
-    const url = new URL(location.href);
-    if (url.searchParams.get("demand") === "verify") {
-      url.searchParams.delete("demand"); url.searchParams.delete("request"); history.replaceState(null, "", url);
-    }
-    tell("Your verified requirement is now visible in Leads Universe.");
+    // Keep the verified buyer signed in for their personal dashboard.
+    location.replace(new URL("./?buyer=1&planet=1", location.href).href);
   }
   q("[data-check]").onclick = async () => {
     if (busy) return;
@@ -202,7 +197,7 @@ export function initVisitorDemand(config) {
     const now = performance.now();
     if (document.visibilityState === "visible") elapsed += now - last;
     last = now;
-    if (seen()) { clearInterval(timer); return; }
+    if (seen() || auth.currentUser?.emailVerified) { clearInterval(timer); return; }
     if (elapsed >= 60000 && open()) clearInterval(timer);
   }, 1000);
 }
