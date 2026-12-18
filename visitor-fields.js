@@ -4,7 +4,7 @@ export function mountVisitorFields(basics, place) {
   basics.innerHTML = `<div class="visitor-basics">
     <div class="visitor-label">I want to</div>
     <div class="visitor-purpose" role="group" aria-label="Purpose">
-      ${["Buy", "Rent", "Sell"].map((p, i) => `<button type="button" data-purpose="${p}" aria-pressed="${i === 0}">${p}</button>`).join("")}
+      ${["Buy", "Rent"].map((p, i) => `<button type="button" data-purpose="${p}" aria-pressed="${i === 0}">${p}</button>`).join("")}
     </div>
     <label>Property type<select data-type required><option value="">Select type</option><option>Flat</option><option>House</option><option>Plot</option><option>Villa</option><option>Commercial</option><option>Other</option></select></label>
     <div class="visitor-pair"><label>Approx. size<input data-size type="number" min="1" max="100000000" step="any" placeholder="e.g. 1200" required></label>
@@ -33,7 +33,7 @@ export function mountVisitorFields(basics, place) {
   basics.querySelectorAll("[data-purpose]").forEach(button => button.onclick = () => {
     purpose = button.dataset.purpose;
     basics.querySelectorAll("[data-purpose]").forEach(el => el.setAttribute("aria-pressed", String(el === button)));
-    b("[data-budget-label]").textContent = purpose === "Sell" ? "Expected price" : purpose === "Rent" ? "Monthly budget" : "Budget";
+    b("[data-budget-label]").textContent = purpose === "Rent" ? "Monthly budget" : "Budget";
     b("[data-budget-unit]").value = purpose === "Rent" ? "1" : "100000";
     b("[data-budget]").placeholder = purpose === "Rent" ? "e.g. 15000" : "e.g. 50";
   });
