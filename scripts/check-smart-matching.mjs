@@ -34,7 +34,7 @@ const checks=[
  ["marketplace private records restricted by type",rules.includes("validMarketplacePrivateCreate(recordId)")],
  ["private records readable only by Owner",rules.includes("match /marketplacePrivate/{recordId} {\n      allow read: if isAdmin();")],
  ["Owner correction form is available",html.includes("Save Corrections & Create Pending Buyer Requirement")],
- ["Owner assigns an approved consultant",html.includes("Assign Buyer-side CRM Consultant")],
+ ["Owner assigns an approved consultant",html.includes("Assign Buyer-side Dashboard Consultant")],
  ["legacy buyer private contacts remain private",html.includes("customerPhone:d.phone||")&&html.includes("customerEmail:d.email||")],
  ["Owner-only corrected requirement creation is guarded",rules.includes("isAdmin()")&&rules.includes("validMarketplaceRequirement(requirementId)")],
  ["original legacy record is retained after conversion",html.includes('status:"converted_to_requirement"')]
