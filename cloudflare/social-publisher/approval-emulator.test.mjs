@@ -27,7 +27,7 @@ test("Worker verifies an approved job against Firestore rules and keeps publishi
       });
     }
     if (url.hostname === "firestore.googleapis.com") {
-      return originalFetch("http://" + emulator + "/v1" + url.pathname, init);
+      return originalFetch("http://" + emulator + url.pathname, init);
     }
     throw new Error("Unexpected external request in emulator test");
   };
