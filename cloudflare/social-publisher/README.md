@@ -15,7 +15,7 @@ The current Smart Matching approval workflow creates `socialPublishing/{marketpl
 - Use only public-safe listing facts and the public property URL.
 - Never expose owner/broker phone, email, private proof documents, exact address, exact map pin, coordinates, or private notes.
 - Use the seller/broker's original property video as the source. Do not invent or replace property footage.
-- Require a verified vertical 9:16 output, 15–30 seconds where source footage permits, JameenGhar branding, public property URL, mandatory AI voice-over describing only verified facts, and a successful privacy preflight.
+- Require a verified vertical 9:16 output, up to 60 seconds, with at least 15 seconds where source footage permits, JameenGhar branding, public property URL, mandatory AI voice-over describing only verified facts, and a successful privacy preflight.
 - No background music. Do not use paid rendering/TTS services or enable recurring charges. If a free, commercially permitted route is unavailable, keep the job blocked.
 - Keep platform credentials in Cloudflare Worker secrets only. Never commit tokens or expose them to browser JavaScript.
 - Track each platform independently and use idempotency to prevent duplicate posts.
