@@ -17,11 +17,12 @@ export function fromWorld(x, y, zoom) {
 export function approximateCell(lat, lng) {
   return {latCell: Math.round(clamp(lat, -85, 85) * 100), lngCell: Math.round(clamp(lng, -180, 180) * 100)};
 }
-export function createDemandMap(root, {cell = null, readOnly = false, onSelect = () => {}} = {}) {
+export function createDemandMap(root, {cell = null, readOnly = false, initialZoom = 5, onSelect = () => {}} = {}) {
   root.classList.add("demand-map");
   root.replaceChildren();
   const tiles = document.createElement("div"); tiles.className = "demand-map-tiles";
-  const marker = document.createElement("div"); marker.className = "demand-map-marker"; marker.textContent = "●";
+  const marker = document.createElement("div"); marker.className = "demand-map-marker";
+  marker.innerHTML = `<svg viewBox="0 0 32 40" width="30" height="38" aria-hidden="true"><path d="M16 1C7.7 1 2 7.2 2 15c0 10 14 23 14 23s14-13 14-23C30 7.2 24.3 1 16 1Z" fill="#087b51" stroke="white" stroke-width="2"/><circle cx="16" cy="15" r="5" fill="white"/></svg>`;
   const controls = document.createElement("div"); controls.className = "demand-map-controls";
   const plus = document.createElement("button"), minus = document.createElement("button");
   plus.type = minus.type = "button"; plus.textContent = "+"; minus.textContent = "−";
@@ -32,7 +33,8 @@ export function createDemandMap(root, {cell = null, readOnly = false, onSelect =
   credit.textContent = "© OpenStreetMap contributors";
   root.append(tiles, marker, controls, credit);
   let selected = cell, center = cell ? [cell.latCell / 100, cell.lngCell / 100] : [26.9124, 75.7873];
-  let zoom = cell ? 12 : 5, drag = null;
+  let zoom = cell ? 12 : initialZoom, drag = null;
+  const events = new AbortController();
   const images = new Map();
   function render() {
     const w = root.clientWidth, h = root.clientHeight;
@@ -67,13 +69,13 @@ export function createDemandMap(root, {cell = null, readOnly = false, onSelect =
     if (e.target.closest("button,a")) return;
     drag = {x: e.clientX, y: e.clientY, world: toWorld(...center, zoom), moved: false};
     root.setPointerCapture(e.pointerId);
-  });
+  }, {signal: events.signal});
   root.addEventListener("pointermove", e => {
     if (!drag) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (Math.abs(dx) + Math.abs(dy) > 5) drag.moved = true;
     if (drag.moved) { center = fromWorld(drag.world[0] - dx, drag.world[1] - dy, zoom); render(); }
-  });
+  }, {signal: events.signal});
   root.addEventListener("pointerup", e => {
     if (!drag) return;
     if (!drag.moved && !readOnly) {
@@ -83,11 +85,13 @@ export function createDemandMap(root, {cell = null, readOnly = false, onSelect =
       onSelect(selected);
     }
     drag = null; render();
-  });
-  root.addEventListener("pointercancel", () => { drag = null; });
+  }, {signal: events.signal});
+  root.addEventListener("pointercancel", () => { drag = null; }, {signal: events.signal});
   const observer = new ResizeObserver(render); observer.observe(root); render();
   return {
     select(next) { selected = next; center = [next.latCell / 100, next.lngCell / 100]; zoom = 12; onSelect(next); render(); },
-    destroy() { observer.disconnect(); images.clear(); root.replaceChildren(); }
+    moveTo(lat, lng, nextZoom = 10) { selected = null; center = [lat, lng]; zoom = clamp(nextZoom, 3, 17); onSelect(null); render(); },
+    refresh: render,
+    destroy() { events.abort(); observer.disconnect(); images.clear(); root.replaceChildren(); }
   };
 }
