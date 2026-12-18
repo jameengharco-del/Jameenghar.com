@@ -488,8 +488,13 @@ service cloud.firestore {
       allow create, update: if isSignedIn() && request.auth.uid == userId && validVisitorDraft();
       allow list: if false;
     }
+    function isOwnVerifiedVisitorDemand() {
+      return isSignedIn() && request.auth.token.email_verified == true
+        && resource.data.source == "visitor" && resource.data.creatorUid == request.auth.uid
+        && resource.data.verification == "email";
+    }
     match /marketDemands/{demandId} {
-      allow read: if isAdmin() || isApprovedCRM();
+      allow read: if isOwnVerifiedVisitorDemand() || isAdmin() || isApprovedCRM();
       allow create: if isSignedIn() && request.auth.token.email_verified == true
         && demandId.matches("^[A-Za-z0-9]{20}$")
         && validDemand(request.resource.data) && request.resource.data.createdAt == request.time
