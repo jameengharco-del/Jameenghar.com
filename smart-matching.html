@@ -995,6 +995,38 @@ function addLocalRenderControls(card,item,detail){
  };
  card.append(button,message);
 }
+function addPublishControls(card,item){
+ const d=item.data(),message=document.createElement("p");message.className="hint";
+ const labels={facebook:"Facebook",instagram:"Instagram",youtube:"YouTube (private)",linkedin:"LinkedIn"};
+ const buttons=[];
+ for(const platform of d.selectedChannels||[]){
+  if(!labels[platform]||!["awaiting_render","ready"].includes(d.channels?.[platform]?.status))continue;
+  const button=document.createElement("button");button.type="button";button.disabled=true;
+  button.textContent="Publish to "+labels[platform];
+  button.onclick=async()=>{
+   if(!window.confirm("Publish this reviewed property video to "+labels[platform]+"?"))return;
+   button.disabled=true;message.textContent="Checking approval and sending…";
+   try{
+    const response=await fetch(SOCIAL_WORKER+"/publish-approved",{method:"POST",
+     headers:{Authorization:"Bearer "+await currentUser.getIdToken(),"Content-Type":"application/json"},
+     body:JSON.stringify({marketplacePropertyId:item.id,platform})});
+    const result=await response.json();
+    if(!response.ok||result.status!=="published"){
+     message.textContent=result.reason||result.status||"Delivery could not be confirmed. Check the platform before retrying.";
+     return;
+    }
+    message.textContent="Published to "+labels[platform]+". Refresh the queue to see the result.";
+   }catch{message.textContent="Delivery could not be confirmed. Check the platform before retrying.";}
+  };
+  card.append(button);buttons.push(button);
+ }
+ card.append(message);
+ fetch(SOCIAL_WORKER+"/health").then(r=>r.ok?r.json():{}).then(h=>{
+  const ready=h.publishingEnabled===true;
+  buttons.forEach(b=>{b.disabled=!ready;});
+  if(!ready)message.textContent="Social publishing is currently disabled.";
+ }).catch(()=>{message.textContent="Publishing status unavailable.";});
+}
 async function loadSocialDeliveryQueue(){
  const root=$("socialDeliveryQueue");if(!root)return;
  root.textContent="Loading social delivery status…";
@@ -1011,6 +1043,7 @@ async function loadSocialDeliveryQueue(){
    detail.textContent="Video production: "+(d.productionStatus||"not started")+" · AI voice-over: "+(d.audioStatus||"pending")+" · "+Object.keys(labels).map(k=>labels[k]+": "+(channels[k]?.status||"not selected")).join(" · ");
    card.append(detail);
    if(d.productionStatus==="awaiting_renderer"&&(d.selectedChannels||[]).length)addLocalRenderControls(card,item,detail);
+   if(d.productionStatus==="rendered"&&d.audioStatus==="ai_voiceover_generated"&&d.privacyReviewStatus==="approved")addPublishControls(card,item);
    root.append(card);
   });
  }catch(e){root.textContent="Could not load social delivery status: "+e.message;}
