@@ -2,38 +2,75 @@ import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-
 import {getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification,
   sendPasswordResetEmail, signOut, onAuthStateChanged, reload} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
 import {getFirestore, doc, collection, getDoc, setDoc, writeBatch, serverTimestamp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
-import {mountDemandFields} from "./demand-fields.js";
+import {mountVisitorFields} from "./visitor-fields.js";
 
 export function initVisitorDemand(config) {
   const app = initializeApp(config, "visitor-demand"), auth = getAuth(app), db = getFirestore(app);
   const dialog = document.createElement("dialog"); dialog.className = "demand-dialog";
   dialog.innerHTML = `<button type="button" class="demand-close" aria-label="Close">✕</button>
-    <h2>What are you looking for?</h2><p>Share your requirement with approved JameenGhar CRM users.</p>
-    <form data-demand-form>
-      <label>Your name</label><input data-name maxlength="80" autocomplete="name" required>
-      <div data-fields></div>
+    <div class="visitor-eyebrow">JameenGhar · Property match</div>
+    <h2>Find your next property</h2><p class="visitor-subtitle">Share a few details with our verified CRM community.</p>
+    <div class="visitor-progress" aria-live="polite"><span data-progress>1 of 3 · Property details</span><i><b></b></i></div>
+    <form data-demand-form novalidate>
+      <section data-step="1"><div data-basics></div>
+        <button type="button" class="demand-action visitor-next" data-next>Next · Location →</button></section>
+      <section data-step="2" hidden><div data-place></div>
+        <div class="visitor-actions"><button type="button" class="demand-secondary" data-back>← Back</button>
+        <button type="button" class="demand-action" data-location-next>Continue →</button></div></section>
+      <section data-step="3" hidden>
+      <label data-resume-hide>Your name</label><input data-resume-hide data-name maxlength="80" autocomplete="name" placeholder="Your name" required>
       <div data-account><label>Email address</label><input data-email type="email" maxlength="150" autocomplete="email" required>
         <label>Password</label><input data-password type="password" minlength="6" autocomplete="new-password" required>
         <p class="demand-note">Create an account to verify your email, or sign in if you already have one.</p>
         <button type="button" class="demand-secondary" data-mode>Use existing account</button>
         <button type="button" class="demand-secondary" data-reset hidden>Reset password</button>
       </div>
-      <label class="demand-consent"><input type="checkbox" data-consent required> <span>Show my name and demand summary to approved CRM users after email verification. My email and password stay hidden.</span></label>
-      <button type="submit" class="demand-action" data-submit>Verify email and submit</button>
+      <label class="demand-consent" data-resume-hide><input type="checkbox" data-consent required> <span>Show my name and demand summary to approved CRM users after email verification. My email and password stay hidden.</span></label>
+      <div class="visitor-actions"><button type="button" class="demand-secondary" data-final-back data-resume-hide>← Back</button>
+      <button type="submit" class="demand-action" data-submit>Verify &amp; submit</button></div></section>
       <button type="button" class="demand-secondary" data-check hidden>Check verification and submit</button>
       <button type="button" class="demand-secondary" data-signout hidden>Sign out of visitor account</button>
       <p class="demand-status" data-status role="status" aria-live="polite"></p>
     </form>`;
   document.body.append(dialog);
-  const q = s => dialog.querySelector(s), fields = mountDemandFields(q("[data-fields]"));
+  const q = s => dialog.querySelector(s), fields = mountVisitorFields(q("[data-basics]"), q("[data-place]"));
   const status = q("[data-status]"), form = q("form"), submit = q("[data-submit]");
-  let login = false, busy = false, ready = false;
+  let login = false, busy = false, ready = false, stage = 1, resuming = false;
   const tell = text => { status.textContent = text; };
+  function setStage(next) {
+    stage = next;
+    [1, 2, 3].forEach(n => { q(`[data-step="${n}"]`).hidden = next !== n; });
+    q("[data-progress]").textContent = ["1 of 3 · Property details", "2 of 3 · Nearby location", "3 of 3 · Email verification"][next - 1];
+    q(".visitor-progress b").style.width = (next / 3 * 100) + "%";
+    if (next === 2) fields.showMap();
+    tell(""); dialog.scrollTop = 0;
+  }
+  q("[data-next]").onclick = () => {
+    try { fields.readBasics(); setStage(2); } catch (e) { tell(e.message); }
+  };
+  q("[data-back]").onclick = () => setStage(1);
+  q("[data-location-next]").onclick = () => {
+    try { fields.read(); setStage(3); } catch (e) { tell(e.message); }
+  };
+  q("[data-final-back]").onclick = () => setStage(2);
+  function resumeMode(enabled) {
+    resuming = enabled;
+    dialog.querySelectorAll("[data-resume-hide]").forEach(el => { el.hidden = enabled; });
+    if (enabled) { setStage(3); submit.textContent = "Confirm verified requirement"; }
+    else submit.textContent = "Verify & submit";
+  }
   function seen() { try { return sessionStorage.getItem("jg-demand-shown") === "1"; } catch { return false; } }
   function mark() { try { sessionStorage.setItem("jg-demand-shown", "1"); } catch {} }
   function open() {
     if (dialog.open || document.querySelector(".modal.show")) return false;
-    dialog.showModal(); mark(); return true;
+    dialog.showModal(); mark();
+    const user = auth.currentUser;
+    if (user && !returning) {
+      getDoc(doc(db, "visitorDemandDrafts", user.uid)).then(snap => {
+        if (snap.exists() && dialog.open) { resumeMode(true); tell("Open your verification email, then confirm your saved requirement here."); }
+      }).catch(() => {});
+    }
+    return true;
   }
   q(".demand-close").onclick = () => dialog.close();
   document.querySelectorAll("[data-open-demand]").forEach(el => el.addEventListener("click", open));
@@ -65,7 +102,7 @@ export function initVisitorDemand(config) {
     batch.set(doc(db, "marketDemands", demandId), {...demand, createdAt: serverTimestamp()});
     batch.delete(ref); await batch.commit();
     try { await signOut(auth); } catch {}
-    form.reset(); fields.reset();
+    form.reset(); fields.reset(); resumeMode(false); setStage(1);
     const url = new URL(location.href);
     if (url.searchParams.get("demand") === "verify") {
       url.searchParams.delete("demand"); url.searchParams.delete("request"); history.replaceState(null, "", url);
@@ -88,6 +125,25 @@ export function initVisitorDemand(config) {
   };
   form.onsubmit = async e => {
     e.preventDefault(); if (busy) return;
+    if (resuming) {
+      busy = true; submit.disabled = true;
+      try {
+        let user = auth.currentUser;
+        if (!user) {
+          const email = q("[data-email]").value.trim(), password = q("[data-password]").value;
+          if (!email || !password) throw new Error("Enter the email and password used for this requirement.");
+          user = (await signInWithEmailAndPassword(auth, email, password)).user;
+        }
+        await finishPending(user, returning ? expectedId : null);
+      } catch (e) { tell(e.message); }
+      finally { busy = false; submit.disabled = false; }
+      return;
+    }
+    if (stage === 1) { q("[data-next]").click(); return; }
+    if (stage === 2) { q("[data-location-next]").click(); return; }
+    for (const el of q('[data-step="3"]').querySelectorAll("input,select")) {
+      if (el.offsetParent !== null && !el.reportValidity()) return;
+    }
     const name = q("[data-name]").value.trim();
     if (name.length < 2 || /@|[0-9]{7,}|[\r\n]/.test(name)) { tell("Please enter a valid name without contact details."); return; }
     let data;
@@ -110,7 +166,7 @@ export function initVisitorDemand(config) {
       else {
         try { await sendEmailVerification(user, {url: location.origin + "/?demand=verify&request=" + demandId}); }
         catch (error) {
-          if (error.code !== "auth/unauthorized-continue-uri" && error.code !== "auth/invalid-continue-uri") throw error;
+          if (!["auth/unauthorized-continue-uri", "auth/unauthorized-domain", "auth/invalid-continue-uri"].includes(error.code)) throw error;
           await sendEmailVerification(user);
         }
         tell("Verification email sent. Open the link, return to JameenGhar, then check verification and submit.");
@@ -128,7 +184,7 @@ export function initVisitorDemand(config) {
     if (!ready) {
       ready = true;
       if (returning) {
-        open();
+        open(); resumeMode(true);
         if (user && expectedId) {
           try { await finishPending(user, expectedId); } catch (e) { tell(e.message); }
         } else {
