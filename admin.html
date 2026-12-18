@@ -738,7 +738,7 @@ box.className="userbox";
 const details=document.createElement("p");
 
 details.textContent=
-"Role: "+(user.role==="crm"?"Dashboard":(user.role||"crm").toUpperCase())+
+"Role: "+(!user.role||user.role==="crm"?"Dashboard":user.role.toUpperCase())+
 " | Name: "+(user.name||"")+
 " | Email: "+(user.email||"")+
 " | Mobile: "+(user.phone||"");
