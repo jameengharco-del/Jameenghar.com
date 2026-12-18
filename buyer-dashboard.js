@@ -1,14 +1,16 @@
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
 import {getAuth, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, reload} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
 import {getFirestore, collection, query, where, getDocs} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
-import {matchBuyerListing} from "./smart-match-core.js";
+import {matchBuyerListing, buyerListingEligible} from "./smart-match-core.js";
+import {resolvePublicLocality} from "./locality-search.js";
 
 export function initBuyerDashboard(config, options) {
   const app = initializeApp(config, "visitor-demand"), auth = getAuth(app), db = getFirestore(app);
   const $ = id => document.getElementById(id);
-  const {buyerMode, getListings, changeView, listingsLoaded} = options;
+  const {buyerMode, getListings, changeView, listingsLoaded, listingsFailed} = options;
   const nav = $("buyerNav"), bar = $("buyerBar"), intro = $("buyerIntro"), summary = $("buyerSummary");
-  let demand = null, planet = false, generation = 0;
+  let demand = null, planet = false, generation = 0, pointsReady = false, pointLoad = null;
+  const points = new Map();
   const dialog = document.createElement("dialog");
   dialog.className = "buyer-dialog";
   dialog.innerHTML = `<button class="close-login" type="button" aria-label="Close">✕</button>
@@ -46,21 +48,39 @@ export function initBuyerDashboard(config, options) {
     if (auth.currentUser?.emailVerified) location.assign(new URL("./?buyer=1", location.href).href);
     else show();
   };
-  function renderView() {
+  function loadPublicPoints() {
+    if (pointLoad || !listingsLoaded() || !demand) return;
+    const candidates = getListings().filter(p=>buyerListingEligible(demand,p));
+    let next = 0;
+    async function worker() {
+      while (next < candidates.length) {
+        const listing = candidates[next++];
+        try { points.set(listing.id,await resolvePublicLocality(listing.locality,listing.city)); }
+        catch { points.set(listing.id,null); }
+      }
+    }
+    pointLoad = Promise.all(Array.from({length:Math.min(4,candidates.length)},worker)).then(()=>{
+      pointsReady = true;
+      if (planet) renderView(false);
+    });
+  }
+  function renderView(reset = true) {
     if (!buyerMode || !demand) return;
     const matches = new Map();
     if (planet) for (const listing of getListings()) {
-      const match = matchBuyerListing(demand, listing);
+      const match = matchBuyerListing(demand, listing, points.get(listing.id));
       if (match) matches.set(listing.id, match);
     }
-    changeView(planet, matches);
+    changeView(planet, matches, reset);
     $("buyerAll").setAttribute("aria-pressed", String(!planet));
     $("buyerPlanet").setAttribute("aria-pressed", String(planet));
-    summary.textContent = planet
+    $("buyerRetry").hidden = !listingsFailed();
+    summary.textContent = listingsFailed() ? "Properties could not load. Please retry." : planet
       ? "My Planet · " + demand.purpose + " · " + demand.propertyType + " · Near " + demand.locationLabel +
         " · Budget ₹" + Number(demand.budget).toLocaleString("en-IN") +
-        (listingsLoaded() ? " · " + matches.size + " matching properties" : " · Loading properties…")
+        (listingsLoaded() && pointsReady ? " · " + matches.size + " matching properties" : " · Checking nearby properties…")
       : "All published properties · Browse and enquire as a buyer.";
+    if (planet) loadPublicPoints();
   }
   $("buyerAll").onclick = () => { planet = false; renderView(); };
   $("buyerPlanet").onclick = () => { planet = true; renderView(); };
