@@ -438,6 +438,66 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Verified, privacy-safe summaries shared with approved CRM users.
+    function validDemand(d) {
+      return d.keys().hasOnly([
+          "creatorUid", "creatorName", "verification", "source", "status",
+          "purpose", "propertyType", "size", "sizeUnit", "budget",
+          "locationLabel", "latCell", "lngCell", "createdAt"
+        ])
+        && d.keys().hasAll([
+          "creatorUid", "creatorName", "verification", "source", "status",
+          "purpose", "propertyType", "size", "sizeUnit", "budget",
+          "locationLabel", "latCell", "lngCell"
+        ])
+        && d.creatorUid == request.auth.uid
+        && d.creatorName is string && d.creatorName.size() >= 2 && d.creatorName.size() <= 80
+        && !d.creatorName.matches(".*@.*") && !d.creatorName.matches(".*[0-9]{7,}.*")
+        && d.verification == "email" && d.source in ["visitor", "crm"] && d.status == "open"
+        && d.purpose in ["Buy", "Rent", "Sell"]
+        && d.propertyType in ["Flat", "House", "Plot", "Villa", "Commercial", "Other"]
+        && d.size is number && d.size > 0 && d.size <= 100000000
+        && d.sizeUnit in ["sq ft", "sq yd", "gaj", "acre"]
+        && d.budget is int && d.budget > 0 && d.budget <= 1000000000000
+        && d.locationLabel is string && d.locationLabel.size() >= 2 && d.locationLabel.size() <= 60
+        && !d.locationLabel.matches(".*@.*") && !d.locationLabel.matches(".*[0-9]{7,}.*")
+        && d.latCell is int && d.latCell >= -8500 && d.latCell <= 8500
+        && d.lngCell is int && d.lngCell >= -18000 && d.lngCell <= 18000;
+    }
+    function validVisitorDraft() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(["demandId", "demand"])
+        && d.keys().hasAll(["demandId", "demand"])
+        && d.demandId is string && d.demandId.matches("^[A-Za-z0-9]{20}$")
+        && d.demand is map && validDemand(d.demand)
+        && !d.demand.keys().hasAny(["createdAt"]) && d.demand.source == "visitor";
+    }
+    function matchesVisitorDraft(demandId) {
+      let draft = get(/databases/$(database)/documents/visitorDemandDrafts/$(request.auth.uid)).data;
+      return draft.demandId == demandId
+        && request.resource.data.diff(draft.demand).affectedKeys().hasOnly(["createdAt"]);
+    }
+    function matchesCRMLead(demandId) {
+      let profile = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      let lead = getAfter(/databases/$(database)/documents/leads/$(demandId)).data;
+      return isApprovedCRM() && profile.name == request.resource.data.creatorName
+        && lead.createdBy == request.auth.uid && lead.source == "crm";
+    }
+    match /visitorDemandDrafts/{userId} {
+      allow get, delete: if isSignedIn() && request.auth.uid == userId;
+      allow create, update: if isSignedIn() && request.auth.uid == userId && validVisitorDraft();
+      allow list: if false;
+    }
+    match /marketDemands/{demandId} {
+      allow read: if isAdmin() || isApprovedCRM();
+      allow create: if isSignedIn() && request.auth.token.email_verified == true
+        && demandId.matches("^[A-Za-z0-9]{20}$")
+        && validDemand(request.resource.data) && request.resource.data.createdAt == request.time
+        && ((request.resource.data.source == "visitor" && matchesVisitorDraft(demandId))
+          || (request.resource.data.source == "crm" && matchesCRMLead(demandId)));
+      allow update, delete: if isAdmin();
+    }
+
     // LEADS
     match /leads/{leadId} {
 
