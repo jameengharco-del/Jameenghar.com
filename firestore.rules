@@ -834,6 +834,11 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    // Only the fixed Owner may read or update the social delivery queue.
+    match /socialPublishing/{propertyId} {
+      allow read, write: if isAdmin();
+    }
+
     // DENY EVERYTHING ELSE
     match /{document=**} {
       allow read, write: if false;

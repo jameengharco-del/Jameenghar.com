@@ -37,7 +37,18 @@ input,select,textarea{width:100%;padding:12px;border:1px solid #d2d9d1;border-ra
 </section>
 <section class="panel hidden" id="workspace">
 <div class="tabs"><button type="button" class="active" id="buyerTab">Post Buyer Requirement</button><button type="button" id="sellerTab">Post Seller / Broker Property</button></div>
-<section id="ownerPanel" class="hidden"><h2>Owner Verification Queue</h2><p class="muted">Only Owner can preview private property proof documents and approve/reject new posts.</p><div id="ownerQueue" class="notice">Loading pending posts…</div><h2 style="margin-top:22px">Legacy Active Lead Migration</h2><p class="muted">Existing active Buyer, Seller and Landlord leads are copied into an Owner-only correction queue. Original CRM leads are never changed or deleted.</p><button type="button" id="migrateLegacy">Import Existing Active Leads</button><div id="migrationSummary" class="notice">Not run yet.</div><div id="demoSeedStatus" class="notice" style="margin-top:10px">DEMO TEST DATA setup will run once for the six sample Buyer records. Synthetic map coordinates and sample budgets/areas are used; these are not real customer requirements.</div><div id="legacyReviewQueue"></div><h2 style="margin-top:22px">Demo Seller Property</h2><p class="muted">Create one clearly labelled synthetic Seller listing with generated demo photos, a silent demo video and a private test-proof image. This is not a real property or legal proof; it stays pending until Owner approval.</p><button type="button" id="createDemoSeller">Create Demo Seller Property</button><div id="demoSellerStatus" class="notice" style="margin-top:10px">No demo seller property created yet.</div><h2 style="margin-top:22px">Owner Demo Seller Invitations</h2><button type="button" id="refreshOwnerInvitations">Refresh Seller Invitations</button><div id="ownerMatchInvitations" class="notice">Checking Owner seller invitations…</div><h2 style="margin-top:22px">Automatic Buyer ↔ Property Matches</h2><p class="muted">The system compares approved posts using the available fields and map coordinates. Missing coordinates stay in the Owner completion queue.</p><button type="button" id="runMatching">Run Matching Now</button><div id="matchesQueue" class="notice">No match scan run yet.</div><h2 style="margin-top:22px">Buyer & Seller Interest / Deal Approval</h2><button type="button" id="refreshInterestQueue">Refresh Interest Responses</button><div id="ownerInterestQueue" class="notice">Loading interest responses…</div><h2 style="margin-top:22px">Managed Deal Tracking</h2><p class="muted">Track each Owner-approved match through introduction, site visit, negotiation, token, agreement, registry and closure. Only Owner can update stages, notes and follow-up dates.</p><button type="button" id="refreshManagedDeals">Refresh Managed Deals</button><div id="managedDealsQueue" class="notice">Loading managed deals…</div></section>
+<section id="ownerPanel" class="hidden"><h2>Owner Verification Queue</h2><p class="muted">Only Owner can preview private property proof documents and approve/reject new posts.</p><div id="ownerQueue" class="notice">Loading pending posts…</div><h2 style="margin-top:22px">Automatic Social Media Publishing</h2>
+<p class="muted">After Owner approval, the original Seller/Broker video will be prepared as a branded Reel/Short with mandatory AI voice-over. Delivery is limited to the official Facebook Page, Instagram, YouTube and LinkedIn accounts. Nothing is sent while a post is pending or rejected.</p>
+<div class="notice" style="display:flex;gap:14px;flex-wrap:wrap;align-items:center">
+<label style="display:flex;align-items:center;gap:6px"><input id="socialFacebook" type="checkbox" checked style="width:auto"> Facebook Page</label>
+<label style="display:flex;align-items:center;gap:6px"><input id="socialInstagram" type="checkbox" checked style="width:auto"> Instagram Reel</label>
+<label style="display:flex;align-items:center;gap:6px"><input id="socialYoutube" type="checkbox" checked style="width:auto"> YouTube Shorts</label>
+<label style="display:flex;align-items:center;gap:6px"><input id="socialLinkedin" type="checkbox" checked style="width:auto"> LinkedIn Page</label>
+</div>
+<p class="hint">Audio policy: mandatory professional AI voice-over; no background music. Only subtle instrumental transition effects with verified commercial-use permission may be added. If free, commercially permitted voice generation or rendering is unavailable, keep the job pending/blocked—never use a paid service. Private owner details, exact address/map pin and proof documents are never shared.</p>
+<button type="button" id="refreshSocialQueue">Refresh Social Delivery Status</button>
+<div id="socialDeliveryQueue" class="notice">No social delivery records loaded yet.</div>
+<h2 style="margin-top:22px">Legacy Active Lead Migration</h2><p class="muted">Existing active Buyer, Seller and Landlord leads are copied into an Owner-only correction queue. Original CRM leads are never changed or deleted.</p><button type="button" id="migrateLegacy">Import Existing Active Leads</button><div id="migrationSummary" class="notice">Not run yet.</div><div id="demoSeedStatus" class="notice" style="margin-top:10px">DEMO TEST DATA setup will run once for the six sample Buyer records. Synthetic map coordinates and sample budgets/areas are used; these are not real customer requirements.</div><div id="legacyReviewQueue"></div><h2 style="margin-top:22px">Demo Seller Property</h2><p class="muted">Create one clearly labelled synthetic Seller listing with generated demo photos, a silent demo video and a private test-proof image. This is not a real property or legal proof; it stays pending until Owner approval.</p><button type="button" id="createDemoSeller">Create Demo Seller Property</button><div id="demoSellerStatus" class="notice" style="margin-top:10px">No demo seller property created yet.</div><h2 style="margin-top:22px">Owner Demo Seller Invitations</h2><button type="button" id="refreshOwnerInvitations">Refresh Seller Invitations</button><div id="ownerMatchInvitations" class="notice">Checking Owner seller invitations…</div><h2 style="margin-top:22px">Automatic Buyer ↔ Property Matches</h2><p class="muted">The system compares approved posts using the available fields and map coordinates. Missing coordinates stay in the Owner completion queue.</p><button type="button" id="runMatching">Run Matching Now</button><div id="matchesQueue" class="notice">No match scan run yet.</div><h2 style="margin-top:22px">Buyer & Seller Interest / Deal Approval</h2><button type="button" id="refreshInterestQueue">Refresh Interest Responses</button><div id="ownerInterestQueue" class="notice">Loading interest responses…</div><h2 style="margin-top:22px">Managed Deal Tracking</h2><p class="muted">Track each Owner-approved match through introduction, site visit, negotiation, token, agreement, registry and closure. Only Owner can update stages, notes and follow-up dates.</p><button type="button" id="refreshManagedDeals">Refresh Managed Deals</button><div id="managedDealsQueue" class="notice">Loading managed deals…</div></section>
 <form id="buyerForm">
 <div class="field full"><label>Requirement Title *</label><input name="title" required maxlength="120" placeholder="e.g. 200 Gaj JDA plot required in Vaishali Nagar"></div>
 <div class="field"><label>Buy / Rent *</label><select name="transactionType" required><option value="buy">Buy</option><option value="rent">Rent</option></select></div>
@@ -117,7 +128,7 @@ onAuthStateChanged(auth,async user=>{
   $("loginPanel").classList.add("hidden");
   $("authStatus").textContent=isOwner?"Owner access verified. Review pending requirements, properties and private proof documents below.":"Signed in as an approved CRM user. New posts will remain pending Owner approval.";
   $("workspace").classList.remove("hidden");
-  if(isOwner){$("buyerForm").classList.add("hidden");$("sellerForm").classList.add("hidden");$("buyerTab").classList.add("hidden");$("sellerTab").classList.add("hidden");$("ownerPanel").classList.remove("hidden");await loadOwnerQueue();await loadMatchesQueue();await loadLegacyReviewQueue();await runDemoLegacyBuyerCorrections();await loadLegacyReviewQueue();await loadOwnerQueue();await loadDemoSellerStatus();await loadMyMatchInvitations("ownerMatchInvitations");await loadOwnerInterests();await loadManagedDeals();}else{$("marketplaceFeed").classList.remove("hidden");await loadMarketplaceFeed();}
+  if(isOwner){$("buyerForm").classList.add("hidden");$("sellerForm").classList.add("hidden");$("buyerTab").classList.add("hidden");$("sellerTab").classList.add("hidden");$("ownerPanel").classList.remove("hidden");await loadOwnerQueue();await loadSocialDeliveryQueue();await loadMatchesQueue();await loadLegacyReviewQueue();await runDemoLegacyBuyerCorrections();await loadLegacyReviewQueue();await loadOwnerQueue();await loadDemoSellerStatus();await loadMyMatchInvitations("ownerMatchInvitations");await loadOwnerInterests();await loadManagedDeals();}else{$("marketplaceFeed").classList.remove("hidden");await loadMarketplaceFeed();}
  }catch(e){
   $("authStatus").textContent=e.message;
   $("loginPanel").classList.remove("hidden");
@@ -911,14 +922,149 @@ async function createDemoSellerProperty(){
 $("createDemoSeller").onclick=createDemoSellerProperty;
 
 $("runMatching").onclick=runSmartMatching;
+function selectedSocialChannels(){
+ const map={facebook:"socialFacebook",instagram:"socialInstagram",youtube:"socialYoutube",linkedin:"socialLinkedin"};
+ return Object.entries(map).filter(([key,id])=>$(id)?.checked).map(([key])=>key);
+}
+const SOCIAL_WORKER="https://jameenghar-social-publisher-preview.jameenghar-co.workers.dev";
+const LOCAL_RENDERER="http://127.0.0.1:8765";
+const readinessButton=document.createElement("button"),readinessResult=document.createElement("p");
+readinessButton.type="button";readinessButton.textContent="Check platform connections";
+readinessResult.className="hint";
+readinessButton.onclick=async()=>{
+ readinessButton.disabled=true;readinessResult.textContent="Checking connections…";
+ try{
+  const headers={Authorization:"Bearer "+await currentUser.getIdToken(),"Content-Type":"application/json"};
+  const results=await Promise.all(["/meta/instagram/readiness","/connectors/readiness"].map(async path=>{
+   const response=await fetch(SOCIAL_WORKER+path,{method:"POST",headers});return response.json();
+  }));
+  const [meta,other]=results;
+  const status=x=>x?.ok?"Verified":(x?.missing||x?.missingPermissions||[]).length?
+   "Missing: "+(x.missing||x.missingPermissions).join(", "):(x?.reason||x?.status||x?.error||"Unverified");
+  readinessResult.textContent="Facebook / Instagram: "+status(meta)+" · YouTube: "+status(other.connectors?.youtube||other)+
+   " · LinkedIn: "+status(other.connectors?.linkedin||other);
+ }catch(e){readinessResult.textContent=e.message;}finally{readinessButton.disabled=false;}
+};
+$("socialDeliveryQueue").before(readinessButton,readinessResult);
+async function verifySocialJob(id){
+ const res=await fetch(SOCIAL_WORKER+"/verify-approved",{method:"POST",
+  headers:{Authorization:"Bearer "+await currentUser.getIdToken(),"Content-Type":"application/json"},
+  body:JSON.stringify({marketplacePropertyId:id})});
+ const data=await res.json();
+ if(!res.ok||data.status!=="approved_job_verified")throw new Error(data.reason||data.error||"Owner approval verification failed.");
+ return data;
+}
+function addLocalRenderControls(card,item,detail){
+ const button=document.createElement("button");button.type="button";button.textContent="Render on this Mac";
+ const message=document.createElement("p");message.className="hint";
+ button.onclick=async()=>{
+  button.disabled=true;message.textContent="Verifying approval and rendering locally. Keep JameenGhar Renderer open.";
+  try{
+   const verified=await verifySocialJob(item.id);
+   const response=await fetch(LOCAL_RENDERER+"/render-approved",{method:"POST",
+    headers:{"Content-Type":"application/json"},body:JSON.stringify(verified)});
+   const job=await response.json();
+   if(!response.ok)throw new Error(job.error||"Local rendering failed.");
+   if(job.propertyId!==item.id||job.sourceVideoUrl!==verified.sourceVideoUrl)throw new Error("Rendered source did not match.");
+   const preview=document.createElement("a");preview.href=LOCAL_RENDERER+"/preview/"+job.jobId;
+   preview.target="_blank";preview.rel="noopener noreferrer";preview.textContent="Review rendered video";
+   const label=document.createElement("label"),check=document.createElement("input");check.type="checkbox";check.style.width="auto";
+   label.append(check," I reviewed the video and confirm it contains no private details.");
+   const upload=document.createElement("button");upload.type="button";upload.textContent="Save reviewed video to queue";upload.disabled=true;
+   check.onchange=()=>{upload.disabled=!check.checked;};
+   upload.onclick=async()=>{
+    if(!check.checked)return;
+    upload.disabled=true;message.textContent="Rechecking approval and saving the reviewed video…";
+    try{
+     const fresh=await verifySocialJob(item.id);
+     if(fresh.sourceVideoUrl!==job.sourceVideoUrl||fresh.propertyId!==verified.propertyId)throw new Error("The approved source changed. Render again.");
+     const fileResponse=await fetch(LOCAL_RENDERER+"/render-file/"+job.jobId);
+     if(!fileResponse.ok)throw new Error("Local video is unavailable. Render again.");
+     const file=new File([await fileResponse.blob()],"rendered.mp4",{type:"video/mp4"});
+     const saved=await uploadPublicFile(file,"/smart-matching/properties/videos");
+     if(!/^https:\/\/ik\.imagekit\.io\//.test(saved.url))throw new Error("Invalid media URL.");
+     await updateDoc(doc(db,"socialPublishing",item.id),{productionStatus:"rendered",audioStatus:"ai_voiceover_generated",
+      renderedVideoUrl:saved.url,renderedFromSourceVideoUrl:job.sourceVideoUrl,privacyReviewStatus:"approved",
+      renderedAt:serverTimestamp(),updatedAt:serverTimestamp()});
+     await loadSocialDeliveryQueue();
+    }catch(e){message.textContent=e.message;upload.disabled=false;}
+   };
+   button.remove();message.textContent="Render complete. Review the full video before saving it.";
+   card.append(preview,label,upload);
+  }catch(e){message.textContent=e.message+" Make sure JameenGhar Renderer is open on this Mac.";button.disabled=false;}
+ };
+ card.append(button,message);
+}
+async function loadSocialDeliveryQueue(){
+ const root=$("socialDeliveryQueue");if(!root)return;
+ root.textContent="Loading social delivery status…";
+ try{
+  const snap=await getDocs(collection(db,"socialPublishing"));
+  root.innerHTML="";
+  if(!snap.size){root.textContent="No approved property social posts yet.";return;}
+  const labels={facebook:"Facebook Page",instagram:"Instagram Reel",youtube:"YouTube Shorts",linkedin:"LinkedIn"};
+  snap.docs.sort((a,b)=>String(b.data().updatedAt||"").localeCompare(String(a.data().updatedAt||""))).forEach(item=>{
+   const d=item.data(),card=document.createElement("div");card.style.cssText="padding:10px 0;border-bottom:1px solid #e4eae5";
+   const title=document.createElement("strong");title.textContent=d.propertyTitle||("Property "+item.id);card.append(title);
+   const detail=document.createElement("p");detail.className="hint";
+   const channels=d.channels||{};
+   detail.textContent="Video production: "+(d.productionStatus||"not started")+" · AI voice-over: "+(d.audioStatus||"pending")+" · "+Object.keys(labels).map(k=>labels[k]+": "+(channels[k]?.status||"not selected")).join(" · ");
+   card.append(detail);
+   if(d.productionStatus==="awaiting_renderer"&&(d.selectedChannels||[]).length)addLocalRenderControls(card,item,detail);
+   root.append(card);
+  });
+ }catch(e){root.textContent="Could not load social delivery status: "+e.message;}
+}
+$("refreshSocialQueue")?.addEventListener("click",loadSocialDeliveryQueue);
 async function reviewProperty(id,p,nextStatus,proofStatus,approve,reject){
  approve.disabled=true;reject.disabled=true;
  try{
   const privateRef=doc(db,"marketplacePrivate",p.proofDocumentId);
   const privateSnap=await getDoc(privateRef);if(!privateSnap.exists())throw new Error("Private proof record is missing.");
-  await updateDoc(doc(db,"marketplaceProperties",id),{status:nextStatus,proofStatus,reviewedAt:serverTimestamp(),reviewedBy:currentUser.uid});
-  await updateDoc(privateRef,{proofStatus,reviewedAt:serverTimestamp(),reviewedBy:currentUser.uid});
-  say(nextStatus==="active"?"Property approved and activated.":"Property rejected.","success");await loadOwnerQueue();await runSmartMatching();
+  const privateData=privateSnap.data();
+  if(nextStatus==="active"&&(!privateData.proofFileId||privateData.proofStatus==="rejected"))throw new Error("Owner-only proof document is missing or rejected. Do not publish.");
+  const batch=writeBatch(db);
+  const marketplaceRef=doc(db,"marketplaceProperties",id);
+  batch.update(marketplaceRef,{status:nextStatus,proofStatus,reviewedAt:serverTimestamp(),reviewedBy:currentUser.uid});
+  batch.update(privateRef,{proofStatus,reviewedAt:serverTimestamp(),reviewedBy:currentUser.uid});
+  if(nextStatus==="active"){
+   const publicId="smart_"+id;
+   const publicRef=doc(db,"properties",publicId);
+   const socialRef=doc(db,"socialPublishing",id);
+   const purpose=String(p.transactionType||"sale").toLowerCase()==="rent"?"Rent":"Buy";
+   const publicListing={
+    title:p.title||p.propertyType+" in "+(p.locality||p.city||"Jaipur"),
+    purpose,transactionType:p.transactionType||"sale",propertyType:p.propertyType||"Other",
+    kind:p.propertyType||"Other",city:p.city||"",locality:p.locality||"",
+    approxArea:p.approxArea||[p.area,p.areaUnit].filter(Boolean).join(" "),
+    price:Number(p.askingPrice||0),area:[p.area,p.areaUnit].filter(Boolean).join(" "),
+    areaGaj:String(p.areaUnit||"").toLowerCase()==="gaj"?Number(p.area||0):null,
+    facing:p.facing||"",roadWidth:p.roadWidth||"",
+    photoUrls:Array.isArray(p.photoUrls)?p.photoUrls:[],
+    photoTypes:Array.isArray(p.photoTypes)?p.photoTypes:[],
+    videoUrl:p.videoUrl||"",videoDurationSeconds:Number(p.videoDurationSeconds||0),
+    isPublished:true,verified:true,source:"smart-matching",
+    sourceMarketplacePropertyId:id,approvedBy:currentUser.uid,
+    approvedAt:serverTimestamp(),publishedAt:serverTimestamp()
+   };
+   batch.set(publicRef,publicListing);
+   const selected=selectedSocialChannels();
+   const channels={};
+   ["facebook","instagram","youtube","linkedin"].forEach(k=>{
+    channels[k]={status:selected.includes(k)?"awaiting_render":"not_selected",attemptCount:0,postId:""};
+   });
+   batch.set(socialRef,{
+    propertyId:publicId,marketplacePropertyId:id,propertyTitle:publicListing.title,
+    websiteStatus:"published",sourceVideoUrl:p.videoUrl||"",sourceVideoDurationSeconds:Number(p.videoDurationSeconds||0),
+    productionStatus:"awaiting_renderer",audioStatus:"voiceover_pending",audioPolicy:{backgroundMusic:false,aiVoiceoverRequired:true},
+    channels,selectedChannels:selected,
+    status:selected.length?"awaiting_renderer":"not_selected",
+    createdAt:serverTimestamp(),updatedAt:serverTimestamp()
+   });
+  }
+  await batch.commit();
+  say(nextStatus==="active"?"Property approved and published on JameenGhar Buy/Rent. Branded video production and mandatory AI voice-over are marked pending renderer; social delivery stays blocked until the free production pipeline and official account connections are configured.":"Property rejected. It was not published or shared.","success");
+  await loadOwnerQueue();await loadSocialDeliveryQueue();await runSmartMatching();
  }catch(e){say(e.message,"error");approve.disabled=false;reject.disabled=false;}
 }
 async function getUploadAuth(path){
