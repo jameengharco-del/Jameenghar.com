@@ -64,14 +64,16 @@ service cloud.firestore {
       allow get: if isSignedIn() && request.auth.uid == userId;
       allow create: if isSignedIn() && request.auth.uid == userId
         && request.auth.token.email_verified == true
-        && request.resource.data.keys().hasOnly(["issuedAt", "scanUsed", "mediaCount", "proofCount"])
+        && request.resource.data.keys().hasOnly(["issuedAt", "scanUsed", "mediaCount", "proofCount", "submittedPropertyId"])
         && request.resource.data.issuedAt == request.time && request.resource.data.scanUsed == false
-        && request.resource.data.mediaCount == 0 && request.resource.data.proofCount == 0;
+        && request.resource.data.mediaCount == 0 && request.resource.data.proofCount == 0
+        && !request.resource.data.keys().hasAny(["submittedPropertyId"]);
       allow update: if isSignedIn() && request.auth.uid == userId
         && request.auth.token.email_verified == true
-        && request.resource.data.keys().hasOnly(["issuedAt", "scanUsed", "mediaCount", "proofCount"])
+        && request.resource.data.keys().hasOnly(["issuedAt", "scanUsed", "mediaCount", "proofCount", "submittedPropertyId"])
         && ((request.resource.data.issuedAt == request.time && request.resource.data.scanUsed == false
           && request.resource.data.mediaCount == 0 && request.resource.data.proofCount == 0
+          && !request.resource.data.keys().hasAny(["submittedPropertyId"])
           && resource.data.issuedAt + duration.value(10, 'm') <= request.time)
           || (resource.data.issuedAt + duration.value(20, 'm') > request.time
             && ((request.resource.data.diff(resource.data).affectedKeys().hasOnly(["scanUsed"])
@@ -81,7 +83,12 @@ service cloud.firestore {
                 && request.resource.data.mediaCount <= 3)
               || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(["proofCount"])
                 && request.resource.data.proofCount == resource.data.proofCount + 1
-                && request.resource.data.proofCount <= 1))));
+                && request.resource.data.proofCount <= 1)
+              || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(["submittedPropertyId"])
+                && !resource.data.keys().hasAny(["submittedPropertyId"])
+                && request.resource.data.submittedPropertyId is string
+                && request.resource.data.submittedPropertyId.matches("^[A-Za-z0-9]{20}$")
+                && resource.data.scanUsed == true && resource.data.mediaCount == 3 && resource.data.proofCount == 1))));
       allow list, delete: if false;
     }
 
@@ -807,6 +814,18 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
 
+    function canAutoPublishSeller(propertyId) {
+      let permit = getAfter(/databases/$(database)/documents/sellerUploadPermits/$(request.auth.uid)).data;
+      return hasSellerUploadPermit() && validSelfSellerProperty()
+        && permit.submittedPropertyId == propertyId && permit.scanUsed == true
+        && permit.mediaCount == 3 && permit.proofCount == 1
+        && request.resource.data.photoUrls[0] != request.resource.data.photoUrls[1]
+        && !request.resource.data.city.matches(".*(@|https?://|[0-9]{10}).*")
+        && !request.resource.data.locality.matches(".*(@|https?://|[0-9]{10}).*")
+        && !request.resource.data.facing.matches(".*(@|https?://|[0-9]{10}).*")
+        && !request.resource.data.roadWidth.matches(".*(@|https?://|[0-9]{10}).*");
+    }
+
     match /marketplaceProperties/{propertyId} {
       allow read: if isAdmin()
         || (isApprovedCRM() && resource.data.status == "active")
@@ -819,7 +838,8 @@ service cloud.firestore {
           && request.resource.data.title is string
           && request.resource.data.title.matches("^DEMO ONLY.*"))
       )
-        && request.resource.data.status == "pending_verification"
+        && (request.resource.data.status == "pending_verification"
+          || (request.resource.data.status == "active" && canAutoPublishSeller(propertyId)))
         && request.resource.data.keys().hasOnly([
           "title", "transactionType", "propertyType", "city", "locality",
           "approxArea", "askingPrice", "area", "areaUnit", "facing",
