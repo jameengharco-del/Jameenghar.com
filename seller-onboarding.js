@@ -48,7 +48,7 @@ async function getPermit(user){
  const age=data?.issuedAt?.toMillis?Date.now()-data.issuedAt.toMillis():Infinity;
  if(data && age<20*60*1000 && !data.scanUsed)return;
  if(data && age<10*60*1000)throw new Error("Please wait 10 minutes after the previous scan before retrying.");
- await setDoc(ref,{issuedAt:serverTimestamp(),scanUsed:false});
+ await setDoc(ref,{issuedAt:serverTimestamp(),scanUsed:false,mediaCount:0,proofCount:0});
 }
 async function upload(path,file,folder){
  const body=new FormData();body.append("file",file);if(folder)body.append("folder",folder);
