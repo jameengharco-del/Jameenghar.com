@@ -706,10 +706,31 @@ service cloud.firestore {
       }
     }
 
+    // Public projection contains only listing fields. Private proof and exact map pins stay separate.
+    function validSellerPublicListing(publicId) {
+      let d = request.resource.data;
+      let p = getAfter(/databases/$(database)/documents/marketplaceProperties/$(d.sourceMarketplacePropertyId)).data;
+      let permit = getAfter(/databases/$(database)/documents/sellerUploadPermits/$(request.auth.uid)).data;
+      return isSignedIn() && request.auth.token.email_verified == true
+        && d.keys().hasOnly(["title", "transactionType", "propertyType", "city", "locality", "price",
+          "area", "areaUnit", "facing", "roadWidth", "photoUrls", "photoTypes", "videoUrl",
+          "videoDurationSeconds", "isPublished", "source", "sourceMarketplacePropertyId", "publishedAt"])
+        && d.sourceMarketplacePropertyId is string && publicId == "smart_" + d.sourceMarketplacePropertyId
+        && permit.submittedPropertyId == d.sourceMarketplacePropertyId && p.status == "active"
+        && getAfter(/databases/$(database)/documents/marketplacePrivate/$(p.proofDocumentId)).data.createdBy == request.auth.uid
+        && d.title == p.title && d.transactionType == p.transactionType && d.propertyType == p.propertyType
+        && d.city == p.city && d.locality == p.locality && d.price == p.askingPrice
+        && d.area == p.area && d.areaUnit == p.areaUnit && d.facing == p.facing && d.roadWidth == p.roadWidth
+        && d.photoUrls == p.photoUrls && d.photoTypes == p.photoTypes && d.videoUrl == p.videoUrl
+        && d.videoDurationSeconds == p.videoDurationSeconds && d.isPublished == true
+        && d.source == "verified-seller" && d.publishedAt == request.time;
+    }
+
     // NORMAL PROPERTY LISTINGS
     match /properties/{propertyId} {
       allow read: if isAdmin() || resource.data.isPublished == true;
-      allow write: if isAdmin();
+      allow create: if isAdmin() || validSellerPublicListing(propertyId);
+      allow update, delete: if isAdmin();
     }
 
     // AGENTS
