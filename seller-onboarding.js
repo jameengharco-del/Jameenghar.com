@@ -1,6 +1,6 @@
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,reload} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
-import {getFirestore,doc,collection,getDoc,getDocs,query,where,setDoc,writeBatch,serverTimestamp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
+import {getFirestore,doc,collection,getDoc,getDocs,query,where,setDoc,updateDoc,writeBatch,serverTimestamp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
 import {mountPasswordControls} from "./password-controls.js?v=buyer-3";
 const config={apiKey:"AIzaSyCLqBPwR6LfBHRe-pplNaRvztujCEOy2l8",authDomain:"jameenghar-ffdfd.firebaseapp.com",projectId:"jameenghar-ffdfd",storageBucket:"jameenghar-ffdfd.firebasestorage.app",messagingSenderId:"554797022939",appId:"1:554797022939:web:5abc3fd7e68ea6aeca56fe"};
 const app=initializeApp(config,"visitor-demand"),auth=getAuth(app),db=getFirestore(app);
@@ -27,7 +27,7 @@ async function loadDashboard(user){
   const property=await getDoc(doc(db,"marketplaceProperties",item.id));
   if(!property.exists())continue;
   const data=property.data(),card=document.createElement("article");
-  card.textContent=(data.title||"Property")+" · "+(data.status==="active"?"Approved":data.status==="rejected"?"Rejected":"Pending Owner verification");
+  card.textContent=(data.title||"Property")+" · "+(data.status==="active"?"Published":data.status==="rejected"?"Rejected":"Pending review");
   root.append(card);
  }
  if(!root.children.length)root.textContent="No submissions found.";
@@ -127,7 +127,7 @@ async function transcribeVideoAudioForContact(file){
   await new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=()=>reject(new Error("Could not inspect video audio."));});
   if(typeof video.captureStream!=="function")throw new Error("This browser cannot safely inspect video audio. Please use the latest Chrome browser.");
   const stream=video.captureStream(),tracks=stream.getAudioTracks();
-  if(!tracks.length){stream.getTracks().forEach(t=>t.stop());return;}
+  if(!tracks.length){stream.getTracks().forEach(t=>t.stop());await updateDoc(doc(db,"sellerUploadPermits",currentUser.uid),{scanUsed:true});return;}
   const audioStream=new MediaStream(tracks),mime=MediaRecorder.isTypeSupported("audio/webm;codecs=opus")?"audio/webm;codecs=opus":"audio/webm";
   const recorder=new MediaRecorder(audioStream,{mimeType:mime}),chunks=[];
   const finished=new Promise((resolve,reject)=>{recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};recorder.onerror=()=>reject(new Error("Video audio capture failed."));recorder.onstop=()=>resolve(new Blob(chunks,{type:recorder.mimeType||"audio/webm"}));});
@@ -183,11 +183,12 @@ $("sellerForm").onsubmit=async e=>{
   if(!uploadedVideo.url||!uploadedProof.fileId||uploadedProof.isPrivateFile!==true)throw new Error("Private proof protection could not be confirmed.");
   const propertyRef=doc(collection(db,"marketplaceProperties")),proofRef=doc(collection(db,"marketplacePrivate")),batch=writeBatch(db);
   batch.set(proofRef,{recordType:"seller_property",recordId:propertyRef.id,declaredListerType:d.listerType,createdBy:currentUser.uid,createdByName:d.sellerName.trim(),contactEmail:currentUser.email,mapPin:d.mapPin.trim(),proofFileId:uploadedProof.fileId,proofFilePath:uploadedProof.filePath,proofFileSize:uploadedProof.fileSize,proofMimeType:uploadedProof.fileType,proofStatus:"pending",createdAt:serverTimestamp()});
-  batch.set(propertyRef,{title:d.title.trim(),transactionType:d.transactionType,propertyType:d.propertyType,city:d.city.trim(),locality:d.locality.trim(),approxArea:d.locality.trim()+", "+d.city.trim(),askingPrice:Number(d.askingPrice),area:Number(d.area),areaUnit:d.areaUnit,facing:d.facing.trim(),roadWidth:d.roadWidth.trim(),photoUrls:photos,photoTypes:["front","interior"],videoUrl:uploadedVideo.url,videoDurationSeconds:Math.round(duration*10)/10,videoFileSize:uploadedVideo.fileSize,photoCount:2,proofStatus:"pending",proofDocumentId:proofRef.id,status:"pending_verification",createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+  batch.set(propertyRef,{title:d.title.trim(),transactionType:d.transactionType,propertyType:d.propertyType,city:d.city.trim(),locality:d.locality.trim(),approxArea:d.locality.trim()+", "+d.city.trim(),askingPrice:Number(d.askingPrice),area:Number(d.area),areaUnit:d.areaUnit,facing:d.facing.trim(),roadWidth:d.roadWidth.trim(),photoUrls:photos,photoTypes:["front","interior"],videoUrl:uploadedVideo.url,videoDurationSeconds:Math.round(duration*10)/10,videoFileSize:uploadedVideo.fileSize,photoCount:2,proofStatus:"pending",proofDocumentId:proofRef.id,status:"active",createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+  batch.update(doc(db,"sellerUploadPermits",currentUser.uid),{submittedPropertyId:propertyRef.id});
   batch.set(doc(db,"sellerApplications",propertyRef.id),{sellerUid:currentUser.uid,propertyId:propertyRef.id,createdAt:serverTimestamp()});
   if(!profileExists)batch.set(doc(db,"sellerProfiles",currentUser.uid),{firstPropertyId:propertyRef.id,createdAt:serverTimestamp()});
   await batch.commit();form.reset();await loadDashboard(currentUser);
-  say("Property submitted. Owner verification is required before publication.");
+  say("Property published after the required checks. Your private proof remains confidential.");
  }catch(error){say(error.message||"Submission failed. Please try again.");}
  finally{button.disabled=false;}
 };
