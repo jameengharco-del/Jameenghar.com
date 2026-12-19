@@ -39,5 +39,5 @@ jobs:
         run: firebase emulators:exec --only firestore --project demo-jameenghar "node scripts/test-demand-rules.mjs"
       - name: Test buyer matching and private access
         run: |
-          node --test scripts/test-buyer-matching.mjs
+          node --test scripts/test-buyer-matching.mjs scripts/test-password-controls.mjs
           firebase emulators:exec --only firestore --project demo-jameenghar "node scripts/test-buyer-rules.mjs"

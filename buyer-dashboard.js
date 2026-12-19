@@ -1,6 +1,7 @@
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
 import {getAuth, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, reload} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
 import {getFirestore, collection, query, where, getDocs} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
+import {mountPasswordControls} from "./password-controls.js?v=buyer-3";
 import {matchBuyerListing, buyerListingEligible} from "./smart-match-core.js";
 import {resolvePublicLocality} from "./locality-search.js?v=buyer-2";
 
@@ -14,20 +15,21 @@ export function initBuyerDashboard(config, options) {
   const dialog = document.createElement("dialog");
   dialog.className = "buyer-dialog";
   dialog.innerHTML = `<button class="close-login" type="button" aria-label="Close">✕</button>
-    <h2>Buyer Login</h2><p>Sign in with the email and password used for your property requirement.</p>
+    <h2>Buyer Login</h2><p>Use your email as your Buyer Login ID and enter your saved password.</p>
     <form><label for="buyerLoginEmail">Email</label><input id="buyerLoginEmail" type="email" autocomplete="email" required>
     <label for="buyerLoginPassword">Password</label><input id="buyerLoginPassword" type="password" autocomplete="current-password" required>
     <div class="actions"><button class="btn btn-primary" type="submit">Sign in</button>
-    <button class="btn btn-outline" type="button" data-reset>Reset password</button></div></form>
+    <button class="btn btn-outline" type="button" data-reset>Forgot password?</button></div></form>
     <p data-login-status role="status" aria-live="polite"></p><a class="link" data-create>Submit a new requirement →</a>`;
   document.body.append(dialog);
+  mountPasswordControls($("buyerLoginPassword"));
   const status = dialog.querySelector("[data-login-status]"), form = dialog.querySelector("form");
   const show = message => { status.textContent = message || ""; if (!dialog.open) dialog.showModal(); };
   dialog.querySelector(".close-login").onclick = () => dialog.close();
   dialog.querySelector("[data-create]").href = new URL("./?startBuyer=1", location.href).href;
   dialog.querySelector("[data-reset]").onclick = async () => {
     const email = $("buyerLoginEmail").value.trim();
-    if (!email) { status.textContent = "Enter your email first."; return; }
+    if (!email || !$("buyerLoginEmail").reportValidity()) { status.textContent = "Enter your registered email first."; return; }
     try { await sendPasswordResetEmail(auth, email); status.textContent = "If the account exists, a reset email has been sent."; }
     catch { status.textContent = "Could not request a reset. Please try again."; }
   };

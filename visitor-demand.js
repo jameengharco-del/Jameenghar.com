@@ -2,6 +2,7 @@ import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-
 import {getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification,
   sendPasswordResetEmail, signOut, onAuthStateChanged, reload} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
 import {getFirestore, doc, collection, getDoc, setDoc, writeBatch, serverTimestamp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
+import {mountPasswordControls} from "./password-controls.js?v=buyer-3";
 import {mountVisitorFields} from "./visitor-fields.js?v=locality-1";
 
 export function initVisitorDemand(config) {
@@ -21,9 +22,9 @@ export function initVisitorDemand(config) {
       <label data-resume-hide>Your name</label><input data-resume-hide data-name maxlength="80" autocomplete="name" placeholder="Your name" required>
       <div data-account><label>Email address</label><input data-email type="email" maxlength="150" autocomplete="email" required>
         <label>Password</label><input data-password type="password" minlength="6" autocomplete="new-password" required>
-        <p class="demand-note">Create an account to verify your email, or sign in if you already have one.</p>
+        <p class="demand-note">Your email is your Buyer Login ID. Create or generate a password and save it securely.</p>
         <button type="button" class="demand-secondary" data-mode>Use existing account</button>
-        <button type="button" class="demand-secondary" data-reset hidden>Reset password</button>
+        <button type="button" class="demand-secondary" data-reset hidden>Forgot password?</button>
       </div>
       <label class="demand-consent" data-resume-hide><input type="checkbox" data-consent required> <span>Show my name and demand summary to approved Dashboard users after email verification. My email and password stay hidden.</span></label>
       <div class="visitor-actions"><button type="button" class="demand-secondary" data-final-back data-resume-hide>← Back</button>
@@ -35,6 +36,7 @@ export function initVisitorDemand(config) {
   document.body.append(dialog);
   const q = s => dialog.querySelector(s), fields = mountVisitorFields(q("[data-basics]"), q("[data-place]"));
   const status = q("[data-status]"), form = q("form"), submit = q("[data-submit]");
+  const passwordControls = mountPasswordControls(q("[data-password]"), {generate:true});
   let login = false, busy = false, ready = false, stage = 1, resuming = false;
   const tell = text => { status.textContent = text; };
   function setStage(next) {
@@ -77,6 +79,7 @@ export function initVisitorDemand(config) {
   q("[data-mode]").onclick = () => {
     login = !login; q("[data-mode]").textContent = login ? "Create a new account" : "Use existing account";
     q("[data-reset]").hidden = !login; q("[data-password]").autocomplete = login ? "current-password" : "new-password";
+    q("[data-password]").value = ""; passwordControls.setGenerateAllowed(!login);
     submit.textContent = login ? "Sign in and submit" : "Verify email and submit"; tell("");
   };
   q("[data-reset]").onclick = async () => {
@@ -183,7 +186,8 @@ export function initVisitorDemand(config) {
         if (user && expectedId) {
           try { await finishPending(user, expectedId); } catch (e) { tell(e.message); }
         } else {
-          login = true; q("[data-mode]").textContent = "Create a new account"; q("[data-reset]").hidden = false;
+          login = true; passwordControls.setGenerateAllowed(false);
+          q("[data-mode]").textContent = "Create a new account"; q("[data-reset]").hidden = false;
           q("[data-password]").autocomplete = "current-password"; submit.textContent = "Sign in and submit";
           tell("Sign in with the email you verified to submit your saved requirement.");
           q("[data-check]").hidden = false;
