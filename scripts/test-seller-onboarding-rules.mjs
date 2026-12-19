@@ -19,6 +19,8 @@ try{
  await assertFails(updateDoc(permit,{mediaCount:0}));
  await assertSucceeds(updateDoc(permit,{proofCount:1}));
  await assertFails(updateDoc(permit,{proofCount:2}));
+ await assertSucceeds(updateDoc(permit,{mediaCount:2}));
+ await assertSucceeds(updateDoc(permit,{mediaCount:3}));
  await assertSucceeds(updateDoc(permit,{scanUsed:true}));
  await assertFails(updateDoc(permit,{scanUsed:false}));
  const batch=writeBatch(db);
@@ -33,6 +35,18 @@ try{
  await assertFails(getDoc(doc(db,"marketplacePrivate",proofId)));
  await assertFails(getDoc(doc(other,"sellerProfiles","buyer-a")));
  await assertFails(updateDoc(doc(db,"marketplaceProperties",propertyId),{status:"active"}));
+ const autoId="zzzzzzzzzzzzzzzzzzzz",autoProof="yyyyyyyyyyyyyyyyyyyyy";
+ const denied=writeBatch(db);
+ denied.set(doc(db,"marketplacePrivate",autoProof),{...proof,recordId:autoId});
+ denied.set(doc(db,"marketplaceProperties",autoId),{...property,proofDocumentId:autoProof,status:"active"});
+ await assertFails(denied.commit());
+ const auto=writeBatch(db);
+ auto.set(doc(db,"marketplacePrivate",autoProof),{...proof,recordId:autoId});
+ auto.set(doc(db,"marketplaceProperties",autoId),{...property,proofDocumentId:autoProof,status:"active"});
+ auto.update(permit,{submittedPropertyId:autoId});
+ auto.set(doc(db,"sellerApplications",autoId),{sellerUid:"buyer-a",propertyId:autoId,createdAt:serverTimestamp()});
+ await assertSucceeds(auto.commit());
+ await assertFails(updateDoc(permit,{submittedPropertyId:"xxxxxxxxxxxxxxxxxxxx"}));
  await assertFails(setDoc(doc(db,"users","buyer-a"),{role:"crm",status:"approved"}));
  console.log("PASS seller onboarding, private proof, ownership and approval boundaries");
 }finally{await env.cleanup();}
