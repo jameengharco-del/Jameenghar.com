@@ -2,7 +2,7 @@ import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-
 import {getAuth, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, reload} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
 import {getFirestore, collection, query, where, getDocs} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
 import {matchBuyerListing, buyerListingEligible} from "./smart-match-core.js";
-import {resolvePublicLocality} from "./locality-search.js";
+import {resolvePublicLocality} from "./locality-search.js?v=buyer-2";
 
 export function initBuyerDashboard(config, options) {
   const app = initializeApp(config, "visitor-demand"), auth = getAuth(app), db = getFirestore(app);
