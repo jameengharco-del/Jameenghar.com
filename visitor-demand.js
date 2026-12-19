@@ -202,6 +202,6 @@ export function initVisitorDemand(config) {
     if (document.visibilityState === "visible") elapsed += now - last;
     last = now;
     if (seen() || auth.currentUser?.emailVerified) { clearInterval(timer); return; }
-    if (elapsed >= 60000 && open()) clearInterval(timer);
+    if (elapsed >= 25000 && open()) clearInterval(timer);
   }, 1000);
 }
