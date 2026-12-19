@@ -95,19 +95,29 @@ async function verifyUploadUser(idToken, apiKey, uploadType) {
   return user;
 }
 
-async function consumeSellerScanPermit(userId, idToken) {
+async function consumeSellerPermit(userId, idToken, kind) {
   const url = FIRESTORE_DOCUMENT_URL.replace(/users\/$/, "sellerUploadPermits/") + encodeURIComponent(userId);
   const headers = { Authorization: "Bearer " + idToken, "Content-Type": "application/json" };
   const response = await fetch(url, { headers });
-  if (!response.ok) throw new Error("Could not verify the property scan session.");
+  if (!response.ok) throw new Error("Could not verify the property upload session.");
   const permit = await response.json();
-  if (permit.fields?.scanUsed?.booleanValue !== false || !permit.updateTime)
-    throw new Error("This scan session was already used. Please retry after 10 minutes.");
-  const query = new URLSearchParams({ "updateMask.fieldPaths": "scanUsed", "currentDocument.updateTime": permit.updateTime });
+  if (!permit.updateTime) throw new Error("Invalid property upload session.");
+  let field, value;
+  if (kind === "scan") {
+    if (permit.fields?.scanUsed?.booleanValue !== false) throw new Error("Scan already used. Retry after 10 minutes.");
+    field = "scanUsed"; value = { booleanValue: true };
+  } else {
+    field = kind === "media" ? "mediaCount" : "proofCount";
+    const count = Number(permit.fields?.[field]?.integerValue);
+    if (!Number.isInteger(count) || count < 0 || count >= (kind === "media" ? 3 : 1))
+      throw new Error("Upload limit reached. Retry after 10 minutes.");
+    value = { integerValue: String(count + 1) };
+  }
+  const query = new URLSearchParams({ "updateMask.fieldPaths": field, "currentDocument.updateTime": permit.updateTime });
   const updated = await fetch(url + "?" + query, {
-    method: "PATCH", headers, body: JSON.stringify({ fields: { scanUsed: { booleanValue: true } } })
+    method: "PATCH", headers, body: JSON.stringify({ fields: { [field]: value } })
   });
-  if (!updated.ok) throw new Error("This scan session was already used. Please retry after 10 minutes.");
+  if (!updated.ok) throw new Error("Upload session changed. Please retry later.");
 }
 
 async function createImageKitAuth(privateKey) {
@@ -180,7 +190,7 @@ export default {
         const audioBase64 = btoa(binary);
         if (sellerRoute) {
           const user = await verifyUploadUser(tokenMatch[1], env.FIREBASE_API_KEY, requestPath);
-          await consumeSellerScanPermit(user.localId, tokenMatch[1]);
+          await consumeSellerPermit(user.localId, tokenMatch[1], "scan");
         }
         const result = await env.AI.run("@cf/openai/whisper-large-v3-turbo", { audio: audioBase64 });
         const transcript = String(result.text || "").trim();
@@ -246,7 +256,7 @@ export default {
     }
 
     try {
-      await verifyUploadUser(match[1], env.FIREBASE_API_KEY, sellerRoute ? requestPath : uploadType);
+      const uploadUser = await verifyUploadUser(match[1], env.FIREBASE_API_KEY, sellerRoute ? requestPath : uploadType);
 
       // Proof documents are uploaded through this Worker, not directly from the browser.
       // The Worker forces ImageKit isPrivateFile=true so a client cannot accidentally
@@ -265,6 +275,7 @@ export default {
         if (!allowed.has(file.type)) return json({ error: isVideo ? "Video must be MP4, WebM or MOV." : "Photo must be WebP, JPG or PNG." }, 415, origin);
         const maxBytes = isVideo ? 10 * 1024 * 1024 : 5 * 1024 * 1024;
         if (file.size > maxBytes) return json({ error: isVideo ? "Video must be 10 MB or smaller." : "Each optimized photo must be 5 MB or smaller." }, 413, origin);
+        if (sellerRoute) await consumeSellerPermit(uploadUser.localId, match[1], "media");
         const safeName = (file.name || (isVideo ? "property-video" : "property-photo")).replace(/[^a-zA-Z0-9._-]/g, "_").slice(-100);
         const uploadForm = new FormData();
         uploadForm.append("file", file, safeName);
@@ -296,6 +307,7 @@ export default {
         if (!allowedTypes.has(file.type)) {
           return json({ error: "Proof document must be JPG, PNG or WebP." }, 415, origin);
         }
+        if (sellerRoute) await consumeSellerPermit(uploadUser.localId, match[1], "proof");
         const safeName = (file.name || "property-proof").replace(/[^a-zA-Z0-9._-]/g, "_").slice(-100);
         const uploadForm = new FormData();
         uploadForm.append("file", file, safeName);
