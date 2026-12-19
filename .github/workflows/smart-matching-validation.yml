@@ -41,3 +41,8 @@ jobs:
         run: |
           node --test scripts/test-buyer-matching.mjs scripts/test-password-controls.mjs
           firebase emulators:exec --only firestore --project demo-jameenghar "node scripts/test-buyer-rules.mjs"
+      - name: Test buyer-to-seller onboarding permissions
+        run: |
+          node --check seller-onboarding.js
+          node --check scripts/test-seller-onboarding-rules.mjs
+          firebase emulators:exec --only firestore --project demo-jameenghar "node scripts/test-seller-onboarding-rules.mjs"
