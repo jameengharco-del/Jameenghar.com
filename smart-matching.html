@@ -31,6 +31,8 @@ input,select,textarea{width:100%;padding:12px;border:1px solid #d2d9d1;border-ra
   <div class="field" style="margin:12px 0"><label for="loginEmail">Dashboard Email</label><input id="loginEmail" type="email" autocomplete="username" placeholder="Enter your registered Dashboard email" required></div>
   <div class="field" style="margin:12px 0"><label for="loginPassword">Password</label><input id="loginPassword" type="password" autocomplete="current-password" placeholder="Enter your Dashboard password" required></div>
   <button type="button" id="loginBtn">Login to Smart Matching</button>
+  <button type="button" id="forgotPassword" style="background:#f1f8f3;color:#064d2b;margin-top:8px">Forgot password?</button>
+  <p id="passwordResetMessage" role="status" aria-live="polite"></p>
   <p id="loginMessage" class="notice" role="status" aria-live="polite" style="margin-top:12px">Use the same credentials as your JameenGhar Dashboard.</p>
   <p class="hint"><a href="crm.html" style="color:var(--g);font-weight:700">Open main JameenGhar Dashboard</a></p>
 </section>
@@ -91,15 +93,17 @@ input,select,textarea{width:100%;padding:12px;border:1px solid #d2d9d1;border-ra
 </section>
 </main>
 <script type="module">
+import {mountDashboardLoginControls} from "./dashboard-login-controls.js?v=seller-1";
 import {scorePair} from "./smart-match-core.js";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
-import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,sendPasswordResetEmail,signOut} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
 import {getFirestore,doc,getDoc,getDocs,addDoc,collection,setDoc,updateDoc,runTransaction,serverTimestamp,arrayUnion,query,where} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
 const firebaseConfig={apiKey:"AIzaSyCLqBPwR6LfBHRe-pplNaRvztujCEOy2l8",authDomain:"jameenghar-ffdfd.firebaseapp.com",projectId:"jameenghar-ffdfd",storageBucket:"jameenghar-ffdfd.firebasestorage.app",messagingSenderId:"554797022939",appId:"1:554797022939:web:5abc3fd7e68ea6aeca56fe",measurementId:"G-RQJWG3PBY9"};
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
 const OWNER_UID="P46WrdzpVWVHVC4t6vqIOYcZfxC3";
 const WORKER="https://jameenghar-imagekit-auth.jameenghar-co.workers.dev";
 const $=id=>document.getElementById(id);
+mountDashboardLoginControls(auth,sendPasswordResetEmail);
 let currentUser=null,userProfile=null,mode="buyer",isOwner=false;
 function say(t,kind=""){ $("status").className=kind; $("status").textContent=t; }
 function formData(form){return Object.fromEntries(new FormData(form).entries());}
