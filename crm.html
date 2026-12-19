@@ -440,9 +440,11 @@ header{justify-content:center;text-align:center}
 <p class="card-description">Login to access your JameenGhar Dashboard account.</p>
 
 <div id="loginBox">
-<input id="loginEmail" type="email" placeholder="Email Address">
-<input id="loginPassword" type="password" placeholder="Password">
+<input id="loginEmail" type="email" autocomplete="username" placeholder="Email Address">
+<input id="loginPassword" type="password" autocomplete="current-password" placeholder="Password">
 <button id="loginBtn">Login to Dashboard</button>
+<button class="secondary" id="forgotPassword" type="button">Forgot password?</button>
+<p id="passwordResetMessage" role="status" aria-live="polite"></p>
 <button class="secondary" id="showRegister">Create Dashboard Account</button>
 </div>
 
@@ -452,7 +454,7 @@ header{justify-content:center;text-align:center}
 <input id="regName" type="text" placeholder="Full Name">
 <input id="regPhone" type="tel" placeholder="Mobile Number">
 <input id="regEmail" type="email" placeholder="Email Address">
-<input id="regPassword" type="password" placeholder="Create Password (minimum 6 characters)">
+<input id="regPassword" type="password" autocomplete="new-password" placeholder="Create Password (minimum 6 characters)">
 <button id="registerBtn">Register Account</button>
 <button class="secondary" id="showLogin">Back to Login</button>
 </div>
@@ -595,6 +597,7 @@ header{justify-content:center;text-align:center}
 <footer>© 2026 JameenGhar.com | Real Estate Management Portal</footer>
 
 <script type="module">
+import {mountDashboardLoginControls} from "./dashboard-login-controls.js?v=seller-1";
 
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
 import {initLeadsUniverse} from "./leads-universe.js?v=dashboard-1";
@@ -604,6 +607,7 @@ import {
 getAuth,
 createUserWithEmailAndPassword,
 sendEmailVerification,
+sendPasswordResetEmail,
 signInWithEmailAndPassword,
 signOut,
 onAuthStateChanged
@@ -643,6 +647,7 @@ const universe=initLeadsUniverse(db);
 const crmDemand=mountDemandFields(document.getElementById("crmDemandFields"));
 
 const $=id=>document.getElementById(id);
+mountDashboardLoginControls(auth,sendPasswordResetEmail);
 
 let allLeads=[];
 let approvedAgents=[];
