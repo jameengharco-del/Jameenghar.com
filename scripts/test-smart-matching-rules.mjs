@@ -68,7 +68,7 @@ function buyerPublic() {
 }
 function sellerPrivate(id, uid = crmUid) {
   return {
-    recordType: "seller_property", recordId: id, createdBy: uid,
+    recordType: "seller_property", recordId: id, declaredListerType: "owner", createdBy: uid,
     createdByName: "Test Consultant", contactEmail: "crm-smart-test@example.com",
     mapPin: "26.9124,75.7873", proofFileId: "proof_" + id,
     proofFilePath: "/private/property-proofs/" + id + ".jpg",

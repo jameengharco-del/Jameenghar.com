@@ -39,6 +39,17 @@ async function loadShard(letter) {
     .catch(error => { cache.delete(letter); throw error; }));
   return cache.get(letter);
 }
+// Resolve only an unambiguous public locality, never an exact property address.
+export async function resolvePublicLocality(locality, city) {
+  const name = normalize(locality || city || ""), context = normalize(city || "");
+  if (!name || !/^[a-z]/.test(name)) return null;
+  const rows = await loadShard(name[0]);
+  let candidates = rows.filter(row => normalize(row[0]) === name);
+  if (context) candidates = candidates.filter(row => normalize(row[3]) === context || normalize(row[4]) === context);
+  if (candidates.length !== 1) return null;
+  const [,lat,lng] = candidates[0];
+  return Number.isFinite(lat) && Number.isFinite(lng) ? {lat,lng} : null;
+}
 let instance = 0;
 export function attachLocalitySearch(input, {onFocus, onClear, onMessage = () => {}}) {
   const list = document.createElement("div"); list.className = "locality-results";
