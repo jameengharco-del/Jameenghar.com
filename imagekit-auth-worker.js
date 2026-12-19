@@ -53,6 +53,20 @@ async function verifyUploadUser(idToken, apiKey, uploadType) {
     throw new Error("Please sign in with a verified email address.");
   }
 
+  if (["/seller-media", "/seller-proof", "/seller-scan"].includes(uploadType)) {
+    const permitResponse = await fetch(
+      FIRESTORE_DOCUMENT_URL.replace(/users\/$/, "sellerUploadPermits/") + encodeURIComponent(user.localId),
+      { headers: { "Authorization": "Bearer " + idToken } }
+    );
+    if (!permitResponse.ok) throw new Error("Start a property submission before uploading.");
+    const permit = await permitResponse.json();
+    const issued = Date.parse(permit.fields?.issuedAt?.timestampValue || "");
+    const age = Date.now() - issued;
+    if (!Number.isFinite(issued) || age < -60000 || age >= 20 * 60 * 1000)
+      throw new Error("Property upload session expired. Please try again later.");
+    return user;
+  }
+
   const profileResponse = await fetch(
     FIRESTORE_DOCUMENT_URL + encodeURIComponent(user.localId),
     { headers: { "Authorization": "Bearer " + idToken } }
@@ -79,6 +93,31 @@ async function verifyUploadUser(idToken, apiKey, uploadType) {
       : "Daybnb photo uploads require an email-verified owner account that is not rejected.");
   }
   return user;
+}
+
+async function consumeSellerPermit(userId, idToken, kind) {
+  const url = FIRESTORE_DOCUMENT_URL.replace(/users\/$/, "sellerUploadPermits/") + encodeURIComponent(userId);
+  const headers = { Authorization: "Bearer " + idToken, "Content-Type": "application/json" };
+  const response = await fetch(url, { headers });
+  if (!response.ok) throw new Error("Could not verify the property upload session.");
+  const permit = await response.json();
+  if (!permit.updateTime) throw new Error("Invalid property upload session.");
+  let field, value;
+  if (kind === "scan") {
+    if (permit.fields?.scanUsed?.booleanValue !== false) throw new Error("Scan already used. Retry after 10 minutes.");
+    field = "scanUsed"; value = { booleanValue: true };
+  } else {
+    field = kind === "media" ? "mediaCount" : "proofCount";
+    const count = Number(permit.fields?.[field]?.integerValue);
+    if (!Number.isInteger(count) || count < 0 || count >= (kind === "media" ? 3 : 1))
+      throw new Error("Upload limit reached. Retry after 10 minutes.");
+    value = { integerValue: String(count + 1) };
+  }
+  const query = new URLSearchParams({ "updateMask.fieldPaths": field, "currentDocument.updateTime": permit.updateTime });
+  const updated = await fetch(url + "?" + query, {
+    method: "PATCH", headers, body: JSON.stringify({ fields: { [field]: value } })
+  });
+  if (!updated.ok) throw new Error("Upload session changed. Please retry later.");
 }
 
 async function createImageKitAuth(privateKey) {
@@ -122,21 +161,23 @@ export default {
     }
     const requestPath = new URL(request.url).pathname;
     // Keep the legacy root endpoint working until both website clients use explicit routes.
-    const uploadType = requestPath === "/" ? "/daybnb" : requestPath;
-    if (uploadType !== "/property" && uploadType !== "/daybnb" && uploadType !== "/smart-proof" && uploadType !== "/marketplace-media" && requestPath !== "/smart-proof-view" && requestPath !== "/smart-media-scan") {
+    const sellerRoutes = {"/seller-media": "/marketplace-media", "/seller-proof": "/smart-proof", "/seller-scan": "/smart-media-scan"};
+    const sellerRoute = Object.hasOwn(sellerRoutes, requestPath);
+    const uploadType = sellerRoute ? sellerRoutes[requestPath] : requestPath === "/" ? "/daybnb" : requestPath;
+    if (uploadType !== "/property" && uploadType !== "/daybnb" && uploadType !== "/smart-proof" && uploadType !== "/marketplace-media" && requestPath !== "/smart-proof-view" && uploadType !== "/smart-media-scan") {
       return json({ error: "Unknown upload service. Use /property, /daybnb, /marketplace-media or /smart-proof." }, 404, origin);
     }
     if (request.method !== "POST") {
       return json({ error: "Method not allowed." }, 405, origin);
     }
 
-    if (requestPath === "/smart-media-scan") {
+    if (uploadType === "/smart-media-scan") {
       const authorization = request.headers.get("Authorization") || "";
       const tokenMatch = authorization.match(/^Bearer\s+(.+)$/i);
       if (!tokenMatch) return json({ error: "Firebase sign-in is required for audio screening." }, 401, origin);
       if (!env.FIREBASE_API_KEY || !env.AI) return json({ error: "Audio transcription is not configured. Owner must enable the Cloudflare Workers AI binding before seller videos can be accepted." }, 503, origin);
       try {
-        await verifyUploadUser(tokenMatch[1], env.FIREBASE_API_KEY, "/smart-media-scan");
+        await verifyUploadUser(tokenMatch[1], env.FIREBASE_API_KEY, sellerRoute ? requestPath : "/smart-media-scan");
         const incoming = await request.formData();
         const audio = incoming.get("audio");
         if (!(audio instanceof File) || !audio.size) return json({ error: "Audio track is missing; the video cannot pass audio screening." }, 400, origin);
@@ -147,6 +188,10 @@ export default {
           binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
         }
         const audioBase64 = btoa(binary);
+        if (sellerRoute) {
+          const user = await verifyUploadUser(tokenMatch[1], env.FIREBASE_API_KEY, requestPath);
+          await consumeSellerPermit(user.localId, tokenMatch[1], "scan");
+        }
         const result = await env.AI.run("@cf/openai/whisper-large-v3-turbo", { audio: audioBase64 });
         const transcript = String(result.text || "").trim();
         return json({ transcript, screened: true, model: "whisper-large-v3-turbo" }, 200, origin);
@@ -211,7 +256,7 @@ export default {
     }
 
     try {
-      await verifyUploadUser(match[1], env.FIREBASE_API_KEY, uploadType);
+      const uploadUser = await verifyUploadUser(match[1], env.FIREBASE_API_KEY, sellerRoute ? requestPath : uploadType);
 
       // Proof documents are uploaded through this Worker, not directly from the browser.
       // The Worker forces ImageKit isPrivateFile=true so a client cannot accidentally
@@ -230,6 +275,7 @@ export default {
         if (!allowed.has(file.type)) return json({ error: isVideo ? "Video must be MP4, WebM or MOV." : "Photo must be WebP, JPG or PNG." }, 415, origin);
         const maxBytes = isVideo ? 10 * 1024 * 1024 : 5 * 1024 * 1024;
         if (file.size > maxBytes) return json({ error: isVideo ? "Video must be 10 MB or smaller." : "Each optimized photo must be 5 MB or smaller." }, 413, origin);
+        if (sellerRoute) await consumeSellerPermit(uploadUser.localId, match[1], "media");
         const safeName = (file.name || (isVideo ? "property-video" : "property-photo")).replace(/[^a-zA-Z0-9._-]/g, "_").slice(-100);
         const uploadForm = new FormData();
         uploadForm.append("file", file, safeName);
@@ -261,6 +307,7 @@ export default {
         if (!allowedTypes.has(file.type)) {
           return json({ error: "Proof document must be JPG, PNG or WebP." }, 415, origin);
         }
+        if (sellerRoute) await consumeSellerPermit(uploadUser.localId, match[1], "proof");
         const safeName = (file.name || "property-proof").replace(/[^a-zA-Z0-9._-]/g, "_").slice(-100);
         const uploadForm = new FormData();
         uploadForm.append("file", file, safeName);

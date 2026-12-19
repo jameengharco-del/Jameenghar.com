@@ -53,6 +53,84 @@ service cloud.firestore {
       allow create, update: if isSignedIn() && request.auth.uid == userId && validVisitorDraft();
       allow list: if false;
     }
+    function hasSellerUploadPermit() {
+      return isSignedIn() && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/sellerUploadPermits/$(request.auth.uid))
+        && get(/databases/$(database)/documents/sellerUploadPermits/$(request.auth.uid)).data.issuedAt <= request.time
+        && get(/databases/$(database)/documents/sellerUploadPermits/$(request.auth.uid)).data.issuedAt + duration.value(20, 'm') > request.time;
+    }
+
+    match /sellerUploadPermits/{userId} {
+      allow get: if isSignedIn() && request.auth.uid == userId;
+      allow create: if isSignedIn() && request.auth.uid == userId
+        && request.auth.token.email_verified == true
+        && request.resource.data.keys().hasOnly(["issuedAt", "scanUsed", "mediaCount", "proofCount"])
+        && request.resource.data.issuedAt == request.time && request.resource.data.scanUsed == false
+        && request.resource.data.mediaCount == 0 && request.resource.data.proofCount == 0;
+      allow update: if isSignedIn() && request.auth.uid == userId
+        && request.auth.token.email_verified == true
+        && request.resource.data.keys().hasOnly(["issuedAt", "scanUsed", "mediaCount", "proofCount"])
+        && ((request.resource.data.issuedAt == request.time && request.resource.data.scanUsed == false
+          && request.resource.data.mediaCount == 0 && request.resource.data.proofCount == 0
+          && resource.data.issuedAt + duration.value(10, 'm') <= request.time)
+          || (resource.data.issuedAt + duration.value(20, 'm') > request.time
+            && ((request.resource.data.diff(resource.data).affectedKeys().hasOnly(["scanUsed"])
+                && resource.data.scanUsed == false && request.resource.data.scanUsed == true)
+              || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(["mediaCount"])
+                && request.resource.data.mediaCount == resource.data.mediaCount + 1
+                && request.resource.data.mediaCount <= 3)
+              || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(["proofCount"])
+                && request.resource.data.proofCount == resource.data.proofCount + 1
+                && request.resource.data.proofCount <= 1))));
+      allow list, delete: if false;
+    }
+
+    function validSelfSellerProperty() {
+      let p = request.resource.data;
+      return p.title is string && p.title.size() > 0 && p.title.size() <= 120
+        && !p.title.matches(".*(@|https?://|[0-9]{10}).*")
+        && p.transactionType in ["sale", "rent"]
+        && p.propertyType in ["Plot", "Independent House", "Flat / Apartment", "Villa", "Commercial", "Agricultural Land", "Other"]
+        && p.city is string && p.city.size() > 0 && p.city.size() <= 80
+        && p.locality is string && p.locality.size() > 0 && p.locality.size() <= 120
+        && p.approxArea is string && p.approxArea.size() <= 205
+        && p.askingPrice is number && p.askingPrice > 0
+        && p.area is number && p.area > 0 && p.areaUnit in ["Gaj", "Sq Ft", "Sq Meter", "Bigha"]
+        && p.facing is string && p.facing.size() <= 80
+        && p.roadWidth is string && p.roadWidth.size() <= 80
+        && p.createdAt == request.time && p.updatedAt == request.time;
+    }
+
+    function ownSellerProperty(propertyId) {
+      let property = getAfter(/databases/$(database)/documents/marketplaceProperties/$(propertyId)).data;
+      let proof = getAfter(/databases/$(database)/documents/marketplacePrivate/$(property.proofDocumentId)).data;
+      return isSignedIn() && request.auth.token.email_verified == true
+        && proof.recordType == "seller_property" && proof.recordId == propertyId
+        && proof.createdBy == request.auth.uid;
+    }
+
+    match /sellerApplications/{propertyId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.sellerUid == request.auth.uid);
+      allow create: if hasSellerUploadPermit()
+        && request.resource.data.keys().hasOnly(["sellerUid", "propertyId", "createdAt"])
+        && request.resource.data.sellerUid == request.auth.uid
+        && request.resource.data.propertyId == propertyId
+        && request.resource.data.createdAt == request.time
+        && ownSellerProperty(propertyId);
+      allow update, delete: if false;
+    }
+
+    match /sellerProfiles/{userId} {
+      allow get: if isAdmin() || (isSignedIn() && request.auth.uid == userId);
+      allow create: if hasSellerUploadPermit() && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(["firstPropertyId", "createdAt"])
+        && request.resource.data.firstPropertyId is string
+        && request.resource.data.createdAt == request.time
+        && getAfter(/databases/$(database)/documents/sellerApplications/$(request.resource.data.firstPropertyId)).data.sellerUid == userId
+        && ownSellerProperty(request.resource.data.firstPropertyId);
+      allow list, update, delete: if false;
+    }
+
     function isOwnVerifiedVisitorDemand() {
       return isSignedIn() && request.auth.token.email_verified == true
         && resource.data.source == "visitor" && resource.data.creatorUid == request.auth.uid
@@ -731,9 +809,11 @@ service cloud.firestore {
 
     match /marketplaceProperties/{propertyId} {
       allow read: if isAdmin()
-        || (isApprovedCRM() && resource.data.status == "active");
+        || (isApprovedCRM() && resource.data.status == "active")
+        || (isSignedIn() && request.auth.token.email_verified == true
+          && get(/databases/$(database)/documents/marketplacePrivate/$(resource.data.proofDocumentId)).data.createdBy == request.auth.uid);
       allow create: if (
-        ((isApprovedCRM() || isApprovedPropertyUploader()) && !request.resource.data.keys().hasAny(["demoTestOnly"]))
+        ((isApprovedCRM() || isApprovedPropertyUploader() || (hasSellerUploadPermit() && validSelfSellerProperty())) && !request.resource.data.keys().hasAny(["demoTestOnly"]))
         || (isAdmin()
           && request.resource.data.demoTestOnly == true
           && request.resource.data.title is string
@@ -768,11 +848,11 @@ service cloud.firestore {
         && request.resource.data.videoFileSize <= 10 * 1024 * 1024
         && request.resource.data.proofStatus == "pending"
         && request.resource.data.proofDocumentId is string
-        && exists(/databases/$(database)/documents/marketplacePrivate/$(request.resource.data.proofDocumentId))
-        && get(/databases/$(database)/documents/marketplacePrivate/$(request.resource.data.proofDocumentId)).data.recordType == "seller_property"
-        && get(/databases/$(database)/documents/marketplacePrivate/$(request.resource.data.proofDocumentId)).data.recordId == propertyId
-        && get(/databases/$(database)/documents/marketplacePrivate/$(request.resource.data.proofDocumentId)).data.createdBy == request.auth.uid
-        && get(/databases/$(database)/documents/marketplacePrivate/$(request.resource.data.proofDocumentId)).data.proofStatus == "pending";
+        && existsAfter(/databases/$(database)/documents/marketplacePrivate/$(request.resource.data.proofDocumentId))
+        && getAfter(/databases/$(database)/documents/marketplacePrivate/$(request.resource.data.proofDocumentId)).data.recordType == "seller_property"
+        && getAfter(/databases/$(database)/documents/marketplacePrivate/$(request.resource.data.proofDocumentId)).data.recordId == propertyId
+        && getAfter(/databases/$(database)/documents/marketplacePrivate/$(request.resource.data.proofDocumentId)).data.createdBy == request.auth.uid
+        && getAfter(/databases/$(database)/documents/marketplacePrivate/$(request.resource.data.proofDocumentId)).data.proofStatus == "pending";
       allow update, delete: if isAdmin();
     }
 
@@ -881,6 +961,14 @@ service cloud.firestore {
       allow read: if isAdmin();
       allow create: if isAdmin()
         || ((isApprovedCRM() || isApprovedPropertyUploader())
+          && validMarketplacePrivateCreate(recordId))
+        || (hasSellerUploadPermit() && request.resource.data.recordType == "seller_property"
+          && request.resource.data.contactEmail == request.auth.token.email
+          && request.resource.data.createdByName is string
+          && request.resource.data.createdByName.size() >= 2
+          && request.resource.data.createdByName.size() <= 100
+          && request.resource.data.recordId is string
+          && request.resource.data.recordId.matches("^[A-Za-z0-9]{20}$")
           && validMarketplacePrivateCreate(recordId));
       allow update, delete: if isAdmin();
     }
