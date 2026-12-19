@@ -184,6 +184,13 @@ $("sellerForm").onsubmit=async e=>{
   const propertyRef=doc(collection(db,"marketplaceProperties")),proofRef=doc(collection(db,"marketplacePrivate")),batch=writeBatch(db);
   batch.set(proofRef,{recordType:"seller_property",recordId:propertyRef.id,declaredListerType:d.listerType,createdBy:currentUser.uid,createdByName:d.sellerName.trim(),contactEmail:currentUser.email,mapPin:d.mapPin.trim(),proofFileId:uploadedProof.fileId,proofFilePath:uploadedProof.filePath,proofFileSize:uploadedProof.fileSize,proofMimeType:uploadedProof.fileType,proofStatus:"pending",createdAt:serverTimestamp()});
   batch.set(propertyRef,{title:d.title.trim(),transactionType:d.transactionType,propertyType:d.propertyType,city:d.city.trim(),locality:d.locality.trim(),approxArea:d.locality.trim()+", "+d.city.trim(),askingPrice:Number(d.askingPrice),area:Number(d.area),areaUnit:d.areaUnit,facing:d.facing.trim(),roadWidth:d.roadWidth.trim(),photoUrls:photos,photoTypes:["front","interior"],videoUrl:uploadedVideo.url,videoDurationSeconds:Math.round(duration*10)/10,videoFileSize:uploadedVideo.fileSize,photoCount:2,proofStatus:"pending",proofDocumentId:proofRef.id,status:"active",createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+  batch.set(doc(db,"properties","smart_"+propertyRef.id),{
+   title:d.title.trim(),transactionType:d.transactionType,propertyType:d.propertyType,
+   city:d.city.trim(),locality:d.locality.trim(),price:Number(d.askingPrice),area:Number(d.area),
+   areaUnit:d.areaUnit,facing:d.facing.trim(),roadWidth:d.roadWidth.trim(),photoUrls:photos,
+   photoTypes:["front","interior"],videoUrl:uploadedVideo.url,videoDurationSeconds:Math.round(duration*10)/10,
+   isPublished:true,source:"verified-seller",sourceMarketplacePropertyId:propertyRef.id,publishedAt:serverTimestamp()
+  });
   batch.update(doc(db,"sellerUploadPermits",currentUser.uid),{submittedPropertyId:propertyRef.id});
   batch.set(doc(db,"sellerApplications",propertyRef.id),{sellerUid:currentUser.uid,propertyId:propertyRef.id,createdAt:serverTimestamp()});
   if(!profileExists)batch.set(doc(db,"sellerProfiles",currentUser.uid),{firstPropertyId:propertyRef.id,createdAt:serverTimestamp()});
