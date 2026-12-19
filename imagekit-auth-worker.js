@@ -53,6 +53,20 @@ async function verifyUploadUser(idToken, apiKey, uploadType) {
     throw new Error("Please sign in with a verified email address.");
   }
 
+  if (["/seller-media", "/seller-proof", "/seller-scan"].includes(uploadType)) {
+    const permitResponse = await fetch(
+      FIRESTORE_DOCUMENT_URL.replace(/users\/$/, "sellerUploadPermits/") + encodeURIComponent(user.localId),
+      { headers: { "Authorization": "Bearer " + idToken } }
+    );
+    if (!permitResponse.ok) throw new Error("Start a property submission before uploading.");
+    const permit = await permitResponse.json();
+    const issued = Date.parse(permit.fields?.issuedAt?.timestampValue || "");
+    const age = Date.now() - issued;
+    if (!Number.isFinite(issued) || age < -60000 || age >= 20 * 60 * 1000)
+      throw new Error("Property upload session expired. Please try again later.");
+    return user;
+  }
+
   const profileResponse = await fetch(
     FIRESTORE_DOCUMENT_URL + encodeURIComponent(user.localId),
     { headers: { "Authorization": "Bearer " + idToken } }
@@ -79,6 +93,21 @@ async function verifyUploadUser(idToken, apiKey, uploadType) {
       : "Daybnb photo uploads require an email-verified owner account that is not rejected.");
   }
   return user;
+}
+
+async function consumeSellerScanPermit(userId, idToken) {
+  const url = FIRESTORE_DOCUMENT_URL.replace(/users\/$/, "sellerUploadPermits/") + encodeURIComponent(userId);
+  const headers = { Authorization: "Bearer " + idToken, "Content-Type": "application/json" };
+  const response = await fetch(url, { headers });
+  if (!response.ok) throw new Error("Could not verify the property scan session.");
+  const permit = await response.json();
+  if (permit.fields?.scanUsed?.booleanValue !== false || !permit.updateTime)
+    throw new Error("This scan session was already used. Please retry after 10 minutes.");
+  const query = new URLSearchParams({ "updateMask.fieldPaths": "scanUsed", "currentDocument.updateTime": permit.updateTime });
+  const updated = await fetch(url + "?" + query, {
+    method: "PATCH", headers, body: JSON.stringify({ fields: { scanUsed: { booleanValue: true } } })
+  });
+  if (!updated.ok) throw new Error("This scan session was already used. Please retry after 10 minutes.");
 }
 
 async function createImageKitAuth(privateKey) {
@@ -122,21 +151,23 @@ export default {
     }
     const requestPath = new URL(request.url).pathname;
     // Keep the legacy root endpoint working until both website clients use explicit routes.
-    const uploadType = requestPath === "/" ? "/daybnb" : requestPath;
-    if (uploadType !== "/property" && uploadType !== "/daybnb" && uploadType !== "/smart-proof" && uploadType !== "/marketplace-media" && requestPath !== "/smart-proof-view" && requestPath !== "/smart-media-scan") {
+    const sellerRoutes = {"/seller-media": "/marketplace-media", "/seller-proof": "/smart-proof", "/seller-scan": "/smart-media-scan"};
+    const sellerRoute = Object.hasOwn(sellerRoutes, requestPath);
+    const uploadType = sellerRoute ? sellerRoutes[requestPath] : requestPath === "/" ? "/daybnb" : requestPath;
+    if (uploadType !== "/property" && uploadType !== "/daybnb" && uploadType !== "/smart-proof" && uploadType !== "/marketplace-media" && requestPath !== "/smart-proof-view" && uploadType !== "/smart-media-scan") {
       return json({ error: "Unknown upload service. Use /property, /daybnb, /marketplace-media or /smart-proof." }, 404, origin);
     }
     if (request.method !== "POST") {
       return json({ error: "Method not allowed." }, 405, origin);
     }
 
-    if (requestPath === "/smart-media-scan") {
+    if (uploadType === "/smart-media-scan") {
       const authorization = request.headers.get("Authorization") || "";
       const tokenMatch = authorization.match(/^Bearer\s+(.+)$/i);
       if (!tokenMatch) return json({ error: "Firebase sign-in is required for audio screening." }, 401, origin);
       if (!env.FIREBASE_API_KEY || !env.AI) return json({ error: "Audio transcription is not configured. Owner must enable the Cloudflare Workers AI binding before seller videos can be accepted." }, 503, origin);
       try {
-        await verifyUploadUser(tokenMatch[1], env.FIREBASE_API_KEY, "/smart-media-scan");
+        await verifyUploadUser(tokenMatch[1], env.FIREBASE_API_KEY, sellerRoute ? requestPath : "/smart-media-scan");
         const incoming = await request.formData();
         const audio = incoming.get("audio");
         if (!(audio instanceof File) || !audio.size) return json({ error: "Audio track is missing; the video cannot pass audio screening." }, 400, origin);
@@ -147,6 +178,10 @@ export default {
           binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
         }
         const audioBase64 = btoa(binary);
+        if (sellerRoute) {
+          const user = await verifyUploadUser(tokenMatch[1], env.FIREBASE_API_KEY, requestPath);
+          await consumeSellerScanPermit(user.localId, tokenMatch[1]);
+        }
         const result = await env.AI.run("@cf/openai/whisper-large-v3-turbo", { audio: audioBase64 });
         const transcript = String(result.text || "").trim();
         return json({ transcript, screened: true, model: "whisper-large-v3-turbo" }, 200, origin);
@@ -211,7 +246,7 @@ export default {
     }
 
     try {
-      await verifyUploadUser(match[1], env.FIREBASE_API_KEY, uploadType);
+      await verifyUploadUser(match[1], env.FIREBASE_API_KEY, sellerRoute ? requestPath : uploadType);
 
       // Proof documents are uploaded through this Worker, not directly from the browser.
       // The Worker forces ImageKit isPrivateFile=true so a client cannot accidentally
