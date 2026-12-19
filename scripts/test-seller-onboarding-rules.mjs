@@ -11,10 +11,14 @@ const proof={recordType:"seller_property",recordId:propertyId,declaredListerType
 const property={title:"House",transactionType:"sale",propertyType:"Independent House",city:"Jaipur",locality:"Mansarovar",approxArea:"Mansarovar, Jaipur",askingPrice:5000000,area:1000,areaUnit:"Sq Ft",facing:"",roadWidth:"",photoUrls:["https://ik.imagekit.io/a.jpg","https://ik.imagekit.io/b.jpg"],photoTypes:["front","interior"],videoUrl:"https://ik.imagekit.io/v.mp4",videoDurationSeconds:20,videoFileSize:1000,photoCount:2,proofStatus:"pending",proofDocumentId:proofId,status:"pending_verification",createdAt:serverTimestamp(),updatedAt:serverTimestamp()};
 try{
  await env.clearFirestore();
- await assertFails(setDoc(doc(unverified,"sellerUploadPermits","unverified"),{issuedAt:serverTimestamp(),scanUsed:false}));
+ await assertFails(setDoc(doc(unverified,"sellerUploadPermits","unverified"),{issuedAt:serverTimestamp(),scanUsed:false,mediaCount:0,proofCount:0}));
  await assertFails(setDoc(doc(db,"sellerProfiles","buyer-a"),{firstPropertyId:propertyId,createdAt:serverTimestamp()}));
- await assertSucceeds(setDoc(permit,{issuedAt:serverTimestamp(),scanUsed:false}));
- await assertFails(setDoc(permit,{issuedAt:serverTimestamp(),scanUsed:false}));
+ await assertSucceeds(setDoc(permit,{issuedAt:serverTimestamp(),scanUsed:false,mediaCount:0,proofCount:0}));
+ await assertFails(setDoc(permit,{issuedAt:serverTimestamp(),scanUsed:false,mediaCount:0,proofCount:0}));
+ await assertSucceeds(updateDoc(permit,{mediaCount:1}));
+ await assertFails(updateDoc(permit,{mediaCount:0}));
+ await assertSucceeds(updateDoc(permit,{proofCount:1}));
+ await assertFails(updateDoc(permit,{proofCount:2}));
  await assertSucceeds(updateDoc(permit,{scanUsed:true}));
  await assertFails(updateDoc(permit,{scanUsed:false}));
  const batch=writeBatch(db);
