@@ -129,3 +129,11 @@ button:not(.side-link):not(.outline):not(.secondary):not(.danger):not(.shortcut)
 #sellerLocationMap .demand-map{height:300px;margin-top:8px}
 .property-area-radius{position:absolute;z-index:2;transform:translate(-50%,-50%);border:2px solid #f06416;background:#ff741e30;border-radius:50%;pointer-events:none}
 .property-area-radius[hidden]{display:none}
+
+.privacy-highlight{background:#fff0e3;color:#873600;border-left:3px solid #f06416;border-radius:7px;padding:9px 12px;font-size:13px;font-weight:650;line-height:1.45;margin:8px 0}
+.seller-field-error{color:#9b3200;font-size:13px;line-height:1.4;margin:4px 0 10px;font-weight:600}
+.seller-error-summary{background:#fff5eb;border:1px solid #f4af78;border-radius:10px;color:#7e3000;padding:12px 15px;margin:0 0 16px}
+.seller-error-summary ul{padding-left:20px;margin:6px 0 0}
+.seller-error-summary button{background:none!important;color:#803500!important;padding:2px!important;border:0!important;text-align:left;font-size:13px;text-decoration:underline;cursor:pointer}
+#sellerForm [aria-invalid="true"]{border-color:#c64d0a!important;outline-color:#c64d0a}
+.seller-field-error[hidden],.seller-error-summary[hidden]{display:none!important}
