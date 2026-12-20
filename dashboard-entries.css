@@ -1,0 +1,37 @@
+/* Compact, always-visible links to the two public dashboard entrances. */
+.navlinks .dashboard-entry-group{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.navlinks .dashboard-entry{display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;padding:9px 11px;border:1px solid #b7cbbd;border-radius:9px;color:#155636;background:#f2f8f3;font-size:12px;font-weight:750;line-height:1.2;text-decoration:none;transition:background .15s,border-color .15s}
+.navlinks .dashboard-entry:last-child{background:#fff6ed;border-color:#efc49f;color:#92430b}
+.navlinks .dashboard-entry:hover{background:#e3f1e6;border-color:#528866}
+.navlinks .dashboard-entry:last-child:hover{background:#ffead7;border-color:#c97830}
+.navlinks .dashboard-entry:focus-visible{outline:2px solid #d9600b;outline-offset:3px}
+.dashboard-entry svg{width:17px;height:17px;flex:none}
+@media(min-width:1101px){.navlinks{gap:16px}}
+@media(max-width:1100px){
+  header .nav{height:auto;min-height:66px;flex-wrap:wrap;gap:5px 12px;padding-top:7px;padding-bottom:7px}
+  header .navlinks{display:contents}
+  header .nav .brand{order:0}
+  header .nav .brand img{width:155px}
+  header .navlinks>a{order:1}
+  header .navlinks #postTop{order:2;margin-left:auto}
+  header .navlinks .dashboard-entry-group{order:3;flex-basis:100%;justify-content:flex-end}
+  .buyer-bar{top:112px}
+}
+@media(max-width:850px){
+  header .nav .brand img{width:120px}
+  header .navlinks .dashboard-entry-group{justify-content:center}
+  header .navlinks>a:not([href="daybnb.html"]){display:none}
+  header .navlinks a[href="daybnb.html"]{order:1;display:inline-flex}
+  header .navlinks .dashboard-entry{display:inline-flex;padding:7px 12px;font-size:12px}
+  header .navlinks #postTop{padding:9px 10px;font-size:11px}
+  .buyer-bar{top:105px}
+}
+@media(max-width:360px){
+  header .nav .brand img{width:96px}
+  header .navlinks .dashboard-entry{padding:7px 9px;font-size:11px}
+  .dashboard-entry svg{width:15px;height:15px}
+}
+@media(prefers-reduced-motion:reduce){.navlinks .dashboard-entry{transition:none}}
+
+header nav.navlinks .dashboard-entry-group a.dashboard-entry{display:inline-flex}
+header nav.navlinks .dashboard-entry-group a.dashboard-entry[hidden]{display:none!important}

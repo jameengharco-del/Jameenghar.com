@@ -48,7 +48,9 @@ export function initBuyerDashboard(config, options) {
     } catch { status.textContent = "Could not sign in. Check your email and password."; }
     finally { button.disabled = false; }
   };
-  nav.onclick = () => {
+  nav.onclick = event => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
     if (auth.currentUser?.emailVerified) location.assign(new URL("./?buyer=1", location.href).href);
     else show();
   };
@@ -93,7 +95,7 @@ export function initBuyerDashboard(config, options) {
   onAuthStateChanged(auth, async user => {
     const current = ++generation;
     workspace?.destroy();workspace=null;
-    nav.textContent = user?.emailVerified ? "Buyer Dashboard" : "Buyer Login";
+    nav.setAttribute("aria-label", user?.emailVerified ? "Open Buyer Dashboard" : "Sign in to Buyer Dashboard");
     if (!buyerMode) return;
     bar.hidden = true; intro.hidden = true; demand = null;
     if (!user?.emailVerified) { show("Sign in with your verified buyer account."); return; }
