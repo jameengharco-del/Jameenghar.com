@@ -109,3 +109,5 @@ button:not(.side-link):not(.outline):not(.secondary):not(.danger):not(.shortcut)
 .first-seller-setup{border-top:3px solid var(--gold);padding:4px 0 8px}
 .first-seller-setup h2{margin:5px 0 8px}
 .first-seller-setup .card-actions{margin-top:18px}
+.brand-home{text-decoration:none;border-radius:8px}
+.brand-home:hover{background:#fff5ee}
