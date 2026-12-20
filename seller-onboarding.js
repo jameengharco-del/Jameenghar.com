@@ -1,15 +1,15 @@
-import {initSellerDashboard} from "./seller-dashboard.js?v=6";
+import {initSellerDashboard} from "./seller-dashboard.js?v=7";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,reload,signOut,sendPasswordResetEmail} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
 import {getFirestore,doc,collection,getDoc,getDocs,query,where,setDoc,writeBatch,serverTimestamp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
-import {mountPasswordControls} from "./password-controls.js?v=buyer-3";
+import {mountPasswordControls} from "./password-controls.js?v=buyer-4";
 const config={apiKey:"AIzaSyCLqBPwR6LfBHRe-pplNaRvztujCEOy2l8",authDomain:"jameenghar-ffdfd.firebaseapp.com",projectId:"jameenghar-ffdfd",storageBucket:"jameenghar-ffdfd.firebasestorage.app",messagingSenderId:"554797022939",appId:"1:554797022939:web:5abc3fd7e68ea6aeca56fe"};
 const app=initializeApp(config,"visitor-demand"),auth=getAuth(app),db=getFirestore(app);
 const WORKER="https://jameenghar-imagekit-auth.jameenghar-co.workers.dev";
 const $=id=>document.getElementById(id);
 let currentUser=null, profileExists=false, stopWorkspace=null;
 const say=text=>{$("status").textContent=text;};
-mountPasswordControls($("password"));
+mountPasswordControls($("password"),{compact:true});
 $("loginForm").onsubmit=async e=>{
  e.preventDefault();const button=e.submitter;button.disabled=true;
  try{await signInWithEmailAndPassword(auth,$("email").value.trim(),$("password").value);$("password").value="";}
@@ -18,23 +18,19 @@ $("loginForm").onsubmit=async e=>{
 };
 async function loadDashboard(user){
  const profile=await getDoc(doc(db,"sellerProfiles",user.uid));profileExists=profile.exists();
- if(stopWorkspace){stopWorkspace();stopWorkspace=null;}
- $("firstSellerSetup").hidden=true;
- $("sellerIntro").hidden=false;
- if(!profileExists){
-  $("dashboard").hidden=true;
-  $("sellerMain").classList.remove("workspace-open");
-  $("sellerMain").append($("sellerForm"));
-  $("sellerForm").hidden=true;
-  $("sellerIntro").hidden=true;
-  $("firstSellerSetup").hidden=false;
-  return;
+ const accessRef=doc(db,"sellerWorkspaceAccess",user.uid);
+ const access=await getDoc(accessRef);
+ if(!profileExists&&!access.exists()){
+  try{await setDoc(accessRef,{createdAt:serverTimestamp()});}
+  catch(error){if(!(await getDoc(accessRef)).exists())throw error;}
  }
+ if(stopWorkspace){stopWorkspace();stopWorkspace=null;}
+ $("sellerIntro").hidden=false;
  $("dashboard").hidden=false;
  $("sellerMain").classList.add("workspace-open");
  $("sellerForm").hidden=true;
  stopWorkspace=initSellerDashboard(db,user,{
-  hasSellerProfile:profileExists,
+  hasSellerProfile:true,
   signOut:()=>signOut(auth),
   resetPassword:()=>sendPasswordResetEmail(auth,user.email)
  });
@@ -42,24 +38,26 @@ async function loadDashboard(user){
 onAuthStateChanged(auth,async user=>{
  if(stopWorkspace){stopWorkspace();stopWorkspace=null;}
  $("sellerMain").classList.remove("workspace-open");
- $("sellerIntro").hidden=false;$("firstSellerSetup").hidden=true;
+ $("sellerIntro").hidden=false;
+ $("sellerLoadError").hidden=true;
  $("sellerMain").append($("sellerForm"));
  currentUser=user;$("loginPanel").hidden=true;$("sellerForm").hidden=true;$("dashboard").hidden=true;
  if(!user){$("loginPanel").hidden=false;say("Sign in with your existing Buyer account.");return;}
  try{
   await reload(user);await user.getIdToken(true);
-  if(!user.emailVerified){say("Verify your email in your Buyer account before posting.");return;}
+  if(!user.emailVerified){$("sellerLoadError").hidden=false;say("Verify your email in your Buyer account before opening the workspace.");return;}
   say("");await loadDashboard(user);
- }catch(error){say(error.message||"Could not load your seller details.");}
+ }catch(error){$("sellerLoadError").hidden=false;say("Could not open your seller workspace. Please retry.");}
 });
-$("startFirstProperty").onclick=()=>{
- $("firstSellerSetup").hidden=true;$("sellerForm").hidden=false;
- $("backToSeller").hidden=false;$("backToSeller").textContent="Back to seller setup";
- $("backToSeller").onclick=()=>{
-  $("sellerForm").hidden=true;$("firstSellerSetup").hidden=false;say("");
- };
+$("retrySeller").onclick=async()=>{
+ if(!currentUser)return;
+ $("retrySeller").disabled=true;
+ try{await reload(currentUser);await currentUser.getIdToken(true);if(!currentUser.emailVerified)throw new Error();
+  await loadDashboard(currentUser);$("sellerLoadError").hidden=true;say("");
+ }catch{say("Could not open your seller workspace. Please retry.");}
+ finally{$("retrySeller").disabled=false;}
 };
-$("firstSellerSignOut").onclick=()=>signOut(auth).catch(()=>say("Could not sign out. Please retry."));
+$("signOutSeller").onclick=()=>signOut(auth).catch(()=>say("Could not sign out. Please retry."));
 async function getPermit(user){
  const ref=doc(db,"sellerUploadPermits",user.uid),snap=await getDoc(ref);
  const data=snap.exists()?snap.data():null;
@@ -209,4 +207,5 @@ $("sellerForm").onsubmit=async e=>{
  }catch(error){say(error.message||"Submission failed. Please try again.");}
  finally{button.disabled=false;}
 };
+
 

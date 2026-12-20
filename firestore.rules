@@ -131,6 +131,22 @@ service cloud.firestore {
       allow list, update, delete: if false;
     }
 
+    // A verified account explicitly entering the seller workspace may use it
+    // before submitting a property. This record contains no profile details.
+    function hasSellerWorkspaceAccess() {
+      return isSignedIn() && request.auth.token.email_verified == true
+        && (exists(/databases/$(database)/documents/sellerProfiles/$(request.auth.uid))
+          || exists(/databases/$(database)/documents/sellerWorkspaceAccess/$(request.auth.uid)));
+    }
+    match /sellerWorkspaceAccess/{userId} {
+      allow get: if isSignedIn() && request.auth.uid == userId;
+      allow create: if isSignedIn() && request.auth.uid == userId
+        && request.auth.token.email_verified == true
+        && request.resource.data.keys().hasOnly(["createdAt"])
+        && request.resource.data.createdAt == request.time;
+      allow list, update, delete: if false;
+    }
+
     // Separate projection keeps buyer identities and contact details out of seller access.
     function validSellerDemandCard(demandId) {
       let d = request.resource.data;
@@ -146,8 +162,7 @@ service cloud.firestore {
         && d.status == source.status && d.createdAt == source.createdAt;
     }
     match /sellerDemandCards/{demandId} {
-      allow read: if isAdmin() || (isSignedIn() && request.auth.token.email_verified == true
-        && exists(/databases/$(database)/documents/sellerProfiles/$(request.auth.uid)));
+      allow read: if isAdmin() || hasSellerWorkspaceAccess();
       allow create: if validSellerDemandCard(demandId)
         && (isAdmin() || (isSignedIn() && request.auth.token.email_verified == true
           && getAfter(/databases/$(database)/documents/marketDemands/$(demandId)).data.creatorUid == request.auth.uid));
@@ -1046,7 +1061,7 @@ service cloud.firestore {
 
         function isSellerWorkspaceOwner(userId) {
       return isSignedIn() && request.auth.uid == userId && request.auth.token.email_verified == true
-        && exists(/databases/$(database)/documents/sellerProfiles/$(userId));
+        && hasSellerWorkspaceAccess();
     }
     function validSellerWorkspaceItem(userId) {
       let d = request.resource.data;
@@ -1091,4 +1106,5 @@ service cloud.firestore {
     }
   }
 }
+
 

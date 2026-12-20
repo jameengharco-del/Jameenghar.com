@@ -10,7 +10,7 @@ export function generateBuyerPassword(random = globalThis.crypto) {
 }
 
 let nextId = 0;
-export function mountPasswordControls(input, {generate = false} = {}) {
+export function mountPasswordControls(input, {generate = false, compact = false} = {}) {
   if (!input.id) input.id = "buyer-password-" + (++nextId);
   const label = input.previousElementSibling;
   if (label?.tagName === "LABEL") label.htmlFor = input.id;
@@ -30,10 +30,13 @@ export function mountPasswordControls(input, {generate = false} = {}) {
   const row = document.createElement("div"); row.className = "buyer-password-row";
   input.replaceWith(row); row.append(input);
   const toggle = document.createElement("button"); toggle.type = "button"; toggle.textContent = "Show password";
+  const eye = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
+  if (compact) { toggle.innerHTML = eye; toggle.classList.add("compact-password-toggle"); toggle.setAttribute("aria-label","Show password"); toggle.title="Show password"; }
   toggle.setAttribute("aria-controls", input.id); toggle.setAttribute("aria-pressed", "false"); row.append(toggle);
   function reveal(show) {
     input.type = show ? "text" : "password";
-    toggle.textContent = show ? "Hide password" : "Show password";
+    if (compact) { toggle.innerHTML=eye; toggle.setAttribute("aria-label",show?"Hide password":"Show password"); toggle.title=show?"Hide password":"Show password"; }
+    else toggle.textContent = show ? "Hide password" : "Show password";
     toggle.setAttribute("aria-pressed", String(show));
   }
   toggle.onclick = () => reveal(input.type === "password");
@@ -69,3 +72,4 @@ export function mountPasswordControls(input, {generate = false} = {}) {
   setGenerateAllowed(generate);
   return {setGenerateAllowed};
 }
+
