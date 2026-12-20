@@ -1,4 +1,4 @@
-import {initSellerDashboard} from "./seller-dashboard.js?v=3";
+import {initSellerDashboard} from "./seller-dashboard.js?v=4";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,reload,signOut,sendPasswordResetEmail} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
 import {getFirestore,doc,collection,getDoc,getDocs,query,where,setDoc,writeBatch,serverTimestamp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
@@ -19,14 +19,11 @@ $("loginForm").onsubmit=async e=>{
 async function loadDashboard(user){
  const profile=await getDoc(doc(db,"sellerProfiles",user.uid));profileExists=profile.exists();
  if(stopWorkspace){stopWorkspace();stopWorkspace=null;}
- $("dashboard").hidden=!profileExists;
- $("sellerMain").classList.toggle("workspace-open",profileExists);
- if(!profileExists){
-  $("sellerMain").append($("sellerForm"));$("sellerForm").hidden=false;
-  $("backToSeller").hidden=true;$("heading").textContent="Post your first property";return;
- }
+ $("dashboard").hidden=false;
+ $("sellerMain").classList.add("workspace-open");
  $("sellerForm").hidden=true;
  stopWorkspace=initSellerDashboard(db,user,{
+  hasSellerProfile:profileExists,
   signOut:()=>signOut(auth),
   resetPassword:()=>sendPasswordResetEmail(auth,user.email)
  });
