@@ -88,3 +88,20 @@ body.universe-mode #ownerCard,body.universe-mode #approvedCard{display:none!impo
 .demand-map-dialog::backdrop{background:#102b2380}.demand-map-dialog-head{display:flex;justify-content:space-between;align-items:center;font:700 18px Arial,sans-serif;padding:2px 2px 12px}
 .demand-map-dialog .demand-map{height:min(65vh,540px)!important;min-height:220px}
 .demand-map:focus-visible{outline:3px solid #ff731c;outline-offset:2px}
+
+
+/* Nearby search and privacy guidance */
+.visitor-dimensions[hidden]{display:none!important}
+.visitor-dimensions{display:grid;gap:7px;padding:9px;background:#f4f8f4;border:1px solid #d9e7db;border-radius:10px}
+.visitor-google-link{font-size:12px;font-weight:650;color:#08683e;text-decoration:underline}
+.demand-dialog .demand-map{height:245px;border:1px solid #c9d9cd;border-radius:13px;box-shadow:0 3px 12px #1b49201a}
+.demand-dialog .email-check-highlight,.email-check-highlight{color:#a44200!important;background:#fff0df;border-left:4px solid #ef761b;border-radius:7px;padding:8px 11px;font-weight:750}
+.demand-dialog .demand-consent{color:#53665a;font-size:12px;line-height:1.45}
+.buyer-password-row.compact-pair{display:flex;align-items:stretch;gap:6px}
+.compact-pair input{flex:1;min-width:0}
+.compact-pair button{background:#f1f8f3;border:1px solid #b9c8be;border-radius:8px;color:#064d2b;padding:0 10px;cursor:pointer}
+@media(max-width:450px){.demand-dialog .demand-map{height:220px}}
+.visitor-pin-import{font-size:12px;color:#315542}.visitor-pin-import summary{cursor:pointer;font-weight:650}
+.visitor-pin-import button{margin-top:5px;border:1px solid #c4d7c8;border-radius:8px;background:#edf6ef;color:#08683e;padding:5px 9px;cursor:pointer}
+.activity-count{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;border-radius:12px;background:#fff0df;color:#a44200;font-size:11px;font-weight:750}
+.activity-count[hidden]{display:none!important}

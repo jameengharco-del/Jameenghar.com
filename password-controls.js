@@ -73,3 +73,18 @@ export function mountPasswordControls(input, {generate = false, compact = false}
   return {setGenerateAllowed};
 }
 
+
+
+export function mountPasswordPair(first, second) {
+  if (!first.id) first.id="buyer-password-"+(++nextId);
+  if (!second.id) second.id="buyer-password-"+(++nextId);
+  if(first.previousElementSibling?.tagName==="LABEL")first.previousElementSibling.htmlFor=first.id;
+  if(second.previousElementSibling?.tagName==="LABEL")second.previousElementSibling.htmlFor=second.id;
+  const row=document.createElement("div");row.className="buyer-password-row compact-pair";
+  first.replaceWith(row);row.append(first);
+  const toggle=document.createElement("button");toggle.type="button";toggle.className="compact-password-toggle";
+  toggle.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
+  toggle.setAttribute("aria-controls",first.id+" "+second.id);
+  function reveal(show){first.type=second.type=show?"text":"password";toggle.setAttribute("aria-pressed",String(show));toggle.setAttribute("aria-label",show?"Hide both passwords":"Show both passwords");toggle.title=show?"Hide passwords":"Show passwords";}
+  toggle.onclick=()=>reveal(first.type==="password");row.append(toggle);reveal(false);
+}

@@ -96,7 +96,7 @@ export function createDemandMap(root, {cell = null, readOnly = false, precise = 
       marker.style.left = (mx - left) + "px"; marker.style.top = (my - top) + "px";
     }
   }
-  function changeZoom(delta) { zoom = clamp(zoom + delta, 3, 17); render(); }
+  function changeZoom(delta) { zoom = clamp(zoom + delta, 3, 19); render(); }
   function pointAt(x, y) {
     const rect = root.getBoundingClientRect(), [cx, cy] = toWorld(...center, zoom);
     return fromWorld(cx + x - rect.left - rect.width / 2, cy + y - rect.top - rect.height / 2, zoom);
@@ -106,8 +106,18 @@ export function createDemandMap(root, {cell = null, readOnly = false, precise = 
   const separation = () => {
     const [a,b] = [...pointers.values()]; return Math.hypot(a[0]-b[0], a[1]-b[1]);
   };
+  root.addEventListener("wheel", e => {
+    if (document.activeElement !== root && !e.ctrlKey) return;
+    e.preventDefault();
+    const next = clamp(zoom + (e.deltaY < 0 ? 1 : -1), 3, 19);
+    if(next===zoom)return;
+    const rect=root.getBoundingClientRect(), dx=e.clientX-rect.left-rect.width/2, dy=e.clientY-rect.top-rect.height/2;
+    const [wx,wy]=toWorld(...center,zoom), scale=2**(next-zoom);
+    center=fromWorld((wx+dx)*scale-dx,(wy+dy)*scale-dy,next);zoom=next;render();
+  }, {passive:false,signal:events.signal});
   root.addEventListener("pointerdown", e => {
     if (e.target.closest("button,a")) return;
+    root.focus({preventScroll:true});
     pointers.set(e.pointerId, [e.clientX, e.clientY]);
     root.setPointerCapture(e.pointerId);
     if (pointers.size === 2) { pinch = {distance: separation(), zoom}; drag = null; return; }
@@ -126,7 +136,7 @@ export function createDemandMap(root, {cell = null, readOnly = false, precise = 
   root.addEventListener("pointermove", e => {
     if (pointers.has(e.pointerId)) pointers.set(e.pointerId, [e.clientX, e.clientY]);
     if (pinch && pointers.size >= 2 && pinch.distance > 0) {
-      zoom = clamp(Math.round(pinch.zoom + Math.log2(separation() / pinch.distance)), 3, 17); render(); return;
+      zoom = clamp(Math.round(pinch.zoom + Math.log2(separation() / pinch.distance)), 3, 19); render(); return;
     }
     if (!drag) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
@@ -158,12 +168,13 @@ export function createDemandMap(root, {cell = null, readOnly = false, precise = 
   const observer = new ResizeObserver(render); observer.observe(root); render();
   return {
     select(next) { selected = [next.latCell / 100, next.lngCell / 100]; center = [...selected]; zoom = 12; publish(); render(); },
-    focusArea(lat, lng, nextZoom = 14) { selected = [lat, lng]; center = [...selected]; zoom = clamp(nextZoom, 3, 17); publish(); render(); },
+    focusArea(lat, lng, nextZoom = 14) { selected = [lat, lng]; center = [...selected]; zoom = clamp(nextZoom, 3, 19); publish(); render(); },
     clearSelection() { selected = null; onSelect(null); render(); },
-    moveTo(lat, lng, nextZoom = 10) { selected = null; center = [lat, lng]; zoom = clamp(nextZoom, 3, 17); onSelect(null); render(); },
+    moveTo(lat, lng, nextZoom = 10) { selected = null; center = [lat, lng]; zoom = clamp(nextZoom, 3, 19); onSelect(null); render(); },
     refresh: render,
     destroy() { if(dialog)dialog.close(); events.abort(); observer.disconnect(); images.clear(); root.replaceChildren(); }
   };
 }
+
 
 

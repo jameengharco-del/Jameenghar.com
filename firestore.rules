@@ -7,7 +7,7 @@ service cloud.firestore {
     function validDemand(d) {
       return d.keys().hasOnly([
           "creatorUid", "creatorName", "verification", "source", "status",
-          "purpose", "propertyType", "size", "sizeUnit", "budget",
+          "purpose", "propertyType", "size", "sizeUnit", "budget", "plotLength", "plotWidth", "dimensionUnit",
           "locationLabel", "latCell", "lngCell", "createdAt"
         ])
         && d.keys().hasAll([
@@ -23,6 +23,11 @@ service cloud.firestore {
         && d.propertyType in ["Flat", "House", "Plot", "Villa", "Commercial", "Other"]
         && d.size is number && d.size > 0 && d.size <= 100000000
         && d.sizeUnit in ["sq ft", "sq yd", "gaj", "acre"]
+        && (!d.keys().hasAny(["plotLength","plotWidth","dimensionUnit"])
+          || (d.propertyType == "Plot" && d.keys().hasAll(["plotLength","plotWidth","dimensionUnit"])
+            && d.plotLength is number && d.plotLength >= 0.01 && d.plotLength <= 100000
+            && d.plotWidth is number && d.plotWidth >= 0.01 && d.plotWidth <= 100000
+            && d.dimensionUnit in ["ft","m","yd"]))
         && d.budget is int && d.budget > 0 && d.budget <= 1000000000000
         && d.locationLabel is string && d.locationLabel.size() >= 2 && d.locationLabel.size() <= 60
         && !d.locationLabel.matches(".*@.*") && !d.locationLabel.matches(".*[0-9]{7,}.*")
@@ -216,12 +221,16 @@ service cloud.firestore {
       let d = request.resource.data;
       let source = getAfter(/databases/$(database)/documents/marketDemands/$(demandId)).data;
       return d.keys().hasOnly(["purpose","propertyType","size","sizeUnit","budget","locationLabel",
-          "latCell","lngCell","verification","source","status","createdAt"])
+          "latCell","lngCell","verification","source","status","createdAt","plotLength","plotWidth","dimensionUnit"])
         && source.status == "open" && source.purpose in ["Buy","Rent"]
         && source.verification == "email"
         && d.purpose == source.purpose && d.propertyType == source.propertyType
         && d.size == source.size && d.sizeUnit == source.sizeUnit && d.budget == source.budget
         && d.locationLabel == source.locationLabel && d.latCell == source.latCell && d.lngCell == source.lngCell
+        && (source.keys().hasAny(["plotLength","plotWidth","dimensionUnit"])
+          ? d.keys().hasAll(["plotLength","plotWidth","dimensionUnit"])
+            && d.plotLength == source.plotLength && d.plotWidth == source.plotWidth && d.dimensionUnit == source.dimensionUnit
+          : !d.keys().hasAny(["plotLength","plotWidth","dimensionUnit"]))
         && d.verification == source.verification && d.source == source.source
         && d.status == source.status && d.createdAt == source.createdAt;
     }
@@ -247,6 +256,71 @@ service cloud.firestore {
         && ((request.resource.data.source == "visitor" && matchesVisitorDraft(demandId))
           || (request.resource.data.source == "crm" && matchesCRMLead(demandId)));
       allow update, delete: if isAdmin();
+    }
+
+
+    // Private notification when a verified seller also submits a buyer demand.
+    match /sellerBuyerEvents/{demandId} {
+      allow read, delete: if isAdmin();
+      allow create: if hasSellerWorkspaceAccess()
+        && request.resource.data.keys().hasOnly(["sellerUid","demandId","createdAt"])
+        && request.resource.data.sellerUid == request.auth.uid
+        && request.resource.data.demandId == demandId
+        && request.resource.data.createdAt == request.time
+        && getAfter(/databases/$(database)/documents/marketDemands/$(demandId)).data.creatorUid == request.auth.uid;
+      allow update: if false;
+    }
+    function conversationBuyer(id) {
+      return get(/databases/$(database)/documents/marketDemands/$(id)).data.creatorUid;
+    }
+    function chatParticipant(c) {
+      return isSignedIn() && request.auth.token.email_verified == true
+        && (c.sellerUid == request.auth.uid || conversationBuyer(c.demandId) == request.auth.uid);
+    }
+    function chatOpen(c) {
+      return !exists(/databases/$(database)/documents/communicationBlocks/$(c.sellerUid))
+        && !exists(/databases/$(database)/documents/communicationBlocks/$(conversationBuyer(c.demandId)));
+    }
+    function safeChatText(t) {
+      return t is string && t.size() > 0 && t.size() <= 1000
+        && !t.matches("(?s).*[@].*")
+        && !t.matches("(?i)(?s).*(https?:|www[.]|[a-z0-9-]+[.](com|in|net|org|me|co|io|app)).*")
+        && !t.matches("(?s).*([0-9][ .()+-]*){7,}.*")
+        && !t.matches("(?i)(?s).*(whatsapp|telegram|instagram|signal)[ ]*(id|number|no[.]?|handle|:).*");
+    }
+    match /communicationBlocks/{uid} {
+      allow get: if isSignedIn() && request.auth.uid == uid;
+      allow create: if isSignedIn() && request.auth.token.email_verified == true && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(["reason","createdAt"])
+        && request.resource.data.reason == "contact_sharing_attempt"
+        && request.resource.data.createdAt == request.time;
+      allow delete: if isAdmin();
+      allow list, update: if false;
+    }
+    match /marketConversations/{id} {
+      allow read: if chatParticipant(resource.data);
+      allow create: if hasSellerWorkspaceAccess()
+        && request.resource.data.keys().hasOnly(["demandId","sellerUid","createdAt"])
+        && request.resource.data.sellerUid == request.auth.uid
+        && request.resource.data.demandId is string
+        && id == request.resource.data.demandId + "_" + request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && exists(/databases/$(database)/documents/sellerDemandCards/$(request.resource.data.demandId))
+        && get(/databases/$(database)/documents/sellerDemandCards/$(request.resource.data.demandId)).data.status == "open"
+        && conversationBuyer(request.resource.data.demandId) != request.auth.uid
+        && chatOpen(request.resource.data);
+      allow update, delete: if false;
+      match /messages/{messageId} {
+        function parentChat() {
+          return get(/databases/$(database)/documents/marketConversations/$(id)).data;
+        }
+        allow read: if chatParticipant(parentChat());
+        allow create: if chatParticipant(parentChat()) && chatOpen(parentChat())
+          && request.resource.data.keys().hasOnly(["senderUid","text","createdAt"])
+          && request.resource.data.senderUid == request.auth.uid
+          && request.resource.data.createdAt == request.time && safeChatText(request.resource.data.text);
+        allow update, delete: if false;
+      }
     }
 
     function isAdmin() {
@@ -1177,6 +1251,7 @@ service cloud.firestore {
     }
   }
 }
+
 
 
 

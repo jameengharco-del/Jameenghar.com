@@ -1,8 +1,9 @@
+import {openConversation,mountMarketChat} from "./market-chat.js?v=1";
 import {sellerDemandCard} from "./seller-demand-card-data.js";
 import {dimensionText} from "./property-dimensions.js?v=1";
 import {mountSellerAlertPreferences} from "./seller-alert-preferences.js?v=2";
 import {collection,doc,getDoc,getDocs,query,where,orderBy,limit,startAfter,onSnapshot,setDoc,updateDoc,deleteDoc,writeBatch,serverTimestamp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
-import {createDemandMap} from "./demand-map.js?v=location-2";
+import {createDemandMap} from "./demand-map.js?v=seven-1";
 import {matchBuyerListing} from "./smart-match-core.js";
 
 const paths={
@@ -26,7 +27,7 @@ function safeImage(url){try{const u=new URL(url);return u.protocol==="https:"&&u
 const groups=[
  ["Overview",[["leads","Leads Universe","leads"],["workspace","My Working Planet","planet"]]],
  ["Properties",[["properties","My Properties","home"],["post","Post Property","plus"]]],
- ["Activity",[["enquiries","Enquiries","message"],["matches","Smart Matches","target"],["visits","Site Visits","calendar"]]],
+ ["Activity",[["chat","Conversations","message"],["buyerForm","Share buying requirement","target"],["enquiries","Enquiries","message"],["matches","Smart Matches","target"],["visits","Site Visits","calendar"]]],
  ["Insights",[["analytics","Analytics","chart"],["videos","Social Videos","video"],["settings","Settings","settings"]]]
 ];
 const titles=Object.fromEntries(groups.flatMap(([,rows])=>rows.map(([id,label])=>[id,label])));
@@ -41,6 +42,7 @@ function matchFor(d,p){return p.status==="active"?matchBuyerListing(d,propertyLi
 export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProfile=true}={}){
  const $=id=>document.getElementById(id), root=$("sellerView"), shell=$("dashboard"), form=$("sellerForm"), mount=$("sellerPostMount");
  const state={view:"leads",leads:[],properties:[],items:[],social:{},selected:null,filter:"",purpose:"All",type:"All",period:"recent",loading:true,errors:{},matchLead:null};
+ let stopChat=null,chatId=null;
  let map=null,alive=true,stopLeads=null,stopItems=null,formOpen=false;
  let alertPrefs=null,seenInitialLeads=false;
  const alertDetails=node("details","panel"),alertSummary=node("summary","","Notification preferences");alertDetails.append(alertSummary);
@@ -64,7 +66,9 @@ export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProf
  $("backToSeller").hidden=false;$("backToSeller").textContent="Back to My Working Planet";$("backToSeller").onclick=()=>go("workspace");
  function clearMap(){if(map){map.destroy();map=null;}}
  function go(view){
+  if(view==="buyerForm"){location.assign("/?startBuyer=1");return;}
   if(!titles[view])view="leads";
+  stopChat?.();stopChat=null;
   state.view=view;formOpen=view==="post";menu(false);clearMap();
   postButton.hidden=view==="leads";
   for(const b of nav.querySelectorAll("[data-view]")){if(b.dataset.view===view)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");}
@@ -154,7 +158,12 @@ export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProf
     const card=node("article","lead-card"+(d.id===chosen.id?" selected":""));card.dataset.id=d.id;
     const ic=node("div","tile-icon");ic.innerHTML=icon("pin");const body=node("div");
     body.append(node("h3","",d.purpose+" · "+d.propertyType),node("p","",d.size+" "+d.sizeUnit+" · "+money(d.budget)),node("p","",d.locationLabel));
-    const badges=node("div","card-actions");badges.append(badge("Email verified"),button("View map",()=>select(d)),button("Check matches",()=>{state.matchLead=d.id;go("matches");}));
+    const badges=node("div","card-actions");badges.append(badge("Email verified"),button("View map",()=>select(d)),button("Check matches",()=>{state.matchLead=d.id;go("matches");}),button("Message buyer",async()=>{
+     const b=card.querySelector("[data-chat-start]");if(b)b.disabled=true;
+     try{chatId=await openConversation(db,user,d);go("chat");}catch{alert("Could not open the conversation. Please retry.");}finally{if(b)b.disabled=false;}
+    }));
+    badges.lastElementChild.dataset.chatStart="1";
+    if(d.plotLength&&d.plotWidth)body.append(node("p","",d.plotLength+" × "+d.plotWidth+" "+d.dimensionUnit));
     body.append(badges,node("p","hint",dateText(d.createdAt)));card.append(ic,body);list.append(card);
    }
    drawMap(right,chosen);
@@ -249,7 +258,8 @@ export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProf
  function render(){
   if(!alive||state.view==="post")return;
   clearMap();root.replaceChildren();
-  if(state.view==="leads")renderLeads();else if(state.view==="workspace")renderWorkspace();else if(state.view==="properties")renderProperties();
+  if(state.view==="chat"){stopChat?.();stopChat=mountMarketChat(root,db,user,"seller",{initialId:chatId});chatId=null;}
+  else if(state.view==="leads")renderLeads();else if(state.view==="workspace")renderWorkspace();else if(state.view==="properties")renderProperties();
   else if(state.view==="matches")renderMatches();else if(state.view==="enquiries"||state.view==="visits")renderTracker(state.view==="visits"?"visit":"enquiry");
   else if(state.view==="analytics")renderAnalytics();else if(state.view==="videos")renderVideos();else if(state.view==="settings")renderSettings();
  }
@@ -277,7 +287,8 @@ export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProf
   if(["workspace","analytics"].includes(state.view)||(["enquiries","visits"].includes(state.view)&&!formOpen))render();
  },()=>{state.errors.items=true;if(!formOpen&&["enquiries","visits"].includes(state.view))render();});
  go("leads");if(hasSellerProfile)loadProperties();else state.loading=false;
- return ()=>{alive=false;clearMap();stopLeads?.();stopItems?.();document.removeEventListener("keydown",escape);actions.before(chip);actions.remove();};
+ return ()=>{alive=false;stopChat?.();clearMap();stopLeads?.();stopItems?.();document.removeEventListener("keydown",escape);actions.before(chip);actions.remove();};
 }
+
 
 

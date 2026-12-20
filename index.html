@@ -66,7 +66,7 @@
     }
 
   </style>
-<link rel="stylesheet" href="demand.css?v=location-2">
+<link rel="stylesheet" href="demand.css?v=seven-1">
 <style>
 .property-area-map .demand-map{height:220px;margin-top:8px}
 .property-area-radius{position:absolute;z-index:2;transform:translate(-50%,-50%);border:2px solid #f06416;background:#ff741e30;border-radius:50%;pointer-events:none}
@@ -441,8 +441,8 @@ $("#closeBuyerEnquiry").addEventListener("click",closeBuyerModal);$("#buyerEnqui
 $("#buyerEnquiryForm").addEventListener("submit",async e=>{e.preventDefault();const button=$("#buyerSubmit");button.disabled=true;button.textContent="Submitting...";try{await saveWebsiteLead({customerName:$("#buyerName").value,phone:$("#buyerPhone").value,email:$("#buyerEmail").value,enquiryType:"buyer",propertyTitle:selectedBuyerProperty?.title||"",propertyLocation:selectedBuyerProperty?.location||"",message:$("#buyerMessage").value||"Interested in this property."});e.target.reset();closeBuyerModal();alert("Thank you. Your property enquiry has been submitted successfully.");}catch(error){$("#buyerEnquiryMessage").textContent="Could not submit: "+error.message;}finally{button.disabled=false;button.textContent="Submit Enquiry";}});
 $("#homeLoanForm").addEventListener("submit",async e=>{e.preventDefault();const form=e.target;const button=form.querySelector('button[type="submit"]');const data=new FormData(form);button.disabled=true;button.textContent="Submitting...";$("#homeLoanMessage").textContent="Submitting your enquiry...";try{await saveWebsiteLead({customerName:String(data.get("name")||""),phone:String(data.get("mobile")||""),enquiryType:"home-loan",propertyLocation:String(data.get("city")||""),employmentType:String(data.get("employment")||""),message:"Home loan assistance requested."});form.reset();$("#homeLoanMessage").textContent="Thank you. Your home loan enquiry has been submitted.";}catch(error){$("#homeLoanMessage").textContent="Could not submit: "+error.message;}finally{button.disabled=false;button.textContent="Request Home Loan Assistance";}});
 $("#year").textContent=new Date().getFullYear();renderListings();loadPublishedProperties();
-if (!buyerMode) import("./visitor-demand.js?v=buyer-9").then(m=>{m.initVisitorDemand(firebaseConfig);if(new URLSearchParams(location.search).get("startBuyer")==="1") document.querySelector("[data-open-demand]")?.click();}).catch(error=>console.error("Requirement form unavailable",error));
-import("./buyer-dashboard.js?v=buyer-4").then(m=>m.initBuyerDashboard(firebaseConfig, {
+if (!buyerMode) import("./visitor-demand.js?v=seven-1").then(m=>{m.initVisitorDemand(firebaseConfig);if(new URLSearchParams(location.search).get("startBuyer")==="1") document.querySelector("[data-open-demand]")?.click();}).catch(error=>console.error("Requirement form unavailable",error));
+import("./buyer-dashboard.js?v=seven-1").then(m=>m.initBuyerDashboard(firebaseConfig, {
  buyerMode, getListings, listingsLoaded:()=>listingsLoaded&&!listingsFailed, listingsFailed:()=>listingsFailed,
  changeView:(planet,matches,reset=true)=>{buyerSavedOnly=false;buyerMatches=planet?matches:null;if(!reset){renderListings();return;}mode="All";activeFilter="All";
  $("#city").value="";$("#kind").selectedIndex=0;$("#budget").selectedIndex=0;
@@ -458,6 +458,7 @@ $("#buyerRetry").onclick=()=>loadPublishedProperties();
 </script>
 </body>
 </html>
+
 
 
 
