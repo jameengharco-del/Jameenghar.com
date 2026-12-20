@@ -54,7 +54,7 @@ export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProf
  const actions=node("div","top-actions");const chip=shell.querySelector(".account-chip");chip.before(actions);const postButton=button("Post Property",()=>go("post"),"primary-post");actions.append(postButton,alertButton,chip);
  $("sellerAvatar").textContent=(user.displayName||user.email||"S")[0].toUpperCase();
  mount.append(form);form.hidden=true;
- $("backToSeller").hidden=false;$("backToSeller").onclick=()=>go("workspace");
+ $("backToSeller").hidden=false;$("backToSeller").textContent="Back to My Working Planet";$("backToSeller").onclick=()=>go("workspace");
  function clearMap(){if(map){map.destroy();map=null;}}
  function go(view){
   if(!titles[view])view="leads";
