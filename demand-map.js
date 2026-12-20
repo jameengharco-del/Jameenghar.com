@@ -17,7 +17,7 @@ export function fromWorld(x, y, zoom) {
 export function approximateCell(lat, lng) {
   return {latCell: Math.round(clamp(lat, -85, 85) * 100), lngCell: Math.round(clamp(lng, -180, 180) * 100)};
 }
-export function createDemandMap(root, {cell = null, readOnly = false, initialZoom = 5, onSelect = () => {}} = {}) {
+export function createDemandMap(root, {cell = null, readOnly = false, precise = false, radiusMeters = 0, initialZoom = 5, onSelect = () => {}} = {}) {
   root.classList.add("demand-map");
   root.tabIndex = 0; root.setAttribute("role", "region");
   root.setAttribute("aria-label", "Location map. Use arrow keys to pan, plus or minus to zoom, and Enter to select the centre.");
@@ -25,6 +25,7 @@ export function createDemandMap(root, {cell = null, readOnly = false, initialZoo
   const tiles = document.createElement("div"); tiles.className = "demand-map-tiles";
   const marker = document.createElement("div"); marker.className = "demand-map-marker";
   marker.innerHTML = `<svg viewBox="0 0 32 40" width="30" height="38" aria-hidden="true"><path d="M16 1C7.7 1 2 7.2 2 15c0 10 14 23 14 23s14-13 14-23C30 7.2 24.3 1 16 1Z" fill="#087b51" stroke="white" stroke-width="2"/><circle cx="16" cy="15" r="5" fill="white"/></svg>`;
+  const radius = document.createElement("div"); radius.className = "property-area-radius"; radius.hidden = true;
   const controls = document.createElement("div"); controls.className = "demand-map-controls";
   const plus = document.createElement("button"), minus = document.createElement("button");
   plus.type = minus.type = "button"; plus.textContent = "+"; minus.textContent = "−";
@@ -33,7 +34,7 @@ export function createDemandMap(root, {cell = null, readOnly = false, initialZoo
   const credit = document.createElement("a"); credit.className = "demand-map-credit";
   credit.href = "https://www.openstreetmap.org/copyright"; credit.target = "_blank"; credit.rel = "noopener";
   credit.textContent = "© OpenStreetMap contributors";
-  root.append(tiles, marker, controls, credit);
+  root.append(tiles, radius, marker, controls, credit);
   // The visible pin may move freely. Only the rounded area is sent to onSelect.
   let selected = cell ? [cell.latCell / 100, cell.lngCell / 100] : null;
   let center = selected ? [...selected] : [26.9124, 75.7873];
@@ -59,7 +60,14 @@ export function createDemandMap(root, {cell = null, readOnly = false, initialZoo
       }
     }
     for (const [key, img] of images) if (!used.has(key)) { img.remove(); images.delete(key); }
-    marker.hidden = !selected;
+    marker.hidden = !selected || radiusMeters > 0;
+    radius.hidden = !selected || !radiusMeters;
+    if (selected && radiusMeters) {
+      const [rx, ry] = toWorld(...selected, zoom);
+      const metersPerPixel = 156543.03392 * Math.cos(selected[0] * Math.PI / 180) / 2 ** zoom;
+      const diameter = 2 * radiusMeters / metersPerPixel;
+      Object.assign(radius.style, {left:(rx-left)+"px",top:(ry-top)+"px",width:diameter+"px",height:diameter+"px"});
+    }
     if (selected) {
       let [mx, my] = toWorld(...selected, zoom);
       const size = TILE * count;
@@ -73,7 +81,7 @@ export function createDemandMap(root, {cell = null, readOnly = false, initialZoo
     const rect = root.getBoundingClientRect(), [cx, cy] = toWorld(...center, zoom);
     return fromWorld(cx + x - rect.left - rect.width / 2, cy + y - rect.top - rect.height / 2, zoom);
   }
-  function publish() { if (selected && !readOnly) onSelect(approximateCell(...selected)); }
+  function publish() { if (selected && !readOnly) onSelect(precise ? {lat:selected[0],lng:selected[1]} : approximateCell(...selected)); }
   plus.onclick = () => changeZoom(1); minus.onclick = () => changeZoom(-1);
   const separation = () => {
     const [a,b] = [...pointers.values()]; return Math.hypot(a[0]-b[0], a[1]-b[1]);
@@ -137,3 +145,4 @@ export function createDemandMap(root, {cell = null, readOnly = false, initialZoo
     destroy() { events.abort(); observer.disconnect(); images.clear(); root.replaceChildren(); }
   };
 }
+
