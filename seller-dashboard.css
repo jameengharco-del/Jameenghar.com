@@ -123,3 +123,9 @@ button:not(.side-link):not(.outline):not(.secondary):not(.danger):not(.shortcut)
 #loginForm .compact-password-toggle[aria-pressed="true"]{background:#fff0e5!important;color:#a83b00!important}
 #loginForm .buyer-password-note:empty{display:none}
 #sellerLoadError .card-actions{margin-top:14px}
+
+
+#forgotPassword{margin-top:8px;padding:7px 10px;font-size:13px}
+#sellerLocationMap .demand-map{height:300px;margin-top:8px}
+.property-area-radius{position:absolute;z-index:2;transform:translate(-50%,-50%);border:2px solid #f06416;background:#ff741e30;border-radius:50%;pointer-events:none}
+.property-area-radius[hidden]{display:none}
