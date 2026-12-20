@@ -1,0 +1,54 @@
+import fs from "node:fs";
+import {initializeTestEnvironment,assertSucceeds,assertFails} from "@firebase/rules-unit-testing";
+import {doc,collection,setDoc,getDoc,getDocs,query,where,writeBatch,serverTimestamp,deleteDoc} from "firebase/firestore";
+const env=await initializeTestEnvironment({projectId:"demo-jameenghar",firestore:{host:"127.0.0.1",port:8080,rules:fs.readFileSync("firestore.rules","utf8")}});
+const dbFor=(uid,verified=true)=>env.authenticatedContext(uid,{email_verified:verified,email:uid+"@example.com"}).firestore();
+const buyer=dbFor("buyer"),seller=dbFor("seller"),outsider=dbFor("outsider"),admin=dbFor("P46WrdzpVWVHVC4t6vqIOYcZfxC3");
+const id="abcdefghijklmnopqrst",thread=id+"_seller";
+const demand={creatorUid:"buyer",creatorName:"Test Buyer",verification:"email",source:"visitor",status:"open",purpose:"Buy",propertyType:"Plot",size:1200,sizeUnit:"sq ft",budget:5000000,locationLabel:"Sanganer, Jaipur",latCell:2682,lngCell:7578,plotLength:40,plotWidth:30,dimensionUnit:"ft"};
+const card={purpose:"Buy",propertyType:"Plot",size:1200,sizeUnit:"sq ft",budget:5000000,locationLabel:"Sanganer, Jaipur",latCell:2682,lngCell:7578,verification:"email",source:"visitor",status:"open",plotLength:40,plotWidth:30,dimensionUnit:"ft",createdAt:serverTimestamp()};
+try{
+ await env.clearFirestore();
+ await assertSucceeds(setDoc(doc(seller,"sellerWorkspaceAccess","seller"),{createdAt:serverTimestamp()}));
+ await assertSucceeds(setDoc(doc(buyer,"visitorDemandDrafts","buyer"),{demandId:id,demand}));
+ const batch=writeBatch(buyer);
+ batch.set(doc(buyer,"marketDemands",id),{...demand,createdAt:serverTimestamp()});
+ batch.set(doc(buyer,"sellerDemandCards",id),card);
+ batch.delete(doc(buyer,"visitorDemandDrafts","buyer"));
+ await assertSucceeds(batch.commit());
+ await assertFails(getDoc(doc(seller,"marketDemands",id)));
+ await assertSucceeds(getDoc(doc(seller,"sellerDemandCards",id)));
+ const threadData={demandId:id,sellerUid:"seller",createdAt:serverTimestamp()};
+ await assertFails(setDoc(doc(outsider,"marketConversations",id+"_outsider"),{...threadData,sellerUid:"outsider"}));
+ await assertSucceeds(setDoc(doc(seller,"marketConversations",thread),threadData));
+ await assertSucceeds(getDoc(doc(buyer,"marketConversations",thread)));
+ await assertSucceeds(getDocs(query(collection(buyer,"marketConversations"),where("demandId","==",id))));
+ await assertSucceeds(getDocs(query(collection(seller,"marketConversations"),where("sellerUid","==","seller"))));
+ await assertFails(getDoc(doc(outsider,"marketConversations",thread)));
+ await assertFails(getDocs(collection(outsider,"marketConversations")));
+ const message=(uid,text)=>({senderUid:uid,text,createdAt:serverTimestamp()});
+ const msg=(db,id)=>doc(db,"marketConversations",thread,"messages",id);
+ await assertSucceeds(setDoc(msg(seller,"ok"),message("seller","I have a suitable plot nearby.")));
+ await assertSucceeds(setDoc(msg(buyer,"reply"),message("buyer","What is the frontage?")));
+ await assertFails(setDoc(msg(outsider,"bad"),message("outsider","Hello")));
+ for(const [i,t] of ["call 9873813961","98 73 81 39 61","a@example.com","https://example.com","WhatsApp number: hello"].entries())
+  await assertFails(setDoc(msg(seller,"unsafe"+i),message("seller",t)));
+ await assertSucceeds(setDoc(doc(seller,"communicationBlocks","seller"),{reason:"contact_sharing_attempt",createdAt:serverTimestamp()}));
+ await assertFails(getDoc(doc(buyer,"communicationBlocks","seller")));
+ await assertFails(setDoc(msg(buyer,"paused"),message("buyer","Hello")));
+ await assertFails(setDoc(doc(outsider,"communicationBlocks","seller"),{reason:"contact_sharing_attempt",createdAt:serverTimestamp()}));
+ await assertSucceeds(deleteDoc(doc(admin,"communicationBlocks","seller")));
+ await assertSucceeds(setDoc(msg(buyer,"resumed"),message("buyer","Thank you")));
+ // A verified seller can also create a buyer demand and notify the Owner.
+ const sellerDemand={...demand,creatorUid:"seller",creatorName:"Seller Buyer"};
+ const id2="bcdefghijklmnopqrstu";
+ await assertSucceeds(setDoc(doc(seller,"visitorDemandDrafts","seller"),{demandId:id2,demand:sellerDemand}));
+ const sb=writeBatch(seller);sb.set(doc(seller,"marketDemands",id2),{...sellerDemand,createdAt:serverTimestamp()});
+ sb.set(doc(seller,"sellerDemandCards",id2),{...card,createdAt:serverTimestamp()});
+ sb.set(doc(seller,"sellerBuyerEvents",id2),{sellerUid:"seller",demandId:id2,createdAt:serverTimestamp()});
+ sb.delete(doc(seller,"visitorDemandDrafts","seller"));await assertSucceeds(sb.commit());
+ await assertSucceeds(getDoc(doc(admin,"sellerBuyerEvents",id2)));
+ await assertFails(getDoc(doc(buyer,"sellerBuyerEvents",id2)));
+ await assertFails(setDoc(doc(outsider,"sellerBuyerEvents",id),{sellerUid:"outsider",demandId:id,createdAt:serverTimestamp()}));
+ console.log("PASS private conversations, contact blocking, dimensions and seller buyer notifications");
+}finally{await env.cleanup();}

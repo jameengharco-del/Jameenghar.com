@@ -58,3 +58,14 @@ jobs:
           node --check scripts/test-seller-workspace-rules.mjs
           firebase emulators:exec --only firestore --project demo-jameenghar "node scripts/test-seller-workspace-rules.mjs"
 
+
+
+      - name: Test private marketplace conversations and seller buyer activity
+        run: |
+          node --check market-chat.js
+          node --check visitor-fields.js
+          node --check seller-dashboard.js
+          node --check buyer-workspace.js
+          node --check admin-workspace.js
+          node --test scripts/test-contact-guard.mjs
+          firebase emulators:exec --only firestore --project demo-jameenghar "node scripts/test-market-chat-rules.mjs"

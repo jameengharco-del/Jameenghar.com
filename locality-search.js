@@ -1,6 +1,33 @@
 // Search the same-origin GeoNames locality index without sending typed queries
 // to a geocoding service. Coordinates are used only to centre the map.
 const cache = new Map();
+const jaipur = [
+ ["Sanganer",26.8238,75.7793,"Jaipur","Rajasthan"],
+ ["Jagatpura",26.8245,75.8225,"Jaipur","Rajasthan"],
+ ["Mansarovar",26.8641,75.7627,"Jaipur","Rajasthan"],
+ ["Malviya Nagar",26.8541,75.8110,"Jaipur","Rajasthan"],
+ ["Vaishali Nagar",26.9135,75.7400,"Jaipur","Rajasthan"],
+ ["C-Scheme",26.9110,75.7990,"Jaipur","Rajasthan"],
+ ["Tonk Road",26.8520,75.8040,"Jaipur","Rajasthan"],
+ ["Pratap Nagar",26.8050,75.8150,"Jaipur","Rajasthan"],
+ ["Gopalpura",26.8750,75.7980,"Jaipur","Rajasthan"],
+ ["Sitapura",26.7880,75.8270,"Jaipur","Rajasthan"],
+ ["Ajmer Road",26.8910,75.7350,"Jaipur","Rajasthan"],
+ ["Chitrakoot",26.9040,75.7280,"Jaipur","Rajasthan"],
+ ["Shyam Nagar",26.8990,75.7760,"Jaipur","Rajasthan"],
+ ["Vaishali",26.9135,75.7400,"Jaipur","Rajasthan"],
+ ["Jhotwara",26.9400,75.7500,"Jaipur","Rajasthan"],
+ ["Murlipura",26.9650,75.7560,"Jaipur","Rajasthan"],
+ ["Amer",26.9855,75.8513,"Jaipur","Rajasthan"],
+ ["Sitavari",26.8450,75.8460,"Jaipur","Rajasthan"],
+ ["Sodala",26.9030,75.7730,"Jaipur","Rajasthan"],
+ ["Raja Park",26.8930,75.8320,"Jaipur","Rajasthan"],
+ ["Bapu Nagar",26.8750,75.8100,"Jaipur","Rajasthan"],
+ ["Shastri Nagar",26.9430,75.8000,"Jaipur","Rajasthan"],
+ ["Vidhyadhar Nagar",26.9490,75.7930,"Jaipur","Rajasthan"],
+ ["Jagat Pura",26.8245,75.8225,"Jaipur","Rajasthan"],
+ ["Mansarover",26.8641,75.7627,"Jaipur","Rajasthan"]
+];
 const normalize = value => value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
 function distance(a, b) {
   let row = Array.from({length: b.length + 1}, (_, i) => i);
@@ -12,7 +39,7 @@ function distance(a, b) {
   return row[b.length];
 }
 export function rankLocalities(rows, query) {
-  const [name, ...rest] = query.split(",").map(normalize), context = rest.join(" ").trim();
+  const parts = query.split(",").map(normalize); if(parts.length===1 && parts[0].endsWith(" jaipur")){parts[0]=parts[0].slice(0,-7);parts.push("jaipur");} const [name, ...rest] = parts, context = rest.join(" ").trim();
   if (name.length < 2) return [];
   const matches = [], seen = new Set();
   for (const row of rows) {
@@ -29,6 +56,7 @@ export function rankLocalities(rows, query) {
     } else continue;
     const id = key + "|" + normalize(district) + "|" + normalize(state);
     if (seen.has(id)) continue;
+    if (normalize(district)==="jaipur" && (!context || context.includes("jaipur"))) score -= 2;
     seen.add(id); matches.push({row, score});
   }
   return matches.sort((a,b) => a.score-b.score || a.row[0].localeCompare(b.row[0])).slice(0, 8);
@@ -80,12 +108,18 @@ export function attachLocalitySearch(input, {onFocus, onClear, onMessage = () =>
     if (!first || !/[a-z]/.test(first) || query.length < 2) return;
     timer = setTimeout(async () => {
       try {
-        const rows = await loadShard(first); if (current !== revision) return;
+        let rows = [];
+        try { rows = await loadShard(first); } catch {}
+        if (current !== revision) return;
+        const local = jaipur.filter(row => normalize(row[0]).startsWith(normalize(query.split(",")[0])));
+        const localKeys = new Set(local.map(row => normalize(row[0])+"|jaipur"));
+        rows = [...local, ...rows.filter(row => !localKeys.has(normalize(row[0])+"|"+normalize(row[3])))];
+        if (!rows.length) { onMessage("Search unavailable. Move the map manually."); return; }
         const context=String(getContext()||"").trim();
         results = context&&!query.includes(",") ? rankLocalities(rows, query+", "+context) : rankLocalities(rows, query);
         if(!results.length) results=rankLocalities(rows,query); render();
         const best = results[0], unique = best && (!results[1] || results[1].score > best.score);
-        if (unique && (best.score === 0 || (best.score >= 21 && query.length >= 6))) {
+        if (unique && best.score <= 0) {
           auto = best.row; focus(best.row);
         } else if (!results.length) onMessage("No match yet. Choose a city or move the map manually.");
       } catch { if (current === revision) onMessage("Search unavailable. Move the map manually."); }
@@ -108,4 +142,5 @@ export function attachLocalitySearch(input, {onFocus, onClear, onMessage = () =>
   });
   return {reset() { clearTimeout(timer); ++revision; auto = null; results = []; close(); }};
 }
+
 

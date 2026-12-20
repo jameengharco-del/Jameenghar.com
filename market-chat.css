@@ -1,0 +1,14 @@
+.market-chat{padding:16px;color:#18392b}
+.chat-note{color:#506557;font-size:.9rem}
+.chat-layout{display:grid;grid-template-columns:minmax(145px,220px) minmax(0,1fr);gap:14px}
+.chat-list,.chat-pane{border:1px solid #d4e3d7;background:#fff;border-radius:14px;padding:12px;min-width:0}
+.chat-thread{display:block;width:100%;text-align:left;padding:10px;border:0;border-radius:8px;background:#f0f6f0;color:#18432c;margin-bottom:5px;cursor:pointer}
+.chat-thread[aria-pressed=true]{background:#dcefe1;font-weight:700}
+.chat-feed{display:flex;flex-direction:column;gap:8px;max-height:360px;overflow:auto}
+.chat-bubble{background:#eef3ef;border-radius:12px;padding:8px 12px;max-width:90%;align-self:flex-start;overflow-wrap:anywhere}
+.chat-bubble.mine{background:#dcefe1;align-self:flex-end}
+.chat-bubble p{margin:3px 0;white-space:pre-wrap}.chat-bubble small{color:#496152}
+.chat-compose{display:grid;gap:7px;margin-top:12px}.chat-compose textarea{width:100%;box-sizing:border-box;border:1px solid #c1d1c4;border-radius:9px;padding:9px;font:inherit}
+.chat-compose button{background:#08683e;color:white;border:0;border-radius:9px;padding:10px;cursor:pointer}
+.chat-status{color:#9c4000;font-weight:650}
+@media(max-width:650px){.chat-layout{grid-template-columns:1fr}}

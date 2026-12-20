@@ -1,4 +1,4 @@
-import {mountBuyerWorkspace} from "./buyer-workspace.js?v=1";
+import {mountBuyerWorkspace} from "./buyer-workspace.js?v=seven-1";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
 import {getAuth, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, reload} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
 import {getFirestore, collection, query, where, getDocs} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
@@ -101,14 +101,14 @@ export function initBuyerDashboard(config, options) {
       const snapshot = await getDocs(query(collection(db, "marketDemands"),
         where("source", "==", "visitor"), where("creatorUid", "==", user.uid), where("verification", "==", "email")));
       if (current !== generation) return;
-      const rows = snapshot.docs.map(d => d.data()).sort((a,b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+      const rows = snapshot.docs.map(d => ({id:d.id,...d.data()})).sort((a,b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
       if (!rows.length) { show("No verified requirement found. Submit a requirement to create your Buyer Dashboard."); return; }
       demand = rows[0]; planet = new URLSearchParams(location.search).get("planet") === "1";
       $("buyerGreeting").textContent = "Buyer Dashboard · " + demand.creatorName;
       bar.hidden = false; intro.hidden = false; nav.hidden = true;
       document.body.classList.remove("buyer-pending"); document.body.classList.add("buyer-active");
       renderView();
-      workspace=mountBuyerWorkspace({user,demand,showBrowse:()=>$("buyerAll").click(),showPlanet:()=>$("buyerPlanet").click(),
+      workspace=mountBuyerWorkspace({user,db,demandIds:rows.map(d=>d.id),demand,showBrowse:()=>$("buyerAll").click(),showPlanet:()=>$("buyerPlanet").click(),
         showSaved:()=>{$("buyerAll").click();document.dispatchEvent(new CustomEvent("buyer-saved-filter",{detail:true}));},
         signOut:()=>$("buyerSignOut").click(),resetPassword:()=>sendPasswordResetEmail(auth,user.email)});
       workspace.select(planet?"planet":"browse");
@@ -119,4 +119,5 @@ export function initBuyerDashboard(config, options) {
     }
   });
 }
+
 

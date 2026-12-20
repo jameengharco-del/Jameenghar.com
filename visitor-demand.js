@@ -5,8 +5,8 @@ import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-
 import {getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification,
   sendPasswordResetEmail, updatePassword, onAuthStateChanged, reload, EmailAuthProvider, reauthenticateWithCredential} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
 import {getFirestore, doc, collection, getDoc, setDoc, writeBatch, serverTimestamp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
-import {mountPasswordControls, generateBuyerPassword} from "./password-controls.js?v=buyer-3";
-import {mountVisitorFields} from "./visitor-fields.js?v=location-2";
+import {mountPasswordControls, mountPasswordPair, generateBuyerPassword} from "./password-controls.js?v=seven-1";
+import {mountVisitorFields} from "./visitor-fields.js?v=seven-1";
 
 export function initVisitorDemand(config) {
   const app = initializeApp(config, "visitor-demand"), auth = getAuth(app), db = getFirestore(app);
@@ -28,10 +28,10 @@ export function initVisitorDemand(config) {
         <button type="button" class="demand-secondary" data-reset>Forgot password?</button></div>
         <button type="button" class="demand-secondary" data-mode>Use existing account</button>
       </div>
-      <label class="demand-consent"><input type="checkbox" data-consent required> <span>Show my name and demand summary to approved Dashboard users after email verification. My email and password stay hidden.</span></label>
+      <p class="demand-consent">By submitting, your name and demand summary can be shown to approved Dashboard users after email verification. Your email and password stay hidden.</p>
       <div class="visitor-actions"><button type="button" class="demand-secondary" data-final-back>← Back</button>
       <button type="submit" class="demand-action" data-submit>Send verification email</button></div></section>
-      <section data-wait hidden><h3>Check your email</h3>
+      <section data-wait hidden><h3 class="email-check-highlight">Check your email</h3>
         <p>Open the JameenGhar verification link in your inbox or spam folder. Keep this page open to continue automatically.</p>
         <button type="button" class="demand-secondary" data-resend>Resend verification email</button></section>
       <section data-create hidden><h3>Create your JameenGhar password</h3>
@@ -55,8 +55,7 @@ export function initVisitorDemand(config) {
   const status = q("[data-status]"), form = q("form"), submit = q("[data-submit]");
   mountPasswordControls(q("[data-password]"));
   mountPasswordControls(q("[data-recover-password]"));
-  mountPasswordControls(q("[data-new-password]"));
-  mountPasswordControls(q("[data-confirm-password]"));
+  mountPasswordPair(q("[data-new-password]"), q("[data-confirm-password]"));
   let login = false, busy = false, stage = 1, waiting = false, creating = false, pendingUid = null, temporaryCredential = null;
   const tell = text => { status.textContent = text; };
   function setStage(next) {
@@ -164,6 +163,12 @@ export function initVisitorDemand(config) {
     batch.set(doc(db, "marketDemands", demandId), published);
     const card = sellerDemandCard(published);
     if (card) batch.set(doc(db, "sellerDemandCards", demandId), card);
+    const [workspace, profile] = await Promise.all([
+      getDoc(doc(db, "sellerWorkspaceAccess", user.uid)), getDoc(doc(db, "sellerProfiles", user.uid))
+    ]);
+    if (workspace.exists() || profile.exists()) {
+      batch.set(doc(db, "sellerBuyerEvents", demandId), {sellerUid:user.uid,demandId,createdAt:serverTimestamp()});
+    }
     batch.delete(ref); await batch.commit();
     if(card)await announceLead(user,demandId);
     location.replace(new URL("./?buyer=1", location.href).href);
@@ -243,7 +248,7 @@ export function initVisitorDemand(config) {
     if (name.length < 2 || /@|[0-9]{7,}/.test(name) || Array.from(name).some(c => c.charCodeAt(0) < 32)) { tell("Please enter a valid name without contact details."); return; }
     let data;
     try { data = fields.read(); } catch (error) { tell(error.message); return; }
-    if (!q("[data-consent]").checked) return;
+
     busy = true; submit.disabled = true;
     try {
       let user = auth.currentUser;
@@ -254,6 +259,7 @@ export function initVisitorDemand(config) {
           : await createUserWithEmailAndPassword(auth, email, password)).user;
         if (!login) temporaryCredential = {uid: user.uid, password};
       }
+      if (user.emailVerified) { await user.getIdToken(true); }
       const demand = {...data, creatorUid: user.uid, creatorName: name, verification: "email", source: "visitor", status: "open"};
       const demandId = doc(collection(db, "marketDemands")).id;
       await setDoc(doc(db, "visitorDemandDrafts", user.uid), {demandId, demand});
@@ -294,4 +300,5 @@ export function initVisitorDemand(config) {
     if (elapsed >= 25000 && open()) { resumeDraft(); clearInterval(timer); }
   }, 1000);
 }
+
 
