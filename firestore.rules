@@ -131,6 +131,30 @@ service cloud.firestore {
       allow list, update, delete: if false;
     }
 
+    // Separate projection keeps buyer identities and contact details out of seller access.
+    function validSellerDemandCard(demandId) {
+      let d = request.resource.data;
+      let source = getAfter(/databases/$(database)/documents/marketDemands/$(demandId)).data;
+      return d.keys().hasOnly(["purpose","propertyType","size","sizeUnit","budget","locationLabel",
+          "latCell","lngCell","verification","source","status","createdAt"])
+        && source.status == "open" && source.purpose in ["Buy","Rent"]
+        && source.verification == "email"
+        && d.purpose == source.purpose && d.propertyType == source.propertyType
+        && d.size == source.size && d.sizeUnit == source.sizeUnit && d.budget == source.budget
+        && d.locationLabel == source.locationLabel && d.latCell == source.latCell && d.lngCell == source.lngCell
+        && d.verification == source.verification && d.source == source.source
+        && d.status == source.status && d.createdAt == source.createdAt;
+    }
+    match /sellerDemandCards/{demandId} {
+      allow read: if isAdmin() || (isSignedIn() && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/sellerProfiles/$(request.auth.uid)));
+      allow create: if validSellerDemandCard(demandId)
+        && (isAdmin() || (isSignedIn() && request.auth.token.email_verified == true
+          && getAfter(/databases/$(database)/documents/marketDemands/$(demandId)).data.creatorUid == request.auth.uid));
+      allow update: if isAdmin() && validSellerDemandCard(demandId);
+      allow delete: if isAdmin();
+    }
+
     function isOwnVerifiedVisitorDemand() {
       return isSignedIn() && request.auth.token.email_verified == true
         && resource.data.source == "visitor" && resource.data.creatorUid == request.auth.uid

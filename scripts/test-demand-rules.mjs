@@ -15,9 +15,11 @@ const demand = {creatorUid:uid,creatorName:"Asha Sharma",verification:"email",so
 const draft = db => doc(db,"visitorDemandDrafts",uid);
 const market = db => doc(db,"marketDemands",id);
 const publicData = d => ({...d,createdAt:serverTimestamp()});
+const cardData = d => Object.fromEntries(["purpose","propertyType","size","sizeUnit","budget","locationLabel","latCell","lngCell","verification","source","status","createdAt"].map(k=>[k,d[k]]));
 try {
   await env.clearFirestore();
   await env.withSecurityRulesDisabled(async ctx => {
+    await setDoc(doc(ctx.firestore(),"sellerProfiles","seller-test"),{firstPropertyId:"test",createdAt:serverTimestamp()});
     await setDoc(doc(ctx.firestore(),"users",crmId),{uid:crmId,name:"CRM Agent",email:"crm@example.com",role:"crm",status:"approved",emailVerificationRequired:true});
   });
   await assertSucceeds(setDoc(draft(unverified),{demandId:id,demand}));
@@ -25,8 +27,25 @@ try {
   await assertFails(setDoc(market(unverified),publicData(demand)));
   await assertFails(setDoc(market(visitor),publicData({...demand,email:"visitor@example.com"})));
   await assertFails(setDoc(market(visitor),publicData({...demand,budget:100})));
+  const forged=writeBatch(visitor);
+  const forgedData=publicData(demand);
+  forged.set(market(visitor),forgedData);
+  forged.set(doc(visitor,"sellerDemandCards",id),{...cardData(forgedData),creatorName:"Leaked"});
+  await assertFails(forged.commit());
   const batch = writeBatch(visitor);
-  batch.set(market(visitor),publicData(demand)); batch.delete(draft(visitor)); await assertSucceeds(batch.commit());
+  const published=publicData(demand);
+  batch.set(market(visitor),published);
+  batch.set(doc(visitor,"sellerDemandCards",id),cardData(published));
+  batch.delete(draft(visitor)); await assertSucceeds(batch.commit());
+  const seller=env.authenticatedContext("seller-test",{email_verified:true}).firestore();
+  const unverifiedSeller=env.authenticatedContext("seller-test",{email_verified:false}).firestore();
+  await assertSucceeds(getDoc(doc(seller,"sellerDemandCards",id)));
+  await assertSucceeds(getDocs(collection(seller,"sellerDemandCards")));
+  await assertFails(getDoc(market(seller)));
+  await assertFails(getDoc(doc(unverifiedSeller,"sellerDemandCards",id)));
+  await assertFails(getDoc(doc(outsider,"sellerDemandCards",id)));
+  await assertFails(getDoc(doc(anon,"sellerDemandCards",id)));
+  await assertFails(setDoc(doc(visitor,"sellerDemandCards",id),{...cardData(published),creatorName:"Leaked"}));
   await assertSucceeds(getDoc(market(crm)));
   await assertSucceeds(getDocs(collection(crm,"marketDemands")));
   await assertFails(getDoc(market(anon))); await assertFails(getDoc(market(outsider)));

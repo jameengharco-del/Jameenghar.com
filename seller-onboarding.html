@@ -18,8 +18,15 @@ article{border:1px solid #d9e5db;border-radius:10px;padding:12px;margin:10px 0}
 <form id="loginForm"><label>Email</label><input id="email" type="email" autocomplete="username" required>
 <label>JameenGhar password</label><input id="password" type="password" autocomplete="current-password" required>
 <button type="submit">Sign in</button></form></section>
-<section id="dashboard" hidden><h2>My property submissions</h2><div id="applications"></div><button id="newProperty" type="button">Post another property</button></section>
+<section id="dashboard" hidden>
+<nav aria-label="Seller Dashboard"><button id="sellerShowLeads" type="button" aria-pressed="true">Leads Universe</button>
+<button id="sellerShowWorkspace" type="button" aria-pressed="false">My Working Planet</button></nav>
+<section id="sellerLeadPanel"><h2>Leads Universe</h2><p>Latest verified buyer and rental requirements. Contact details and exact pins stay private.</p>
+<p id="sellerLeadStatus" role="status"></p><div id="sellerLeadList"></div></section>
+<section id="sellerWorkPanel" hidden><h2>My Working Planet</h2><h3>My property submissions</h3><div id="applications"></div>
+<button id="newProperty" type="button">Post another property</button></section></section>
 <form id="sellerForm" hidden>
+<button id="backToSeller" type="button" hidden>Back to My Working Planet</button>
 <label>Your full name *</label><input name="sellerName" required minlength="2" maxlength="100" autocomplete="name">
 <label>Listing as *</label><select name="listerType" required><option value="">Select</option><option value="owner">Property owner</option><option value="broker">Authorized broker</option></select>
 <div class="field full"><label>Property Title *</label><input name="title" required maxlength="120" placeholder="e.g. JDA North Facing Plot in Vaishali Nagar"></div>
@@ -41,4 +48,4 @@ article{border:1px solid #d9e5db;border-radius:10px;padding:12px;margin:10px 0}
 <div class="full"><button type="submit">Submit Property for Owner Verification</button></div>
 </form>
 <p id="status" role="status" aria-live="polite"></p></main>
-<script type="module" src="./seller-onboarding.js?v=1"></script></body></html>
+<script type="module" src="./seller-onboarding.js?v=seller-workspace-2"></script></body></html>

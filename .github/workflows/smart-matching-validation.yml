@@ -44,5 +44,8 @@ jobs:
       - name: Test buyer-to-seller onboarding permissions
         run: |
           node --check seller-onboarding.js
+          node --check seller-leads.js
+          node --check seller-demand-sync.js
+          node --check seller-demand-card-data.js
           node --check scripts/test-seller-onboarding-rules.mjs
           firebase emulators:exec --only firestore --project demo-jameenghar "node scripts/test-seller-onboarding-rules.mjs"

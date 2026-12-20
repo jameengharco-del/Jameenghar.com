@@ -1,3 +1,4 @@
+import {initSellerWorkspace} from "./seller-leads.js?v=1";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,reload} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
 import {getFirestore,doc,collection,getDoc,getDocs,query,where,setDoc,writeBatch,serverTimestamp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
@@ -6,7 +7,7 @@ const config={apiKey:"AIzaSyCLqBPwR6LfBHRe-pplNaRvztujCEOy2l8",authDomain:"jamee
 const app=initializeApp(config,"visitor-demand"),auth=getAuth(app),db=getFirestore(app);
 const WORKER="https://jameenghar-imagekit-auth.jameenghar-co.workers.dev";
 const $=id=>document.getElementById(id);
-let currentUser=null, profileExists=false;
+let currentUser=null, profileExists=false, stopWorkspace=null;
 const say=text=>{$("status").textContent=text;};
 mountPasswordControls($("password"));
 $("loginForm").onsubmit=async e=>{
@@ -20,6 +21,9 @@ async function loadDashboard(user){
  $("heading").textContent=profileExists?"Seller Dashboard":"Post your first property";
  $("dashboard").hidden=!profileExists;$("sellerForm").hidden=profileExists;
  if(!profileExists)return;
+ if(stopWorkspace)stopWorkspace();
+ stopWorkspace=initSellerWorkspace(db);
+ $("backToSeller").hidden=false;
  const root=$("applications");root.textContent="Loading submissions…";
  const apps=await getDocs(query(collection(db,"sellerApplications"),where("sellerUid","==",user.uid)));
  root.replaceChildren();
@@ -33,6 +37,7 @@ async function loadDashboard(user){
  if(!root.children.length)root.textContent="No submissions found.";
 }
 onAuthStateChanged(auth,async user=>{
+ if(stopWorkspace){stopWorkspace();stopWorkspace=null;}
  currentUser=user;$("loginPanel").hidden=true;$("sellerForm").hidden=true;$("dashboard").hidden=true;
  if(!user){$("loginPanel").hidden=false;say("Sign in with your existing Buyer account.");return;}
  try{
@@ -42,6 +47,7 @@ onAuthStateChanged(auth,async user=>{
  }catch(error){say(error.message||"Could not load your seller details.");}
 });
 $("newProperty").onclick=()=>{$("sellerForm").hidden=false;$("dashboard").hidden=true;say("");};
+$("backToSeller").onclick=()=>{$("sellerForm").hidden=true;$("dashboard").hidden=false;$("sellerShowWorkspace").click();say("");};
 async function getPermit(user){
  const ref=doc(db,"sellerUploadPermits",user.uid),snap=await getDoc(ref);
  const data=snap.exists()?snap.data():null;
