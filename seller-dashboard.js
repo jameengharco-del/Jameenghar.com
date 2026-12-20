@@ -1,0 +1,210 @@
+import {collection,doc,getDoc,getDocs,query,where,orderBy,limit,onSnapshot,setDoc,updateDoc,deleteDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
+import {createDemandMap} from "./demand-map.js";
+import {matchBuyerListing} from "./smart-match-core.js";
+
+const paths={
+ leads:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-3.9"/><circle cx="9" cy="7" r="4"/><path d="M16 3.2a4 4 0 0 1 0 7.6"/>',
+ planet:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18Z"/>',
+ home:'<path d="m3 11 9-8 9 8M5 10v11h14V10M9 21v-7h6v7"/>',
+ plus:'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8m-4-4h8"/>',
+ message:'<path d="M21 11a8 8 0 0 1-8 8H8l-5 3v-7a8 8 0 0 1-1-4 9 9 0 0 1 9-9h2a8 8 0 0 1 8 9Z"/><path d="M7 10h9m-9 4h6"/>',
+ target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+ calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/>',
+ chart:'<path d="M4 21V11m5 10V6m6 15V3m5 18V9"/>',
+ video:'<rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3"/>',
+ settings:'<circle cx="12" cy="12" r="3"/><path d="m10 3-1 2-3 1-2-1-2 4 2 2v3l-2 2 2 4 3-1 3 1 1 2h4l1-3 3-1 2 1 2-4-2-2v-3l2-2-2-4-3 1-3-1-1-2Z"/>',
+ pin:'<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
+ bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 9h18c0-1-3-2-3-9M9 20a3 3 0 0 0 6 0"/>'
+};
+function icon(name){return '<svg viewBox="0 0 24 24" aria-hidden="true">'+(paths[name]||paths.home)+'</svg>';}
+function node(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
+function button(label,fn,cls="outline"){const b=node("button",cls,label);b.type="button";b.onclick=fn;return b;}
+function safeImage(url){try{const u=new URL(url);return u.protocol==="https:"&&u.hostname==="ik.imagekit.io"?u.href:"";}catch{return "";}}
+const groups=[
+ ["Overview",[["leads","Leads Universe","leads"],["workspace","My Working Planet","planet"]]],
+ ["Properties",[["properties","My Properties","home"],["post","Post Property","plus"]]],
+ ["Activity",[["enquiries","Enquiries","message"],["matches","Smart Matches","target"],["visits","Site Visits","calendar"]]],
+ ["Insights",[["analytics","Analytics","chart"],["videos","Social Videos","video"],["settings","Settings","settings"]]]
+];
+const titles=Object.fromEntries(groups.flatMap(([,rows])=>rows.map(([id,label])=>[id,label])));
+function money(v){return "₹"+Number(v||0).toLocaleString("en-IN");}
+function dateText(t){return t?.toDate?.().toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"})||"Recently";}
+function badge(status){const b=node("span","badge",status);if(/pending|scheduled|new/i.test(status))b.classList.add("pending");if(/reject|cancel/i.test(status))b.classList.add("bad");return b;}
+function head(root,eyebrow,title,subtitle){const h=node("div","page-head"),l=node("div");l.append(node("div","eyebrow",eyebrow),node("h1","",title),node("p","muted",subtitle));h.append(l);root.append(h);}
+function metric(root,rows){const grid=node("div","metric-grid");for(const [label,value,ic] of rows){const box=node("div","metric"),i=node("div","metric-icon");i.innerHTML=icon(ic);const text=node("div");text.append(node("small","",label),node("strong","",String(value)));box.append(i,text);grid.append(box);}root.append(grid);}
+function empty(root,message){root.append(node("div","empty",message));}
+function propertyListing(p){return {kind:p.propertyType,purpose:p.transactionType==="rent"?"Rent":"Buy",price:p.askingPrice,area:p.area+" "+p.areaUnit,locality:p.locality,city:p.city};}
+function matchFor(d,p){return p.status==="active"?matchBuyerListing(d,propertyListing(p)):null;}
+export function initSellerDashboard(db,user,{signOut,resetPassword}={}){
+ const $=id=>document.getElementById(id), root=$("sellerView"), shell=$("dashboard"), form=$("sellerForm"), mount=$("sellerPostMount");
+ const state={view:"leads",leads:[],properties:[],items:[],social:{},selected:null,filter:"",purpose:"All",type:"All",loading:true,errors:{},matchLead:null};
+ let map=null,alive=true,stopLeads=null,stopItems=null,formOpen=false;
+ const nav=$("sellerNav");
+ nav.replaceChildren();
+ function menu(open){shell.classList.toggle("menu-open",open);$("sellerMenu").setAttribute("aria-expanded",String(open));}
+ $("sellerMenu").onclick=()=>menu(!shell.classList.contains("menu-open"));
+ $("sellerOverlay").onclick=()=>menu(false);
+ const escape=e=>{if(e.key==="Escape")menu(false);};document.addEventListener("keydown",escape);
+ for(const [label,rows] of groups){
+  const group=node("div","side-group");group.append(node("div","side-group-label",label));
+  for(const [id,name,ic] of rows){const b=button("",()=>go(id),"side-link");b.dataset.view=id;b.innerHTML=icon(ic);b.append(node("span","",name));group.append(b);}
+  nav.append(group);
+ }
+ const alertButton=button("",()=>go("leads"),"top-alert");alertButton.id="sellerAlerts";alertButton.setAttribute("aria-label","View latest leads");alertButton.innerHTML=icon("bell");
+ const actions=node("div","top-actions");const chip=shell.querySelector(".account-chip");chip.before(actions);actions.append(alertButton,chip);
+ $("sellerAvatar").textContent=(user.displayName||user.email||"S")[0].toUpperCase();
+ mount.append(form);form.hidden=true;
+ $("backToSeller").hidden=false;$("backToSeller").onclick=()=>go("workspace");
+ function clearMap(){if(map){map.destroy();map=null;}}
+ function go(view){
+  if(!titles[view])view="leads";
+  state.view=view;formOpen=view==="post";menu(false);clearMap();
+  for(const b of nav.querySelectorAll("[data-view]")){if(b.dataset.view===view)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");}
+  root.hidden=formOpen;mount.hidden=!formOpen;form.hidden=!formOpen;
+  if(!formOpen)render();
+ }
+ function matches(){
+  const list=[];
+  for(const d of state.leads){if(state.matchLead&&d.id!==state.matchLead)continue;
+   for(const p of state.properties){const m=matchFor(d,p);if(m)list.push({d,p,...m});}}
+  return list.sort((a,b)=>b.score-a.score);
+ }
+ function countNew(){const cutoff=Date.now()-86400000;return state.leads.filter(d=>(d.createdAt?.toMillis?.()||0)>=cutoff).length;}
+ function updateAlert(){const n=countNew();alertButton.replaceChildren();alertButton.innerHTML=icon("bell");if(n)alertButton.append(node("span","",String(n)));}
+ function shortcuts(root,views){const g=node("div","shortcut-grid");for(const id of views){const b=button("",()=>go(id),"shortcut");b.innerHTML=icon(groups.flatMap(x=>x[1]).find(x=>x[0]===id)[2]);b.append(node("span","",titles[id]));g.append(b);}root.append(g);}
+ function drawMap(panel,d){
+  clearMap();panel.replaceChildren(node("h3","","Approximate location"));
+  if(!d){panel.append(node("p","muted","Select a lead to view its approximate area."));return;}
+  panel.append(node("p","map-caption",d.locationLabel));
+  const canvas=node("div","demand-map");panel.append(canvas,node("p","map-caption","Area only · exact buyer location stays private."));
+  if(Number.isInteger(d.latCell)&&Number.isInteger(d.lngCell))map=createDemandMap(canvas,{cell:{latCell:d.latCell,lngCell:d.lngCell},readOnly:true});
+ }
+ function renderLeads(){
+  head(root,"Market overview","Leads Universe","Latest email-verified buyer and rental requirements.");
+  metric(root,[["Leads today",countNew(),"leads"],["Potential matches",matches().length,"target"],["My properties",state.properties.length,"home"]]);
+  const layout=node("div","lead-layout"),left=node("section","panel"),right=node("aside","panel map-panel");
+  const title=node("div","section-line");title.append(node("h3","","Latest requirements"));left.append(title);
+  const filters=node("div","filters"),search=node("input");search.type="search";search.placeholder="Search locality or type";search.setAttribute("aria-label","Search leads");search.value=state.filter;
+  const purpose=node("select");purpose.setAttribute("aria-label","Purpose");for(const v of ["All","Buy","Rent"]){const o=node("option","",v);o.value=v;purpose.append(o);}purpose.value=state.purpose;
+  const type=node("select");type.setAttribute("aria-label","Property type");for(const v of ["All","Flat","House","Plot","Villa","Commercial","Other"]){const o=node("option","",v);o.value=v;type.append(o);}type.value=state.type;
+  filters.append(search,purpose,type);left.append(filters);
+  const list=node("div","lead-list");left.append(list);layout.append(left,right);root.append(layout);
+  function select(d){state.selected=d.id;for(const c of list.children)c.classList.toggle("selected",c.dataset.id===d.id);drawMap(right,d);}
+  function fill(){
+   list.replaceChildren();const q=state.filter.toLowerCase().trim();
+   const rows=state.leads.filter(d=>(state.purpose==="All"||d.purpose===state.purpose)&&(state.type==="All"||d.propertyType===state.type)&&(!q||(d.locationLabel+" "+d.propertyType+" "+d.purpose).toLowerCase().includes(q)));
+   if(state.errors.leads){empty(list,"Could not load leads. Please refresh.");drawMap(right,null);return;}
+   if(!rows.length){empty(list,state.loading?"Loading verified requirements…":"No requirements match these filters.");drawMap(right,null);return;}
+   const chosen=rows.find(d=>d.id===state.selected)||rows[0];state.selected=chosen.id;
+   for(const d of rows){
+    const card=node("article","lead-card"+(d.id===chosen.id?" selected":""));card.dataset.id=d.id;
+    const ic=node("div","tile-icon");ic.innerHTML=icon("pin");const body=node("div");
+    body.append(node("h3","",d.purpose+" · "+d.propertyType),node("p","",d.size+" "+d.sizeUnit+" · "+money(d.budget)),node("p","",d.locationLabel));
+    const badges=node("div","card-actions");badges.append(badge("Email verified"),button("View map",()=>select(d)),button("Check matches",()=>{state.matchLead=d.id;go("matches");}));
+    body.append(badges,node("p","hint",dateText(d.createdAt)));card.append(ic,body);list.append(card);
+   }
+   drawMap(right,chosen);
+  }
+  search.oninput=()=>{state.filter=search.value;fill();};purpose.onchange=()=>{state.purpose=purpose.value;fill();};type.onchange=()=>{state.type=type.value;fill();};fill();
+ }
+ function propertyCards(container,properties){
+  if(!properties.length){empty(container,"No property submissions yet.");return;}
+  const grid=node("div","property-grid");container.append(grid);
+  for(const p of properties){
+   const card=node("article","property-card"),cover=node("div","cover"),url=safeImage(p.photoUrls?.[0]);
+   if(url){const img=node("img");img.src=url;img.alt="Property front view";img.loading="lazy";cover.append(img);}else cover.innerHTML=icon("home");
+   const body=node("div","card-body");body.append(badge(p.status==="active"?"Published":p.status==="rejected"?"Rejected":"Pending review"),node("h3","",p.title||"Property"),node("p","",p.propertyType+" · "+p.locality+", "+p.city),node("p","",money(p.askingPrice)+" · "+p.area+" "+p.areaUnit));
+   card.append(cover,body);grid.append(card);
+  }
+ }
+ function renderWorkspace(){
+  head(root,"Seller workspace","My Working Planet","Your properties, matches and follow-ups in one place.");
+  metric(root,[["Properties",state.properties.length,"home"],["Potential matches",matches().length,"target"],["Open follow-ups",state.items.filter(x=>!["completed","cancelled"].includes(x.status)).length,"calendar"]]);
+  shortcuts(root,["properties","post","enquiries","matches","visits","analytics","videos"]);
+  const p=node("section","panel");p.style.marginTop="20px";p.append(node("h3","","Recent properties"));propertyCards(p,state.properties.slice(0,3));root.append(p);
+ }
+ function renderProperties(){head(root,"Property workspace","My Properties","Track your own property submissions and their review status.");
+  const bar=node("div","card-actions");bar.append(button("Post Property",()=>go("post"),""),button("Refresh properties",()=>loadProperties()));root.append(bar);propertyCards(root,state.properties);}
+ function renderMatches(){
+  head(root,"Matching","Smart Matches","Indicative matches based on type, budget and approximate locality.");
+  if(state.matchLead){const line=node("div","notice","Showing matches for one selected requirement. ");line.append(button("Show all",()=>{state.matchLead=null;render();}));root.append(line);}
+  const rows=matches();if(!rows.length){empty(root,"No matching published properties found. Add a property or check again when new leads arrive.");return;}
+  const list=node("div","task-list");root.append(list);
+  for(const m of rows){const card=node("article","task-card");card.append(badge(m.score+"% indicative match"),node("h3","",m.p.title),node("p","",m.d.purpose+" · "+m.d.propertyType+" · "+m.d.locationLabel+" · "+money(m.d.budget)),node("p","hint","Approximate locality match. Confirm details before contacting anyone."));list.append(card);}
+ }
+ function renderTracker(kind){
+  const visit=kind==="visit";head(root,visit?"Follow-ups":"Activity",visit?"Site Visits":"Enquiries",visit?"Track your scheduled property visits privately.":"Record enquiries you receive. Entries are private to your account; automatic inbox delivery is not connected.");
+  if(state.errors.items){empty(root,"Workspace records could not be loaded.");return;}
+  if(!state.properties.length){empty(root,"Post a property before adding an entry.");return;}
+  const panel=node("section","panel"),f=node("form","inline-form");panel.append(node("h3","",visit?"Schedule a visit":"Add an enquiry"),f);root.append(panel);
+  const label=node("label","", "Property"),select=node("select");select.required=true;
+  for(const p of state.properties){const o=node("option","",p.title||p.id);o.value=p.id;select.append(o);}label.append(select);f.append(label);
+  let date=null;if(visit){const l=node("label","","Visit date and time");date=node("input");date.type="datetime-local";date.required=true;l.append(date);f.append(l);}
+  const nl=node("label","","Private note (optional)"),note=node("textarea");note.maxLength=500;note.rows=2;note.placeholder="Avoid adding phone numbers or identity documents";nl.append(note);f.append(nl);
+  const save=node("button","","Save "+(visit?"visit":"enquiry"));save.type="submit";f.append(save);
+  f.onsubmit=async e=>{e.preventDefault();save.disabled=true;try{
+   const ref=doc(collection(db,"sellerWorkspaces",user.uid,"items"));
+   await setDoc(ref,{kind,propertyId:select.value,note:note.value.trim(),scheduledFor:date?date.value:"",status:visit?"scheduled":"new",createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+   note.value="";if(date)date.value="";formOpen=false;render();
+  }catch{alert("Could not save. Please try again.");}finally{save.disabled=false;}};
+  f.oninput=()=>{formOpen=true;};
+  const list=node("div","task-list");list.style.marginTop="16px";root.append(list);
+  const items=state.items.filter(x=>x.kind===kind);
+  if(!items.length){empty(list,visit?"No visits scheduled.":"No enquiries recorded yet.");return;}
+  for(const x of items){
+   const card=node("article","task-card");card.append(badge(x.status),node("h3","",state.properties.find(p=>p.id===x.propertyId)?.title||"Property"),node("p","",visit?x.scheduledFor:dateText(x.createdAt)));
+   if(x.note)card.append(node("p","",x.note));const a=node("div","card-actions");
+   if(!["completed","cancelled"].includes(x.status))a.append(button("Mark complete",async()=>{try{await updateDoc(doc(db,"sellerWorkspaces",user.uid,"items",x.id),{status:"completed",updatedAt:serverTimestamp()});}catch{alert("Update failed.");}}));
+   a.append(button("Remove",async()=>{if(!confirm("Remove this private entry?"))return;try{await deleteDoc(doc(db,"sellerWorkspaces",user.uid,"items",x.id));}catch{alert("Removal failed.");}},"danger"));card.append(a);list.append(card);
+  }
+ }
+ function renderAnalytics(){
+  head(root,"Insights","Analytics","A summary of records currently available in your workspace.");
+  metric(root,[["Published",state.properties.filter(p=>p.status==="active").length,"home"],["Potential matches",matches().length,"target"],["Tracked activity",state.items.length,"chart"]]);
+  const p=node("section","panel");p.append(node("h3","","Property status breakdown"));
+  for(const [name,fn] of [["Published",x=>x.status==="active"],["Pending",x=>x.status!=="active"&&x.status!=="rejected"],["Rejected",x=>x.status==="rejected"]])p.append(node("p","",name+" · "+state.properties.filter(fn).length));
+  p.append(node("p","hint","Website views and conversion analytics are not connected in this workspace."));root.append(p);
+ }
+ function renderVideos(){
+  head(root,"Media workspace","Social Videos","Video preparation and delivery status for your properties.");
+  if(!state.properties.length){empty(root,"No property videos submitted yet.");return;}
+  const list=node("div","task-list");root.append(list);
+  for(const p of state.properties){const j=state.social[p.id],card=node("article","task-card");card.append(node("h3","",p.title),badge(j?.status||"No social job"),node("p","",j?("Rendering: "+(j.productionStatus||"Not started")+" · Audio: "+(j.audioStatus||"Not started")):"Social publishing has not been connected for this property."));
+   if(p.videoUrl&&safeImage(p.videoUrl)){const a=node("a","action outline","View source video");a.href=safeImage(p.videoUrl);a.target="_blank";a.rel="noopener";card.append(a);}
+   if(j?.channels)for(const [name,v] of Object.entries(j.channels))card.append(node("p","hint",name+" · "+(v.status||"Not started")));
+   list.append(card);}
+ }
+ function renderSettings(){
+  head(root,"Account","Settings","Manage your JameenGhar seller session.");
+  const p=node("section","panel");p.append(node("h3","","Verified account"),node("p","",user.email||"Email verified"),badge("Email verified"));
+  const a=node("div","card-actions");a.append(button("Send password reset email",async()=>{try{await resetPassword();alert("If the account exists, a reset email has been sent.");}catch{alert("Could not request a reset. Try again.");}}),
+   button("Sign out",async()=>{try{await signOut();}catch{alert("Sign out failed.");}},"danger"));p.append(a);root.append(p);
+ }
+ function render(){
+  if(!alive||state.view==="post")return;
+  clearMap();root.replaceChildren();
+  if(state.view==="leads")renderLeads();else if(state.view==="workspace")renderWorkspace();else if(state.view==="properties")renderProperties();
+  else if(state.view==="matches")renderMatches();else if(state.view==="enquiries"||state.view==="visits")renderTracker(state.view==="visits"?"visit":"enquiry");
+  else if(state.view==="analytics")renderAnalytics();else if(state.view==="videos")renderVideos();else if(state.view==="settings")renderSettings();
+ }
+ async function loadProperties(){
+  try{
+   const apps=await getDocs(query(collection(db,"sellerApplications"),where("sellerUid","==",user.uid)));
+   const props=await Promise.all(apps.docs.map(async a=>{const s=await getDoc(doc(db,"marketplaceProperties",a.id));return s.exists()?{id:a.id,...s.data()}:null;}));
+   if(!alive)return;state.properties=props.filter(Boolean).sort((a,b)=>(b.createdAt?.toMillis?.()||0)-(a.createdAt?.toMillis?.()||0));
+   const jobs=await Promise.all(state.properties.map(async p=>{try{const s=await getDoc(doc(db,"socialPublishing",p.id));return [p.id,s.exists()?s.data():null];}catch{return [p.id,null];}}));
+   if(!alive)return;state.social=Object.fromEntries(jobs);
+   if(!formOpen)render();
+  }catch{state.errors.properties=true;if(!formOpen)render();}
+ }
+ stopLeads=onSnapshot(query(collection(db,"sellerDemandCards"),orderBy("createdAt","desc"),limit(200)),snap=>{
+  if(!alive)return;state.leads=snap.docs.map(s=>({id:s.id,...s.data()}));state.loading=false;delete state.errors.leads;updateAlert();
+  if(["leads","matches","workspace","analytics"].includes(state.view))render();
+ },()=>{state.loading=false;state.errors.leads=true;if(state.view==="leads")render();});
+ stopItems=onSnapshot(query(collection(db,"sellerWorkspaces",user.uid,"items"),orderBy("createdAt","desc")),snap=>{
+  if(!alive)return;state.items=snap.docs.map(s=>({id:s.id,...s.data()}));delete state.errors.items;
+  if(["workspace","analytics"].includes(state.view)||(["enquiries","visits"].includes(state.view)&&!formOpen))render();
+ },()=>{state.errors.items=true;if(!formOpen&&["enquiries","visits"].includes(state.view))render();});
+ go("leads");loadProperties();
+ return ()=>{alive=false;clearMap();stopLeads?.();stopItems?.();document.removeEventListener("keydown",escape);actions.remove();};
+}
