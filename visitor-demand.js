@@ -1,3 +1,4 @@
+import {sellerDemandCard} from "./seller-demand-card-data.js";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
 import {getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification,
   sendPasswordResetEmail, updatePassword, onAuthStateChanged, reload} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
@@ -137,7 +138,10 @@ export function initVisitorDemand(config) {
     if (!snap.exists()) throw new Error("No saved requirement was found for this account.");
     const {demandId, demand} = snap.data();
     const batch = writeBatch(db);
-    batch.set(doc(db, "marketDemands", demandId), {...demand, createdAt: serverTimestamp()});
+    const published = {...demand, createdAt: serverTimestamp()};
+    batch.set(doc(db, "marketDemands", demandId), published);
+    const card = sellerDemandCard(published);
+    if (card) batch.set(doc(db, "sellerDemandCards", demandId), card);
     batch.delete(ref); await batch.commit();
     location.replace(new URL("./?buyer=1", location.href).href);
   }
