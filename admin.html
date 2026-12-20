@@ -430,6 +430,7 @@ header{justify-content:center;text-align:center}
 </div>
 
 <div class="card hidden" id="ownerCard">
+<button id="syncSellerDemands" type="button">Refresh Seller Leads Universe</button><p id="sellerDemandSyncStatus" role="status"></p>
 <h2>Owner Dashboard</h2>
 <p class="card-description">Manage Dashboard user registrations and property enquiries.</p>
 <div style="margin:14px 0 22px;padding:18px;border:1px solid #e4eae5;border-radius:12px;background:#f6f8f5"><strong style="color:#064d2b">Real Estate Smart Matching</strong><p class="card-description" style="margin:6px 0 10px">Review the new Buyer Requirement and Seller/Broker posting workflow. Property posts remain pending until Owner verification.</p><a href="smart-matching.html" style="display:block;text-align:center;padding:12px;background:#ff5a0a;color:#fff;border-radius:8px;font-weight:bold;text-decoration:none">Open Smart Matching Workspace</a></div>
@@ -554,6 +555,7 @@ header{justify-content:center;text-align:center}
 <footer>© 2026 JameenGhar.com | Real Estate Management Portal</footer>
 
 <script type="module">
+import {syncSellerDemandCards} from "./seller-demand-sync.js";
 import {mountDashboardLoginControls} from "./dashboard-login-controls.js?v=seller-1";
 
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
@@ -600,6 +602,7 @@ const auth=getAuth(app);
 const db=getFirestore(app);
 
 const $=id=>document.getElementById(id);
+$("syncSellerDemands").onclick=async()=>{const button=$("syncSellerDemands"),status=$("sellerDemandSyncStatus");button.disabled=true;status.textContent="Refreshing seller leads…";try{const n=await syncSellerDemandCards(db);status.textContent=n+" privacy-safe leads synced.";localStorage.setItem("sellerDemandSyncVersion","1");}catch{status.textContent="Sync failed. Check Firestore rules and retry.";}finally{button.disabled=false;}};
 mountDashboardLoginControls(auth,sendPasswordResetEmail);
 
 let allLeads=[];
@@ -1957,6 +1960,7 @@ return;
 if(user.uid===OWNER_UID){
 
 $("ownerCard").classList.remove("hidden");
+if(localStorage.getItem("sellerDemandSyncVersion")!=="1")$("syncSellerDemands").click();
 
 try{
 
