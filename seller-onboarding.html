@@ -1,32 +1,28 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Post Property | JameenGhar</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#f5f8f3;color:#173627;font:16px/1.5 system-ui,sans-serif}
-header,main{max-width:780px;margin:auto;padding:18px}header{display:flex;gap:16px;align-items:center;flex-wrap:wrap}a{color:#075c35}
-main{background:white;border:1px solid #d9e5db;border-radius:18px;margin:12px auto 40px;padding:22px}
-h1,h2{color:#064d2b;line-height:1.2}label{display:block;font-weight:650;margin-top:12px}
-input,select{width:100%;padding:10px;border:1px solid #b9c9bd;border-radius:8px;font:inherit;margin-top:4px}
-button{background:#08683e;color:white;border:0;padding:11px 15px;border-radius:9px;font:inherit;font-weight:650;cursor:pointer;margin:10px 0}
-button:disabled{opacity:.6;cursor:wait}.hint{font-size:13px;color:#52655a}.field{min-width:0}.notice{padding:12px;background:#edf7ef;border-radius:10px;margin:14px 0}
-[hidden]{display:none!important}.buyer-password-row{display:flex;gap:8px}.buyer-password-row input{min-width:0;flex:1}.buyer-password-row button{margin:4px 0 0;background:#edf7ef;color:#064d2b;font-size:13px}
-article{border:1px solid #d9e5db;border-radius:10px;padding:12px;margin:10px 0}
-</style></head><body><header><strong>JameenGhar</strong><a href="./?buyer=1">Back to Buyer Dashboard</a></header>
-<main><h1 id="heading">Post your first property</h1>
-<p>Use your verified JameenGhar Buyer email and password. Your Seller Dashboard is created after a complete property submission.</p>
-<section id="loginPanel" hidden><h2>Buyer sign in</h2>
-<form id="loginForm"><label>Email</label><input id="email" type="email" autocomplete="username" required>
-<label>JameenGhar password</label><input id="password" type="password" autocomplete="current-password" required>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seller Dashboard | JameenGhar</title>
+<link rel="stylesheet" href="./demand.css?v=locality-1">
+<link rel="stylesheet" href="./seller-dashboard.css?v=1"></head>
+<body>
+<header class="public-header"><strong class="brand"><svg viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 19 20 4l17 15M8 17v18h24V17M16 35V23h8v12"/></svg>JameenGhar</strong><a href="./?buyer=1">Back to Buyer Dashboard</a></header>
+<main id="sellerMain">
+<div id="sellerIntro"><div class="eyebrow">Seller workspace</div><h1 id="heading">Post your first property</h1>
+<p class="muted">Use your verified JameenGhar Buyer email and password. Your Seller Dashboard is created after a complete property submission.</p></div>
+<section id="loginPanel" hidden><h2>Dashboard sign in</h2>
+<form id="loginForm"><label for="email">Email</label><input id="email" type="email" autocomplete="username" required>
+<label for="password">JameenGhar password</label><input id="password" type="password" autocomplete="current-password" required>
 <button type="submit">Sign in</button></form></section>
-<section id="dashboard" hidden>
-<nav aria-label="Seller Dashboard"><button id="sellerShowLeads" type="button" aria-pressed="true">Leads Universe</button>
-<button id="sellerShowWorkspace" type="button" aria-pressed="false">My Working Planet</button></nav>
-<section id="sellerLeadPanel"><h2>Leads Universe</h2><p>Latest verified buyer and rental requirements. Contact details and exact pins stay private.</p>
-<p id="sellerLeadStatus" role="status"></p><div id="sellerLeadList"></div></section>
-<section id="sellerWorkPanel" hidden><h2>My Working Planet</h2><h3>My property submissions</h3><div id="applications"></div>
-<button id="newProperty" type="button">Post another property</button></section></section>
+<section id="dashboard" hidden class="jg-shell">
+<button class="side-overlay" id="sellerOverlay" type="button" aria-label="Close navigation"></button>
+<aside class="jg-side" aria-label="Seller navigation">
+<div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 19 20 4l17 15M8 17v18h24V17M16 35V23h8v12"/></svg>JameenGhar</div>
+<div class="side-caption">Seller workspace</div><nav id="sellerNav"></nav>
+<div class="side-foot">JameenGhar · Real Estate</div></aside>
+<div class="jg-content"><header class="jg-top"><div class="top-title"><button class="menu-toggle" id="sellerMenu" type="button" aria-label="Open navigation" aria-expanded="false">☰</button> Seller Dashboard</div>
+<div class="account-chip"><span class="avatar" id="sellerAvatar">S</span><span class="account-name">Verified seller</span></div></header>
+<div class="jg-page"><div id="sellerView"></div><div id="sellerPostMount" hidden><div class="page-head"><div><div class="eyebrow">Property workspace</div><h1>Post Property</h1><p>Complete the property details and private authorization document.</p></div></div></div></div></div></section>
 <form id="sellerForm" hidden>
-<button id="backToSeller" type="button" hidden>Back to My Working Planet</button>
+<button id="backToSeller" class="secondary" type="button" hidden>Back to My Working Planet</button>
 <label>Your full name *</label><input name="sellerName" required minlength="2" maxlength="100" autocomplete="name">
 <label>Listing as *</label><select name="listerType" required><option value="">Select</option><option value="owner">Property owner</option><option value="broker">Authorized broker</option></select>
 <div class="field full"><label>Property Title *</label><input name="title" required maxlength="120" placeholder="e.g. JDA North Facing Plot in Vaishali Nagar"></div>
@@ -48,4 +44,4 @@ article{border:1px solid #d9e5db;border-radius:10px;padding:12px;margin:10px 0}
 <div class="full"><button type="submit">Submit Property for Owner Verification</button></div>
 </form>
 <p id="status" role="status" aria-live="polite"></p></main>
-<script type="module" src="./seller-onboarding.js?v=seller-workspace-2"></script></body></html>
+<script type="module" src="./seller-onboarding.js?v=seller-ui-2"></script></body></html>
