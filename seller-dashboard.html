@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seller Dashboard | JameenGhar</title>
+<link rel="stylesheet" href="./demand.css?v=locality-1">
+<link rel="stylesheet" href="./seller-dashboard.css?v=brand-8"></head>
+<body>
+<header class="public-header"><strong class="brand"><img src="./jameenghar-logo.png" alt="JameenGhar.com"></strong><a href="./?buyer=1">Back to Buyer Dashboard</a></header>
+<main id="sellerMain">
+<div id="sellerIntro"><div class="eyebrow">Seller workspace</div><h1 id="heading">Seller Dashboard</h1>
+<p class="muted">Sign in with your verified JameenGhar Buyer account to open your seller workspace.</p></div>
+<section id="loginPanel" hidden><h2>Dashboard sign in</h2>
+<form id="loginForm"><label for="email">Email</label><input id="email" type="email" autocomplete="username" required>
+<label for="password">JameenGhar password</label><input id="password" type="password" autocomplete="current-password" required>
+<button type="submit">Sign in</button></form></section>
+<section id="firstSellerSetup" class="first-seller-setup" hidden>
+<div class="eyebrow">Seller setup</div><h2>Post your first property</h2>
+<p class="muted">Your Seller Dashboard opens after your first property is successfully submitted.</p>
+<div class="card-actions"><button id="startFirstProperty" type="button">Post Property</button>
+<button id="firstSellerSignOut" class="outline" type="button">Sign out</button></div>
+</section>
+<section id="dashboard" hidden class="jg-shell">
+<button class="side-overlay" id="sellerOverlay" type="button" aria-label="Close navigation"></button>
+<aside class="jg-side" aria-label="Seller navigation">
+<a class="brand brand-home" href="./" target="_blank" rel="noopener noreferrer" aria-label="Open JameenGhar website in a new tab"><img src="./jameenghar-logo.png" alt="JameenGhar.com"></a>
+<div class="side-caption">Seller workspace</div><nav id="sellerNav"></nav>
+<div class="side-foot">JameenGhar · Real Estate</div></aside>
+<div class="jg-content"><header class="jg-top"><div class="top-title"><button class="menu-toggle" id="sellerMenu" type="button" aria-label="Open navigation" aria-expanded="false">☰</button> Seller Dashboard</div>
+<div class="account-chip"><span class="avatar" id="sellerAvatar">S</span><span class="account-name">Verified seller</span></div></header>
+<div class="jg-page"><div id="sellerView"></div><div id="sellerPostMount" hidden><div class="page-head"><div><div class="eyebrow">Property workspace</div><h1>Post Property</h1><p>Complete the property details and private authorization document.</p></div></div></div></div></div></section>
+<form id="sellerForm" hidden>
+<button id="backToSeller" class="secondary" type="button" hidden>Back to My Working Planet</button>
+<label>Your full name *</label><input name="sellerName" required minlength="2" maxlength="100" autocomplete="name">
+<label>Listing as *</label><select name="listerType" required><option value="">Select</option><option value="owner">Property owner</option><option value="broker">Authorized broker</option></select>
+<div class="field full"><label>Property Title *</label><input name="title" required maxlength="120" placeholder="e.g. JDA North Facing Plot in Vaishali Nagar"></div>
+<div class="field"><label>Sale / Rent *</label><select name="transactionType"><option value="sale">For Sale</option><option value="rent">For Rent</option></select></div>
+<div class="field"><label>Property Type *</label><select name="propertyType" required><option value="">Select</option><option>Plot</option><option>Independent House</option><option>Flat / Apartment</option><option>Villa</option><option>Commercial</option><option>Agricultural Land</option><option>Other</option></select></div>
+<div class="field"><label>City *</label><input name="city" required value="Jaipur"></div>
+<div class="field"><label>Locality / Area *</label><input name="locality" required maxlength="120"></div>
+<div class="field full"><label>Google Maps Pin / Exact Location (Owner-only) *</label><input name="mapPin" type="url" required placeholder="Paste Google Maps location link"></div>
+<div class="field"><label>Asking Price (₹) *</label><input name="askingPrice" type="number" min="1" required></div>
+<div class="field"><label>Area / Plot Size *</label><input name="area" type="number" min="1" required></div>
+<div class="field"><label>Area Unit *</label><select name="areaUnit"><option>Gaj</option><option>Sq Ft</option><option>Sq Meter</option><option>Bigha</option></select></div>
+<div class="field"><label>Facing</label><input name="facing" placeholder="North / East"></div>
+<div class="field"><label>Road Width</label><input name="roadWidth" placeholder="e.g. 30 ft"></div>
+<div class="field full"><label>1. Property Front View Photo *</label><input id="propertyFrontPhoto" type="file" accept="image/jpeg,image/png,image/webp" required><span class="hint">One clear exterior/front-view photo. JPG / PNG / WebP, maximum 5 MB before processing. Visible to buyers after Owner approval.</span></div>
+<div class="field full"><label>2. Property Interior Photo *</label><input id="propertyInteriorPhoto" type="file" accept="image/jpeg,image/png,image/webp" required><span class="hint">One clear interior photo. JPG / PNG / WebP, maximum 5 MB before processing. Visible to buyers after Owner approval.</span></div>
+<div class="field full"><label>Property Video — 1 compulsory, maximum 60 seconds *</label><input id="propertyVideo" type="file" accept="video/mp4,video/webm,video/quicktime" required><span class="hint">MP4 / WebM / MOV. Maximum 60 seconds and 10 MB. Keep camera steady and show the property clearly.</span></div>
+<div class="field full"><label>Property Proof Document Photo — compulsory *</label><input id="proofDocument" type="file" accept="image/jpeg,image/png,image/webp" required><span class="hint">One clear photo/scan of ownership, allotment/possession proof or valid broker authorization/mandate. JPG / PNG / WebP, maximum 8 MB. This document is uploaded privately and visible only to Owner.</span></div>
+<div class="full notice">Owner approval is mandatory. Property will not be published or matched until proof-document verification. The document is private and must never be shared with buyers or other brokers.</div>
+<div class="full"><button type="submit">Submit Property for Owner Verification</button></div>
+</form>
+<p id="status" role="status" aria-live="polite"></p></main>
+<script type="module" src="./seller-onboarding.js?v=seller-ui-7"></script></body></html>
