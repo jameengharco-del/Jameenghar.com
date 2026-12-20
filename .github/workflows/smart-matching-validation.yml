@@ -31,6 +31,7 @@ jobs:
           node --check demand-map.js
           node --check demand-fields.js
           node --check visitor-demand.js
+          node --test scripts/test-buyer-password-setup.mjs
           node --check leads-universe.js
           node --test scripts/test-demand-map.mjs
       - name: Test locality search and approximate pins
