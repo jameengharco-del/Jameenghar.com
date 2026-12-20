@@ -111,3 +111,15 @@ button:not(.side-link):not(.outline):not(.secondary):not(.danger):not(.shortcut)
 .first-seller-setup .card-actions{margin-top:18px}
 .brand-home{text-decoration:none;border-radius:8px}
 .brand-home:hover{background:#fff5ee}
+
+
+/* Compact, accessible password visibility control */
+#loginForm .buyer-password-row{align-items:center;gap:6px}
+#loginForm .buyer-password-row .compact-password-toggle{
+ width:36px!important;height:36px!important;flex:none;padding:0!important;
+ display:grid;place-items:center;border:1px solid var(--line)!important;
+ background:#f5faf6!important;color:var(--forest)!important;border-radius:9px!important
+}
+#loginForm .compact-password-toggle[aria-pressed="true"]{background:#fff0e5!important;color:#a83b00!important}
+#loginForm .buyer-password-note:empty{display:none}
+#sellerLoadError .card-actions{margin-top:14px}
