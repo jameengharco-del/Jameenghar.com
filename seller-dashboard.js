@@ -7,6 +7,7 @@ import {createDemandMap} from "./demand-map.js?v=seven-1";
 import {matchBuyerListing} from "./smart-match-core.js";
 
 const paths={
+ file:'<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h6M9 16h6"/>',
  leads:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-3.9"/><circle cx="9" cy="7" r="4"/><path d="M16 3.2a4 4 0 0 1 0 7.6"/>',
  planet:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18Z"/>',
  home:'<path d="m3 11 9-8 9 8M5 10v11h14V10M9 21v-7h6v7"/>',
@@ -26,7 +27,7 @@ function button(label,fn,cls="outline"){const b=node("button",cls,label);b.type=
 function safeImage(url){try{const u=new URL(url);return u.protocol==="https:"&&u.hostname==="ik.imagekit.io"?u.href:"";}catch{return "";}}
 const groups=[
  ["Overview",[["leads","Leads Universe","leads"],["workspace","My Working Planet","planet"]]],
- ["Properties",[["properties","My Properties","home"],["post","Post Property","plus"]]],
+ ["Properties",[["properties","My Properties","home"],["drafts","My Drafts","file"],["post","Post Property","plus"]]],
  ["Activity",[["chat","Conversations","message"],["buyerForm","Share buying requirement","target"],["enquiries","Enquiries","message"],["matches","Smart Matches","target"],["visits","Site Visits","calendar"]]],
  ["Insights",[["analytics","Analytics","chart"],["videos","Social Videos","video"],["settings","Settings","settings"]]]
 ];
@@ -198,6 +199,14 @@ export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProf
   shortcuts(root,["properties","post","enquiries","matches","visits","analytics","videos"]);
   const p=node("section","panel");p.style.marginTop="20px";p.append(node("h3","","Recent properties"));propertyCards(p,state.properties.slice(0,3));root.append(p);
  }
+ async function renderDrafts(){
+  head(root,"Private workspace","My Drafts","Resume your unfinished property listing. Photos, video and proof must be added again.");
+  const panel=node("section","panel");panel.textContent="Loading your private draft…";root.append(panel);
+  try{const snap=await getDoc(doc(db,"sellerListingDrafts",user.uid));if(!alive||state.view!=="drafts")return;
+   panel.replaceChildren();if(!snap.exists()){panel.append(node("p","muted","No saved drafts yet."),button("Post Property",()=>go("post"),"primary-post"));return;}
+   const d=snap.data();panel.append(node("h3","",d.title||"Unfinished property"),node("p","muted",(d.locality||"Location not entered")+" · "+dateText(d.updatedAt)),button("Resume draft",()=>go("post"),"primary-post"));
+  }catch{if(alive&&state.view==="drafts")panel.textContent="Could not load your private draft. Please retry.";}
+ }
  function renderProperties(){head(root,"Property workspace","My Properties","Track your own property submissions and their review status.");
   const bar=node("div","card-actions");bar.append(button("Post Property",()=>go("post"),""),button("Refresh properties",()=>loadProperties()));root.append(bar);propertyCards(root,state.properties);}
  function renderMatches(){
@@ -259,7 +268,7 @@ export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProf
   if(!alive||state.view==="post")return;
   clearMap();root.replaceChildren();
   if(state.view==="chat"){stopChat?.();stopChat=mountMarketChat(root,db,user,"seller",{initialId:chatId});chatId=null;}
-  else if(state.view==="leads")renderLeads();else if(state.view==="workspace")renderWorkspace();else if(state.view==="properties")renderProperties();
+  else if(state.view==="leads")renderLeads();else if(state.view==="workspace")renderWorkspace();else if(state.view==="properties")renderProperties();else if(state.view==="drafts")renderDrafts();
   else if(state.view==="matches")renderMatches();else if(state.view==="enquiries"||state.view==="visits")renderTracker(state.view==="visits"?"visit":"enquiry");
   else if(state.view==="analytics")renderAnalytics();else if(state.view==="videos")renderVideos();else if(state.view==="settings")renderSettings();
  }

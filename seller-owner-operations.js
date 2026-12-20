@@ -2,14 +2,15 @@ import {collection,doc,onSnapshot,addDoc,serverTimestamp,query,orderBy} from "ht
 export function mountSellerOwnerOperations(db,container){
  const make=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;return e;};
  const drafts=make("div","Loading private drafts…"),roles=make("div","Loading declared roles…");
- container.append(make("h2","Half Posted"),make("p","Private, consented drafts from verified accounts. Media and proof must be selected again."),drafts,make("h2","Seller identification · Owner only"),roles);
+ container.append(make("h2","Unpublished Listings"),make("p","Private drafts saved with consent, shown by the name entered by each seller. Media and proof must be selected again."),drafts,make("h2","Seller identification · Owner only"),roles);
  const showDate=t=>t?.toDate?.().toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})||"Time unavailable";
  const stopDrafts=onSnapshot(query(collection(db,"sellerListingDrafts"),orderBy("updatedAt","desc")),snap=>{
   drafts.replaceChildren();
   if(snap.empty){drafts.textContent="No saved unfinished listings.";return;}
-  for(const s of snap.docs){
+  const byName=[...snap.docs].sort((a,b)=>(a.data().sellerName||"").localeCompare(b.data().sellerName||"","en-IN",{sensitivity:"base"}) || (b.data().updatedAt?.toMillis?.()||0)-(a.data().updatedAt?.toMillis?.()||0));
+  for(const s of byName){
    const d=s.data(),card=make("section","");card.className="notice";
-   card.append(make("strong",d.sellerName||"Name not entered"),make("p","Mobile: "+(d.contactMobile||"Not provided")+" · "+(d.listerType||"Role not selected")+" · "+showDate(d.updatedAt)));
+   card.append(make("strong","Unpublished by "+(d.sellerName||"Name not entered")),make("p","Mobile: "+(d.contactMobile||"Not provided")+" · "+(d.listerType||"Role not selected")+" · "+showDate(d.updatedAt)));
    for(const [k,label] of [["title","Title"],["transactionType","Transaction"],["propertyType","Type"],["city","City"],["locality","Locality"],["askingPrice","Price"],["area","Area"],["areaUnit","Unit"],["plotLength","Length"],["plotWidth","Width"],["dimensionUnit","Dimension unit"],["facing","Facing"],["roadWidth","Road width"],["mapPin","Private pin"]]){
     if(d[k])card.append(make("p",label+": "+d[k]));
    }
