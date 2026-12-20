@@ -1,3 +1,4 @@
+import {mountSellerGuidance} from "./seller-form-guidance.js?v=1";
 import {createDemandMap} from "./demand-map.js?v=exact-1";
 import {attachLocalitySearch} from "./locality-search.js?v=seller-1";
 import {initSellerDashboard} from "./seller-dashboard.js?v=10";
@@ -18,10 +19,12 @@ $("forgotPassword").onclick=async()=>{
  catch{say("Could not request a reset email. Please try again later.");}
 };
 const propertyForm=$("sellerForm"), locality=propertyForm.elements.locality, city=propertyForm.elements.city, pinInput=propertyForm.elements.mapPin;
+const guidance=mountSellerGuidance(propertyForm,{onMapFocus:()=>showSellerMap()});
 let sellerMap=null;
 function showSellerMap(){
  if(!sellerMap)sellerMap=createDemandMap($("sellerLocationMap"),{initialZoom:10,precise:true,onSelect:point=>{
   pinInput.value=point?"https://www.google.com/maps?q="+point.lat.toFixed(6)+","+point.lng.toFixed(6):"";
+  pinInput.dispatchEvent(new Event("change",{bubbles:true}));
   $("sellerLocationStatus").textContent=point?"✓ Private property pin selected. Drag it to adjust.":"Select the property pin on the map.";
  }});
  else sellerMap.refresh();
@@ -194,7 +197,7 @@ async function screenPropertyMedia(photos,video){
 }
 
 $("sellerForm").onsubmit=async e=>{
- e.preventDefault();const button=e.submitter;button.disabled=true;
+ e.preventDefault();if(!guidance.validate())return;const button=e.submitter;button.disabled=true;
  try{
   const form=e.currentTarget,d=Object.fromEntries(new FormData(form)),front=$("propertyFrontPhoto").files[0],interior=$("propertyInteriorPhoto").files[0],video=$("propertyVideo").files[0],proof=$("proofDocument").files[0];
   if(!currentUser?.emailVerified)throw new Error("Sign in with a verified Buyer account.");
@@ -206,7 +209,7 @@ $("sellerForm").onsubmit=async e=>{
    el.onloadedmetadata=()=>{URL.revokeObjectURL(url);resolve(el.duration)};
    el.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("Could not read video."))};el.src=url;
   });
-  if(!Number.isFinite(duration)||duration<=0||duration>60)throw new Error("Video must be 60 seconds or shorter.");
+  if(!Number.isFinite(duration)||duration<=0||duration>60){guidance.showIssue("propertyVideo","Choose a video that is 60 seconds or shorter.");throw new Error("Video must be 60 seconds or shorter.");}
   if(!d.mapPin)throw new Error("Select the property pin on the map before submitting.");
   const pin=new URL(d.mapPin);if(pin.protocol!=="https:")throw new Error("Use an HTTPS map link.");
   await getPermit(currentUser);
