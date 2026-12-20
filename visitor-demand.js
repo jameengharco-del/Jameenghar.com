@@ -1,8 +1,9 @@
+import {saveBuyerPassword} from "./buyer-password-setup.js?v=1";
 import {announceLead} from "./seller-push.js?v=2";
 import {sellerDemandCard} from "./seller-demand-card-data.js";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
 import {getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification,
-  sendPasswordResetEmail, updatePassword, onAuthStateChanged, reload} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
+  sendPasswordResetEmail, updatePassword, onAuthStateChanged, reload, EmailAuthProvider, reauthenticateWithCredential} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
 import {getFirestore, doc, collection, getDoc, setDoc, writeBatch, serverTimestamp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
 import {mountPasswordControls, generateBuyerPassword} from "./password-controls.js?v=buyer-3";
 import {mountVisitorFields} from "./visitor-fields.js?v=location-2";
@@ -38,6 +39,9 @@ export function initVisitorDemand(config) {
         <label>New JameenGhar password</label><input data-new-password type="password" autocomplete="new-password" minlength="6">
         <label>Confirm new password</label><input data-confirm-password type="password" autocomplete="new-password" minlength="6">
         <button type="submit" class="demand-action" data-create-submit>Save password &amp; open Buyer Dashboard</button></section>
+      <section data-setup-recovery hidden><h3>Finish your JameenGhar password setup</h3>
+        <p>For your security, request a new password setup link. Set your JameenGhar password from the email, then return and sign in.</p>
+        <button type="button" class="demand-action" data-setup-send>Email secure setup link</button></section>
       <section data-recover hidden><h3>Finish on this device</h3>
         <p>Enter the email you verified to receive a secure JameenGhar password setup link.</p>
         <label>Verified email</label><input data-recover-email type="email" autocomplete="email">
@@ -53,12 +57,12 @@ export function initVisitorDemand(config) {
   mountPasswordControls(q("[data-recover-password]"));
   mountPasswordControls(q("[data-new-password]"));
   mountPasswordControls(q("[data-confirm-password]"));
-  let login = false, busy = false, stage = 1, waiting = false, creating = false, pendingUid = null;
+  let login = false, busy = false, stage = 1, waiting = false, creating = false, pendingUid = null, temporaryCredential = null;
   const tell = text => { status.textContent = text; };
   function setStage(next) {
     stage = next;
     [1, 2, 3].forEach(n => { q('[data-step="' + n + '"]').hidden = next !== n; });
-    q("[data-wait]").hidden = true; q("[data-create]").hidden = true; q("[data-recover]").hidden = true;
+    q("[data-wait]").hidden = true; q("[data-create]").hidden = true; q("[data-recover]").hidden = true; q("[data-setup-recovery]").hidden = true;
     q("[data-progress]").textContent = ["1 of 3 · Property details", "2 of 3 · Nearby location", "3 of 3 · Email verification"][next - 1] || "JameenGhar account setup";
     q(".visitor-progress b").style.width = (Math.min(next, 3) / 3 * 100) + "%";
     if (next === 2) fields.showMap();
@@ -73,6 +77,22 @@ export function initVisitorDemand(config) {
     setStage(4); q("[data-create]").hidden = false;
     tell("Email verified. Create your JameenGhar password to open your Buyer Dashboard.");
   }
+  function showSetupRecovery() {
+    temporaryCredential = null; creating = false;
+    q("[data-new-password]").value = ""; q("[data-confirm-password]").value = "";
+    setStage(4); q("[data-setup-recovery]").hidden = false;
+    tell("Your secure session needs to be renewed. Use the email setup link to continue.");
+  }
+  q("[data-setup-send]").onclick = async () => {
+    const user = auth.currentUser;
+    if (!user?.email || busy) { tell("Please sign in to your JameenGhar account first."); return; }
+    busy = true; q("[data-setup-send]").disabled = true;
+    try {
+      await sendPasswordResetEmail(auth, user.email, {url: location.origin + "/?demand=resume"});
+      tell("Setup link requested. Open the latest JameenGhar email, create your password, then sign in here.");
+    } catch (error) { tell(emailError(error)); }
+    finally { busy = false; q("[data-setup-send]").disabled = false; }
+  };
   function showRecover() {
     waiting = false; creating = false; setStage(4); q("[data-recover]").hidden = false;
     tell("Your verification link was opened on a different browser. You can finish securely here.");
@@ -111,7 +131,8 @@ export function initVisitorDemand(config) {
     if (error.code === "auth/too-many-requests" || error.code === "auth/quota-exceeded") return "Email limit reached. Please try again later.";
     if (error.code === "auth/network-request-failed") return "Connection failed. Check your internet and try again.";
     if (error.code === "auth/unauthorized-continue-uri" || error.code === "auth/unauthorized-domain") return "Verification link configuration needs attention. Please contact JameenGhar.";
-    return error.message || "Something went wrong. Please try again.";
+    if (error.code === "auth/requires-recent-login") return "Please sign in again to continue securely.";
+    return "Could not complete the request. Please try again or use password recovery.";
   }
   async function sendVerification(user) {
     try { await sendEmailVerification(user, {url: location.origin + "/?demand=verified"}); }
@@ -201,7 +222,11 @@ export function initVisitorDemand(config) {
       if (password.length < 6 || password !== confirm) { tell("Enter matching passwords of at least 6 characters."); return; }
       busy = true; q("[data-create-submit]").disabled = true;
       try {
-        await updatePassword(user, password);
+        const temporaryPassword = temporaryCredential?.uid === user.uid ? temporaryCredential.password : null;
+        const saved = await saveBuyerPassword({user, password, temporaryPassword, updatePassword,
+          reauthenticate: (u, p) => reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, p))});
+        if (!saved) { showSetupRecovery(); return; }
+        temporaryCredential = null;
         q("[data-new-password]").value = ""; q("[data-confirm-password]").value = "";
         await finishPending(user);
       } catch (error) { tell(emailError(error)); }
@@ -227,6 +252,7 @@ export function initVisitorDemand(config) {
         const password = login ? q("[data-password]").value : generateBuyerPassword();
         user = (login ? await signInWithEmailAndPassword(auth, email, password)
           : await createUserWithEmailAndPassword(auth, email, password)).user;
+        if (!login) temporaryCredential = {uid: user.uid, password};
       }
       const demand = {...data, creatorUid: user.uid, creatorName: name, verification: "email", source: "visitor", status: "open"};
       const demandId = doc(collection(db, "marketDemands")).id;
@@ -244,11 +270,16 @@ export function initVisitorDemand(config) {
   };
   const params = new URLSearchParams(location.search);
   const returning = params.get("demand") === "verified" || params.get("demand") === "verify";
+  const resuming = params.get("demand") === "resume";
   let ready = false;
   onAuthStateChanged(auth, async user => {
     if (ready) return;
     ready = true;
-    if (returning) {
+    if (resuming) {
+      open(); showRecover();
+      if (user?.email) q("[data-recover-email]").value = user.email;
+      tell("Sign in with your new JameenGhar password to open your Buyer Dashboard.");
+    } else if (returning) {
       open();
       if (!user || !(await resumeDraft())) showRecover();
     }
