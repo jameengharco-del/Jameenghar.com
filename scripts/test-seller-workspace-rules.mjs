@@ -16,7 +16,20 @@ try{
   for(const id of [uid,otherUid])await setDoc(doc(db,"sellerProfiles",id),{firstPropertyId:propertyId,createdAt:serverTimestamp()});
   await setDoc(doc(db,"sellerApplications",propertyId),{sellerUid:uid,propertyId,createdAt:serverTimestamp()});
   await setDoc(doc(db,"socialPublishing",propertyId),{status:"awaiting_renderer"});
+  await setDoc(doc(db,"sellerDemandCards","demand-a"),{purpose:"Buy",locationLabel:"Jaipur"});
  });
+ const newcomer=env.authenticatedContext("new-seller",{email_verified:true}).firestore();
+ const unverifiedNew=env.authenticatedContext("new-unverified",{email_verified:false}).firestore();
+ const access=(db,id)=>doc(db,"sellerWorkspaceAccess",id);
+ await assertFails(getDoc(doc(newcomer,"sellerDemandCards","demand-a")));
+ await assertFails(setDoc(access(unverifiedNew,"new-unverified"),{createdAt:serverTimestamp()}));
+ await assertFails(setDoc(access(newcomer,uid),{createdAt:serverTimestamp()}));
+ await assertFails(setDoc(access(newcomer,"new-seller"),{createdAt:serverTimestamp(),role:"admin"}));
+ await assertSucceeds(setDoc(access(newcomer,"new-seller"),{createdAt:serverTimestamp()}));
+ await assertSucceeds(getDocs(collection(newcomer,"sellerDemandCards")));
+ await assertFails(getDoc(access(a,"new-seller")));
+ await assertFails(updateDoc(access(newcomer,"new-seller"),{createdAt:serverTimestamp()}));
+ await assertFails(getDoc(doc(newcomer,"socialPublishing",propertyId)));
  await assertFails(setDoc(item(unverified),data()));
  await assertFails(setDoc(item(b),data()));
  await assertFails(setDoc(item(a),{...data(),propertyId:"zzzzzzzzzzzzzzzzzzzz"}));
@@ -34,3 +47,4 @@ try{
  await assertSucceeds(deleteDoc(item(a)));
  console.log("PASS seller workspace isolation and social status access");
 }finally{await env.cleanup();}
+
