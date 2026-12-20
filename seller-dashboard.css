@@ -49,3 +49,31 @@ body:has(.workspace-open)>.public-header{display:none}.workspace-open #sellerInt
 @media(max-width:760px){.jg-page #sellerForm{padding:13px}.jg-top .account-chip{display:none}}
 .shortcut svg{width:22px;height:22px;stroke:var(--green);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .top-alert span{font-size:11px;background:#e1c373;border-radius:20px;padding:1px 6px}
+
+/* JameenGhar website palette and typography */
+:root{--forest:#064d2b;--forest-deep:#fff;--green:#0b6840;--gold:#ff5a0a;--ink:#17251d;--muted:#64736a;--line:#e4eae5;--paper:#fff;--wash:#f6f8f5;--shadow:0 4px 16px #17251d0a}
+body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--wash)}
+h1,h2,.brand{font-family:inherit}h1,h2{color:var(--ink);letter-spacing:-.045em;font-weight:750}
+.public-header{background:#fff;color:var(--ink);border-bottom:1px solid var(--line);padding:10px 24px}
+.public-header a{color:var(--forest);font-weight:700;text-decoration:none}
+.brand img{display:block;width:178px;height:54px;object-fit:contain}
+.jg-side{background:#fff;color:var(--ink);border-right:1px solid var(--line);padding-top:15px}
+.jg-side .brand{padding:0 5px 12px;justify-content:center;border-bottom:1px solid var(--line)}
+.side-caption,.side-group-label{color:var(--muted);letter-spacing:.1em}
+.side-link{color:var(--ink);font-weight:600}
+.side-link:hover{background:#f2f7f3}
+.side-link[aria-current="page"]{background:#e1f0e6;color:var(--forest);border-color:#cfe3d5;box-shadow:inset 3px 0 0 var(--green)}
+.side-foot{color:var(--muted);border-top:1px solid var(--line)}
+.jg-top{background:#fff}.top-title:before{background:var(--gold)}
+.eyebrow{color:var(--green);letter-spacing:.11em}
+.metric-icon,.tile-icon{background:#e1f0e6;color:var(--green)}
+.panel,.metric,.lead-card,.property-card,.task-card{border-color:var(--line);border-radius:16px}
+.lead-card.selected{border-color:#a8cdb5;box-shadow:0 0 0 2px #0b68400d}
+button:not(.side-link):not(.outline):not(.secondary):not(.danger):not(.shortcut):not(.top-alert):not(.menu-toggle):not(.side-overlay),.action:not(.outline){background:var(--gold);color:#fff}
+button:not(.side-link):not(.outline):not(.secondary):not(.danger):not(.shortcut):not(.top-alert):not(.menu-toggle):not(.side-overlay):hover,.action:not(.outline):hover{background:#e34c00}
+.top-alert,.menu-toggle{background:#f0f6f1;color:var(--forest)}
+.top-alert span,.side-link .nav-count{background:#ffeadc;color:#a83b00}
+.shortcut,.outline,.secondary{color:var(--forest)}
+.badge{background:#e1f0e6;color:var(--forest)}
+.notice,.empty{background:#f5faf6}
+@media(max-width:760px){.jg-side{box-shadow:0 0 25px #17251d25}}
