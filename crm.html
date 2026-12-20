@@ -597,6 +597,7 @@ header{justify-content:center;text-align:center}
 <footer>© 2026 JameenGhar.com | Real Estate Management Portal</footer>
 
 <script type="module">
+import {sellerDemandCard} from "./seller-demand-card-data.js";
 import {mountDashboardLoginControls} from "./dashboard-login-controls.js?v=seller-1";
 
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
@@ -1927,7 +1928,12 @@ createdByName:profile.name||user.displayName||user.email||"Dashboard consultant"
 createdAt:serverTimestamp(),
 updatedAt:serverTimestamp()
 });
-if(demand) batch.set(doc(db,"marketDemands",leadRef.id),{...demand,creatorUid:user.uid,creatorName:profile.name,verification:"email",source:"crm",status:"open",createdAt:serverTimestamp()});
+if(demand) {
+ const published={...demand,creatorUid:user.uid,creatorName:profile.name,verification:"email",source:"crm",status:"open",createdAt:serverTimestamp()};
+ batch.set(doc(db,"marketDemands",leadRef.id),published);
+ const card=sellerDemandCard(published);
+ if(card) batch.set(doc(db,"sellerDemandCards",leadRef.id),card);
+}
 await batch.commit();
 if(demand){crmDemand.reset();$("crmDemandFields").querySelector('[data-field="purpose"]').value="Buy";$("crmDemandConsent").checked=false;}
 $("newLeadName").value="";
