@@ -106,3 +106,8 @@ button:not(.side-link):not(.outline):not(.secondary):not(.danger):not(.shortcut)
 .top-alert span,.side-link .nav-count{background:#ffeadb;color:#a83b00}
 .onboarding-panel{max-width:760px;border-top:3px solid var(--gold);padding:24px}
 .onboarding-panel p{margin-top:6px}.onboarding-panel .primary-post{background:var(--gold);color:white;border-radius:10px}
+.first-seller-setup{border-top:3px solid var(--gold);padding:4px 0 8px}
+.first-seller-setup h2{margin:5px 0 8px}
+.first-seller-setup .card-actions{margin-top:18px}
+.brand-home{text-decoration:none;border-radius:8px}
+.brand-home:hover{background:#fff5ee}

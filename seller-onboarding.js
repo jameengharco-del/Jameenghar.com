@@ -1,4 +1,4 @@
-import {initSellerDashboard} from "./seller-dashboard.js?v=4";
+import {initSellerDashboard} from "./seller-dashboard.js?v=6";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,reload,signOut,sendPasswordResetEmail} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
 import {getFirestore,doc,collection,getDoc,getDocs,query,where,setDoc,writeBatch,serverTimestamp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
@@ -19,6 +19,17 @@ $("loginForm").onsubmit=async e=>{
 async function loadDashboard(user){
  const profile=await getDoc(doc(db,"sellerProfiles",user.uid));profileExists=profile.exists();
  if(stopWorkspace){stopWorkspace();stopWorkspace=null;}
+ $("firstSellerSetup").hidden=true;
+ $("sellerIntro").hidden=false;
+ if(!profileExists){
+  $("dashboard").hidden=true;
+  $("sellerMain").classList.remove("workspace-open");
+  $("sellerMain").append($("sellerForm"));
+  $("sellerForm").hidden=true;
+  $("sellerIntro").hidden=true;
+  $("firstSellerSetup").hidden=false;
+  return;
+ }
  $("dashboard").hidden=false;
  $("sellerMain").classList.add("workspace-open");
  $("sellerForm").hidden=true;
@@ -31,6 +42,7 @@ async function loadDashboard(user){
 onAuthStateChanged(auth,async user=>{
  if(stopWorkspace){stopWorkspace();stopWorkspace=null;}
  $("sellerMain").classList.remove("workspace-open");
+ $("sellerIntro").hidden=false;$("firstSellerSetup").hidden=true;
  $("sellerMain").append($("sellerForm"));
  currentUser=user;$("loginPanel").hidden=true;$("sellerForm").hidden=true;$("dashboard").hidden=true;
  if(!user){$("loginPanel").hidden=false;say("Sign in with your existing Buyer account.");return;}
@@ -40,6 +52,14 @@ onAuthStateChanged(auth,async user=>{
   say("");await loadDashboard(user);
  }catch(error){say(error.message||"Could not load your seller details.");}
 });
+$("startFirstProperty").onclick=()=>{
+ $("firstSellerSetup").hidden=true;$("sellerForm").hidden=false;
+ $("backToSeller").hidden=false;$("backToSeller").textContent="Back to seller setup";
+ $("backToSeller").onclick=()=>{
+  $("sellerForm").hidden=true;$("firstSellerSetup").hidden=false;say("");
+ };
+};
+$("firstSellerSignOut").onclick=()=>signOut(auth).catch(()=>say("Could not sign out. Please retry."));
 async function getPermit(user){
  const ref=doc(db,"sellerUploadPermits",user.uid),snap=await getDoc(ref);
  const data=snap.exists()?snap.data():null;
