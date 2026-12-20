@@ -11,8 +11,16 @@ test("workspace modules have valid syntax",()=>{
 test("buyer and owner navigation retain existing access boundaries",()=>{
  const buyer=read("buyer-workspace.js"),admin=read("admin-workspace.js"),page=read("admin.html");
  for(const v of ["My Planet","My Requirement","Saved Properties","Account Settings"])assert.ok(buyer.includes(v));
- for(const v of ["Lead Management","Account Approvals","Performance Reports","Half Posted"])assert.ok(admin.includes(v));
+ for(const v of ["Lead Management","Account Approvals","Performance Reports","Unpublished Listings"])assert.ok(admin.includes(v));
  assert.ok(page.includes("if(user.uid===OWNER_UID)"));
  assert.ok(page.includes("mountAdminWorkspace(db)"));
  assert.ok(!buyer.includes("marketplacePrivate"));
+});
+
+test("private drafts remain accessible from seller and owner workspaces",()=>{
+ const seller=read("seller-dashboard.js"),owner=read("seller-owner-operations.js"),form=read("seller-dashboard.html");
+ assert.ok(seller.includes("My Drafts")&&seller.includes("Resume draft"));
+ assert.ok(seller.includes('doc(db,"sellerListingDrafts",user.uid)'));
+ assert.ok(owner.includes("Unpublished by ")&&owner.includes("localeCompare"));
+ assert.ok(form.includes("My Drafts and Owner Dashboard"));
 });
