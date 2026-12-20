@@ -1,7 +1,7 @@
 import {mountSellerBuyerActivity} from "./seller-buyer-activity.js?v=1";
 import {createWorkspace} from "./workspace-shell.js?v=1";
 let mounted=false,stopOperations=null,stopActivity=null;
-import {mountSellerOwnerOperations} from "./seller-owner-operations.js?v=2";
+import {mountSellerOwnerOperations} from "./seller-owner-operations.js?v=3";
 export function stopAdminOperations(){stopOperations?.();stopOperations=null;stopActivity?.();stopActivity=null;}
 export function mountAdminWorkspace(db){
  document.body.classList.add("admin-workspace-on");if(mounted)return;mounted=true;
@@ -17,7 +17,7 @@ export function mountAdminWorkspace(db){
   {id:"overview",label:"Overview",icon:"overview"},{id:"leads",label:"Lead Management",icon:"leads"},
   {id:"accounts",label:"Account Approvals",icon:"user"},{id:"reports",label:"Performance Reports",icon:"chart"},
   {id:"matching",label:"Smart Matching",icon:"target",href:"/smart-matching.html"},
-  {id:"drafts",label:"Half Posted & Seller Roles",icon:"file"},{id:"sellerBuyer",label:"Seller Buyer Activity",icon:"leads"},
+  {id:"drafts",label:"Unpublished Listings & Seller Roles",icon:"file"},{id:"sellerBuyer",label:"Seller Buyer Activity",icon:"leads"},
   {id:"stays",label:"Stays Management",icon:"home",href:"/daybnb-admin.html"},
   {id:"website",label:"JameenGhar Website",icon:"link",href:"/"}
  ],onSelect(id){for(const [k,p] of Object.entries(panels))p.hidden=k!==id;
