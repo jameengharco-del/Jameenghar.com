@@ -1,4 +1,4 @@
-import {createDemandMap} from "./demand-map.js?v=locality-1";
+import {createDemandMap} from "./demand-map.js?v=location-2";
 import {attachLocalitySearch} from "./locality-search.js";
 
 export function mountDemandFields(root) {
@@ -60,3 +60,4 @@ export function mountDemandFields(root) {
     }
   };
 }
+

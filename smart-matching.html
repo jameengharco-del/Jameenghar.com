@@ -16,6 +16,7 @@ h1,h2{color:var(--g);margin:0 0 12px}h2{padding-bottom:8px;border-bottom:2px sol
 form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.field{display:flex;flex-direction:column;gap:6px}.full{grid-column:1/-1}label{font-size:13px;font-weight:700;color:var(--g)}
 input,select,textarea{width:100%;padding:12px;border:1px solid #d2d9d1;border-radius:8px;background:#fff;color:var(--ink);font:inherit}input:focus,select:focus,textarea:focus{outline:2px solid #ffb18c;border-color:var(--o)}textarea{min-height:90px;resize:vertical}.hint{font-size:12px;color:var(--muted);line-height:1.5}.notice{padding:12px;border:1px solid #ffe2d2;border-left:3px solid var(--o);border-radius:9px;background:#fff8f3;color:#34513d;font-size:13px;line-height:1.55}.hidden{display:none!important}#status{white-space:pre-wrap;margin-top:12px;font-size:14px}.success{color:#08783c}.error{color:#b42318}
 @media(max-width:640px){form{grid-template-columns:1fr}.full{grid-column:auto}.intro,.panel{padding:18px}}
+.dimension-details{border:1px solid #dce5dc;border-radius:12px;padding:12px;background:#f7faf6}.dimension-details summary{font-weight:700;color:#064d2b;cursor:pointer}.dimension-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:10px;margin:12px 0}.dimension-grid label{display:grid;gap:5px}
 </style>
 </head>
 <body>
@@ -39,7 +40,7 @@ input,select,textarea{width:100%;padding:12px;border:1px solid #d2d9d1;border-ra
 </section>
 <section class="panel hidden" id="workspace">
 <div class="tabs"><button type="button" class="active" id="buyerTab">Post Buyer Requirement</button><button type="button" id="sellerTab">Post Seller / Broker Property</button></div>
-<section id="ownerPanel" class="hidden"><h2>Owner Verification Queue</h2><p class="muted">Only Owner can preview private property proof documents and approve/reject new posts.</p><div id="ownerQueue" class="notice">Loading pending posts…</div><h2 style="margin-top:22px">Automatic Social Media Publishing</h2>
+<section id="ownerPanel" class="hidden"><div id="sellerOwnerOperations"></div><h2>Owner Verification Queue</h2><p class="muted">Only Owner can preview private property proof documents and approve/reject new posts.</p><div id="ownerQueue" class="notice">Loading pending posts…</div><h2 style="margin-top:22px">Automatic Social Media Publishing</h2>
 <p class="muted">After Owner approval, the original Seller/Broker video will be prepared as a branded Reel/Short with mandatory AI voice-over. Delivery is limited to the official Facebook Page, Instagram, YouTube and LinkedIn accounts. Nothing is sent while a post is pending or rejected.</p>
 <div class="notice" style="display:flex;gap:14px;flex-wrap:wrap;align-items:center">
 <label style="display:flex;align-items:center;gap:6px"><input id="socialFacebook" type="checkbox" checked style="width:auto"> Facebook Page</label>
@@ -78,8 +79,9 @@ input,select,textarea{width:100%;padding:12px;border:1px solid #d2d9d1;border-ra
 <div class="field"><label>Locality / Area *</label><input name="locality" required maxlength="120"></div>
 <div class="field full"><label>Google Maps Pin / Exact Location (Owner-only) *</label><input name="mapPin" type="url" required placeholder="Paste Google Maps location link"></div>
 <div class="field"><label>Asking Price (₹) *</label><input name="askingPrice" type="number" min="1" required></div>
-<div class="field"><label>Area / Plot Size *</label><input name="area" type="number" min="1" required></div>
+<div class="field"><label>Area / Plot Size *</label><input name="area" type="number" min="0.01" step="any" required></div>
 <div class="field"><label>Area Unit *</label><select name="areaUnit"><option>Gaj</option><option>Sq Ft</option><option>Sq Meter</option><option>Bigha</option></select></div>
+<div class="field full"><details class="dimension-details"><summary>Length and width (optional)</summary><div class="dimension-grid"><label>Length<input name="plotLength" type="number" min="0.01" max="100000" step="any" placeholder="e.g. 40"></label><label>Width<input name="plotWidth" type="number" min="0.01" max="100000" step="any" placeholder="e.g. 30"></label><label>Unit<select name="dimensionUnit"><option value="ft">Feet</option><option value="m">Metres</option></select></label></div><button type="button" data-calculate-area>Calculate rectangular area</button><p class="hint" data-dimension-status role="status">For irregular plots, enter the total area manually.</p></details></div>
 <div class="field"><label>Facing</label><input name="facing" placeholder="North / East"></div>
 <div class="field"><label>Road Width</label><input name="roadWidth" placeholder="e.g. 30 ft"></div>
 <div class="field full"><label>1. Property Front View Photo *</label><input id="propertyFrontPhoto" type="file" accept="image/jpeg,image/png,image/webp" required><span class="hint">One clear exterior/front-view photo. JPG / PNG / WebP, maximum 5 MB before processing. Visible to buyers after Owner approval.</span></div>
@@ -93,6 +95,8 @@ input,select,textarea{width:100%;padding:12px;border:1px solid #d2d9d1;border-ra
 </section>
 </main>
 <script type="module">
+import {readDimensions,dimensionText,mountDimensionHelp} from "./property-dimensions.js?v=1";
+import {mountSellerOwnerOperations} from "./seller-owner-operations.js?v=1";
 import {publicAreaFromExact} from "./property-location.js?v=1";
 import {mountDashboardLoginControls} from "./dashboard-login-controls.js?v=seller-1";
 import {scorePair} from "./smart-match-core.js";
@@ -105,6 +109,7 @@ const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
 const OWNER_UID="P46WrdzpVWVHVC4t6vqIOYcZfxC3";
 const WORKER="https://jameenghar-imagekit-auth.jameenghar-co.workers.dev";
 const $=id=>document.getElementById(id);
+mountDimensionHelp($("sellerForm"));
 mountDashboardLoginControls(auth,sendPasswordResetEmail);
 let currentUser=null,userProfile=null,mode="buyer",isOwner=false;
 function say(t,kind=""){ $("status").className=kind; $("status").textContent=t; }
@@ -135,7 +140,7 @@ onAuthStateChanged(auth,async user=>{
   $("loginPanel").classList.add("hidden");
   $("authStatus").textContent=isOwner?"Owner access verified. Review pending requirements, properties and private proof documents below.":"Signed in as an approved Dashboard user. New posts will remain pending Owner approval.";
   $("workspace").classList.remove("hidden");
-  if(isOwner){$("buyerForm").classList.add("hidden");$("sellerForm").classList.add("hidden");$("buyerTab").classList.add("hidden");$("sellerTab").classList.add("hidden");$("ownerPanel").classList.remove("hidden");await loadOwnerQueue();await loadSocialDeliveryQueue();await loadMatchesQueue();await loadLegacyReviewQueue();await runDemoLegacyBuyerCorrections();await loadLegacyReviewQueue();await loadOwnerQueue();await loadDemoSellerStatus();await loadMyMatchInvitations("ownerMatchInvitations");await loadOwnerInterests();await loadManagedDeals();}else{$("marketplaceFeed").classList.remove("hidden");await loadMarketplaceFeed();}
+  if(isOwner){if(!$("sellerOwnerOperations").dataset.mounted){$("sellerOwnerOperations").dataset.mounted="1";mountSellerOwnerOperations(db,$("sellerOwnerOperations"));}$("buyerForm").classList.add("hidden");$("sellerForm").classList.add("hidden");$("buyerTab").classList.add("hidden");$("sellerTab").classList.add("hidden");$("ownerPanel").classList.remove("hidden");await loadOwnerQueue();await loadSocialDeliveryQueue();await loadMatchesQueue();await loadLegacyReviewQueue();await runDemoLegacyBuyerCorrections();await loadLegacyReviewQueue();await loadOwnerQueue();await loadDemoSellerStatus();await loadMyMatchInvitations("ownerMatchInvitations");await loadOwnerInterests();await loadManagedDeals();}else{$("marketplaceFeed").classList.remove("hidden");await loadMarketplaceFeed();}
  }catch(e){
   $("authStatus").textContent=e.message;
   $("loginPanel").classList.remove("hidden");
@@ -683,7 +688,7 @@ async function loadOwnerQueue(){
   for(const snap of pendingProps){
    const p=snap.data(),card=document.createElement("div");card.className="panel";
    const h=document.createElement("h3");h.textContent=p.title||"Property post";
-   const detail=document.createElement("p");detail.className="muted";detail.textContent=[p.propertyType,p.transactionType,p.locality,p.city,"₹"+Number(p.askingPrice||0).toLocaleString("en-IN"),String(p.area||"")+" "+(p.areaUnit||""),"Video "+(p.videoDurationSeconds||0)+" sec"].join(" · ");
+   const detail=document.createElement("p");detail.className="muted";detail.textContent=[p.propertyType,p.transactionType,p.locality,p.city,"₹"+Number(p.askingPrice||0).toLocaleString("en-IN"),String(p.area||"")+" "+(p.areaUnit||""),dimensionText(p),"Video "+(p.videoDurationSeconds||0)+" sec"].join(" · ");
    const publicMedia=document.createElement("div");publicMedia.style.cssText="display:flex;gap:10px;flex-wrap:wrap;margin:10px 0";
    (p.photoUrls||[]).forEach((url,index)=>{const wrap=document.createElement("div");wrap.style.cssText="width:min(100%,240px)";
     const label=document.createElement("p");label.className="hint";label.textContent=(p.photoTypes||[])[index]==="front"?"Front View Photo":"Interior Photo";
@@ -1156,6 +1161,7 @@ async function reviewProperty(id,p,nextStatus,proofStatus,approve,reject,autoCon
     kind:p.propertyType||"Other",city:p.city||"",locality:p.locality||"",
     approxArea:p.approxArea||[p.area,p.areaUnit].filter(Boolean).join(" "),
     price:Number(p.askingPrice||0),area:[p.area,p.areaUnit].filter(Boolean).join(" "),
+    ...(p.plotLength&&p.plotWidth&&p.dimensionUnit?{plotLength:p.plotLength,plotWidth:p.plotWidth,dimensionUnit:p.dimensionUnit}:{}),
     areaGaj:String(p.areaUnit||"").toLowerCase()==="gaj"?Number(p.area||0):null,
     facing:p.facing||"",roadWidth:p.roadWidth||"",
     photoUrls:Array.isArray(p.photoUrls)?p.photoUrls:[],
@@ -1330,7 +1336,7 @@ $("sellerForm").onsubmit=async e=>{
  const privateRef=doc(collection(db,"marketplacePrivate"));
  const publicRef=doc(collection(db,"marketplaceProperties"));
  await setDoc(privateRef,{recordType:"seller_property",recordId:publicRef.id,createdBy:currentUser.uid,createdByName:userProfile.name||"",contactEmail:currentUser.email||"",mapPin:d.mapPin.trim(),proofFileId:proofResult.fileId,proofFilePath:proofResult.filePath,proofFileSize:proofResult.fileSize,proofMimeType:proofResult.fileType,proofStatus:"pending",createdAt:serverTimestamp()});
- await setDoc(publicRef,{title:d.title.trim(),transactionType:d.transactionType,propertyType:d.propertyType,city:d.city.trim(),locality:d.locality.trim(),approxArea:d.locality.trim()+", "+d.city.trim(),askingPrice:Number(d.askingPrice),area:Number(d.area),areaUnit:d.areaUnit,facing:d.facing.trim(),roadWidth:d.roadWidth.trim(),photoUrls:photoResults.map(x=>x.url),photoTypes:["front","interior"],videoUrl:videoResult.url,videoDurationSeconds:Math.round(duration*10)/10,videoFileSize:videoResult.fileSize,photoCount:photoResults.length,proofDocumentId:privateRef.id,proofStatus:"pending",status:"pending_verification",createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+ await setDoc(publicRef,{...readDimensions(d),title:d.title.trim(),transactionType:d.transactionType,propertyType:d.propertyType,city:d.city.trim(),locality:d.locality.trim(),approxArea:d.locality.trim()+", "+d.city.trim(),askingPrice:Number(d.askingPrice),area:Number(d.area),areaUnit:d.areaUnit,facing:d.facing.trim(),roadWidth:d.roadWidth.trim(),photoUrls:photoResults.map(x=>x.url),photoTypes:["front","interior"],videoUrl:videoResult.url,videoDurationSeconds:Math.round(duration*10)/10,videoFileSize:videoResult.fileSize,photoCount:photoResults.length,proofDocumentId:privateRef.id,proofStatus:"pending",status:"pending_verification",createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
 
  e.currentTarget.reset();say("Property submitted for Owner verification. It is not public or match-eligible until Owner approves the proof document.","success");
  }catch(err){say(err.message+" If media was uploaded before this error, please contact Owner so unused uploads can be cleaned up.","error");}finally{button.disabled=false;}
@@ -1338,4 +1344,5 @@ $("sellerForm").onsubmit=async e=>{
 </script>
 </body>
 </html>
+
 

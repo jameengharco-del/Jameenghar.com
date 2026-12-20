@@ -1,10 +1,11 @@
+import {announceLead} from "./seller-push.js?v=1";
 import {sellerDemandCard} from "./seller-demand-card-data.js";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
 import {getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification,
   sendPasswordResetEmail, updatePassword, onAuthStateChanged, reload} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
 import {getFirestore, doc, collection, getDoc, setDoc, writeBatch, serverTimestamp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
 import {mountPasswordControls, generateBuyerPassword} from "./password-controls.js?v=buyer-3";
-import {mountVisitorFields} from "./visitor-fields.js?v=locality-1";
+import {mountVisitorFields} from "./visitor-fields.js?v=location-2";
 
 export function initVisitorDemand(config) {
   const app = initializeApp(config, "visitor-demand"), auth = getAuth(app), db = getFirestore(app);
@@ -143,6 +144,7 @@ export function initVisitorDemand(config) {
     const card = sellerDemandCard(published);
     if (card) batch.set(doc(db, "sellerDemandCards", demandId), card);
     batch.delete(ref); await batch.commit();
+    if(card)void announceLead(user,demandId);
     location.replace(new URL("./?buyer=1", location.href).href);
   }
   async function resumeDraft() {
@@ -261,3 +263,4 @@ export function initVisitorDemand(config) {
     if (elapsed >= 25000 && open()) { resumeDraft(); clearInterval(timer); }
   }, 1000);
 }
+

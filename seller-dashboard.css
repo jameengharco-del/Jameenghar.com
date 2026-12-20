@@ -1,3 +1,4 @@
+.dimension-details{border:1px solid #dce5dc;border-radius:12px;padding:12px;background:#f7faf6}.dimension-details summary{font-weight:750;color:#064d2b;cursor:pointer}.dimension-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:10px;margin:12px 0}.dimension-grid label{display:grid;gap:5px}
 :root{--forest:#073c2c;--forest-deep:#062e22;--green:#08734a;--gold:#c5a34e;--ink:#18352b;--muted:#60736a;--line:#dce5dc;--paper:#fff;--wash:#f4f6f1;--shadow:0 3px 14px #193b2310}
 *{box-sizing:border-box}body{margin:0;background:var(--wash);color:var(--ink);font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 [hidden]{display:none!important}a{color:var(--green)}button,input,select,textarea{font:inherit}button{cursor:pointer}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #bb9033;outline-offset:3px}
@@ -143,3 +144,4 @@ button:not(.side-link):not(.outline):not(.secondary):not(.danger):not(.shortcut)
 .google-pin-option button{margin-top:5px}
 #openGooglePin{display:inline-block;margin:4px 0;color:var(--forest);font-size:13px;font-weight:650}
 #openGooglePin[hidden]{display:none}
+

@@ -1,0 +1,11 @@
+{
+  "name": "jameenghar-lead-notifier",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-20",
+  "workers_dev": true,
+  "vars": {
+    "PUSH_ENABLED": "false",
+    "FIREBASE_API_KEY": "AIzaSyCLqBPwR6LfBHRe-pplNaRvztujCEOy2l8"
+  },
+  "triggers": { "crons": ["0 * * * *"] }
+}
