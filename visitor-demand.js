@@ -1,4 +1,4 @@
-import {announceLead} from "./seller-push.js?v=1";
+import {announceLead} from "./seller-push.js?v=2";
 import {sellerDemandCard} from "./seller-demand-card-data.js";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
 import {getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification,
@@ -144,7 +144,7 @@ export function initVisitorDemand(config) {
     const card = sellerDemandCard(published);
     if (card) batch.set(doc(db, "sellerDemandCards", demandId), card);
     batch.delete(ref); await batch.commit();
-    if(card)void announceLead(user,demandId);
+    if(card)await announceLead(user,demandId);
     location.replace(new URL("./?buyer=1", location.href).href);
   }
   async function resumeDraft() {

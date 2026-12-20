@@ -51,7 +51,7 @@ jobs:
           firebase emulators:exec --only firestore --project demo-jameenghar "node scripts/test-seller-onboarding-rules.mjs"
       - name: Test seller dashboard and private workspace access
         run: |
-          node --test scripts/test-market-workflow.mjs
+          node --test scripts/test-market-workflow.mjs scripts/test-workspace-shell.mjs
           node --check seller-dashboard.js
           node --check seller-onboarding.js
           node --check scripts/test-seller-workspace-rules.mjs

@@ -1,4 +1,4 @@
-import {enableSellerPush,disableSellerPush,hasSellerPush} from "./seller-push.js?v=1";
+import {enableSellerPush,disableSellerPush,hasSellerPush,sellerPushConfigured} from "./seller-push.js?v=2";
 import {doc,getDoc,setDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
 export async function mountSellerAlertPreferences(db,user,container){
  const box=document.createElement("section");box.className="panel";
@@ -19,6 +19,7 @@ export async function mountSellerAlertPreferences(db,user,container){
  save.onclick=async()=>{try{await store(enabled);if(chosen)status.textContent="Role saved privately for the Owner.";}catch{status.textContent="Could not save role.";}};
  btn.onclick=async()=>{try{
   if(!["owner","broker"].includes(role.value)){status.textContent="Choose a role first.";return;}
+  if(!await sellerPushConfigured()){status.textContent="Background notifications are not configured yet.";return;}
   if(!("Notification" in window)){status.textContent="This browser does not support notifications.";return;}
   const permission=await Notification.requestPermission();
   if(permission!=="granted"){status.textContent="Browser permission was not granted.";return;}

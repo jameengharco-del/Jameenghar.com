@@ -1,0 +1,43 @@
+.workspace-shell{--ws-green:#064d2b;--ws-orange:#ff5a0a;--ws-ink:#17251d;--ws-muted:#64736a;--ws-line:#e4eae5;--ws-bg:#f6f8f5;display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh;background:var(--ws-bg);color:var(--ws-ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.workspace-side{position:sticky;top:0;height:100vh;background:#fff;border-right:1px solid var(--ws-line);padding:22px 16px;display:flex;flex-direction:column;gap:18px;overflow:auto;z-index:20}
+.workspace-brand{display:flex;align-items:center;gap:10px;padding:2px 4px 14px;border-bottom:2px solid #ffe0d0}
+.workspace-brand img{width:175px;max-width:100%;height:auto;object-fit:contain}.workspace-label{font-size:10px;font-weight:800;letter-spacing:.16em;color:var(--ws-muted);text-transform:uppercase;margin:4px 8px}
+.workspace-nav{display:grid;gap:5px}.workspace-nav button,.workspace-nav a{display:flex;align-items:center;gap:10px;text-align:left;width:100%;padding:12px 13px;border:1px solid transparent;border-radius:10px;background:transparent;color:var(--ws-green);font:650 14px/1.3 inherit;text-decoration:none;cursor:pointer}
+.workspace-nav button,.workspace-nav a{font-family:inherit;font-size:14px;font-weight:680}.workspace-nav [aria-current="page"]{background:#fff0e8;border-color:#ffceb4;box-shadow:inset 3px 0 var(--ws-orange);color:#8e3300}.workspace-nav button:hover,.workspace-nav a:hover{background:#f4f7f2}
+.workspace-icon{width:21px;height:21px;display:grid;place-items:center;flex:none;color:var(--ws-orange)}.workspace-icon svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.workspace-side-foot{margin-top:auto;border-top:1px solid var(--ws-line);padding-top:14px}.workspace-content{min-width:0}.workspace-top{min-height:66px;display:flex;align-items:center;justify-content:space-between;gap:12px;background:white;border-bottom:1px solid var(--ws-line);padding:10px clamp(16px,3vw,42px)}
+.workspace-top strong{color:var(--ws-green);font-size:16px}.workspace-menu{display:none}.workspace-body{padding:clamp(16px,3vw,42px);max-width:1500px;margin:auto}.workspace-view[hidden]{display:none!important}
+.workspace-card{background:#fff;border:1px solid var(--ws-line);border-radius:16px;padding:20px;box-shadow:0 4px 16px #17251d0a;margin-bottom:16px}.workspace-card h2,.workspace-card h3{color:var(--ws-green)}.workspace-muted{color:var(--ws-muted);font-size:14px;line-height:1.6}
+.workspace-action{border:1px solid #ffb28d!important;background:#fff5ef!important;color:#873200!important;border-radius:9px!important;padding:9px 12px!important;cursor:pointer;font-weight:700}
+@media(max-width:800px){.workspace-shell{display:block}.workspace-side{position:fixed;left:0;top:0;width:248px;transform:translateX(-105%);transition:transform .18s;box-shadow:0 0 24px #17251d22}.workspace-shell.menu-open .workspace-side{transform:translateX(0)}.workspace-shell.menu-open .workspace-scrim{display:block;position:fixed;inset:0;z-index:19;background:#17251d77;border:0}.workspace-menu{display:inline-flex;border:1px solid var(--ws-line);border-radius:8px;padding:8px 11px;background:white;color:var(--ws-green);cursor:pointer}.workspace-body{padding:14px}}
+.workspace-scrim{display:none}
+@media(prefers-reduced-motion:reduce){.workspace-side{transition:none!important}}
+body.buyer-workspace-on>header,body.buyer-workspace-on #buyerBar,body.buyer-workspace-on #buyerIntro,body.buyer-workspace-on>footer{display:none!important}
+body.buyer-workspace-on .workspace-shell main>section:not(.hero):not(#properties){display:none!important}
+body.buyer-workspace-on .workspace-shell main .wrap{max-width:1400px;margin:auto;padding-left:clamp(16px,3vw,42px);padding-right:clamp(16px,3vw,42px)}
+body.buyer-workspace-on .workspace-shell .hero{background:#f6f8f5;padding:24px 0 8px}
+body.buyer-workspace-on .workspace-shell .hero-grid{display:block}
+body.buyer-workspace-on .workspace-shell .tabs [data-mode="Sell"],body.buyer-workspace-on .workspace-shell #postSection{display:none!important}
+body.buyer-workspace-on .workspace-shell .hero-art,body.buyer-workspace-on .workspace-shell .hero .eyebrow,body.buyer-workspace-on .workspace-shell .hero h1,body.buyer-workspace-on .workspace-shell .hero p{display:none}
+body.buyer-workspace-on .workspace-shell #properties{padding-top:16px;background:#f6f8f5}
+body.buyer-workspace-on .workspace-shell .property{border:1px solid #e4eae5;border-radius:16px}
+body.buyer-workspace-on .workspace-shell .search-card{margin:0;background:white}
+body.buyer-workspace-on .workspace-shell .buyer-extra{background:#f6f8f5}
+.buyer-extra[hidden],.buyer-workspace-main main[hidden]{display:none!important}
+.buyer-extra .workspace-card p{margin:8px 0;color:#64736a}
+body.admin-workspace-on>header,body.admin-workspace-on>.hero,body.admin-workspace-on>footer{display:none!important}
+body.admin-workspace-on>.container{max-width:none;padding:0;margin:0}
+body.admin-workspace-on #ownerCard{border:0;padding:0;margin:0;box-shadow:none;background:#f6f8f5}
+body.admin-workspace-on .workspace-shell button:not(.workspace-menu):not(.workspace-scrim){width:auto}
+body.admin-workspace-on .workspace-nav button,body.admin-workspace-on .workspace-nav a{width:100%}
+.admin-view{padding:clamp(16px,3vw,42px);max-width:1500px;margin:auto}
+.admin-view[hidden]{display:none!important}
+.admin-view .card{margin:14px 0}.admin-view #ownerLogout{width:auto}
+.workspace-nav button,.workspace-nav a{font-family:inherit;font-size:14px;font-weight:680}
+.workspace-top>div:last-child button{margin:0;padding:9px 13px}
+
+.buyer-welcome{margin:clamp(16px,3vw,42px) clamp(16px,3vw,42px) 0;padding:clamp(18px,3vw,34px);border-radius:18px;background:linear-gradient(120deg,#064d2b,#0b6840);color:white;box-shadow:0 8px 22px #064d2b22}
+.buyer-welcome[hidden]{display:none!important}.buyer-welcome h1{font-size:clamp(23px,3vw,36px);margin:0 0 5px;color:white}.buyer-welcome p{color:#e3f1e6;margin:0 0 12px;line-height:1.5}
+.buyer-facts{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:13px}.buyer-facts span{border:1px solid #ffffff55;border-radius:20px;padding:5px 10px;font-size:13px;background:#ffffff12}
+.admin-view h2,.admin-view h3{color:#064d2b}.admin-view .stats-grid{margin:18px 0}.admin-view .stat-box{border-top:3px solid #ff5a0a}
+.workspace-top>div:last-child{display:flex;align-items:center;gap:8px}.workspace-top>div:last-child button{background:#fff0e8;color:#873200;border:1px solid #ffceb4;border-radius:9px;cursor:pointer}
