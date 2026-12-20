@@ -147,7 +147,71 @@ service cloud.firestore {
       allow list, update, delete: if false;
     }
 
-    // Separate projection keeps buyer identities and contact details out of seller access.
+    function verifiedSeller(userId) {
+      return isSignedIn() && request.auth.uid == userId && request.auth.token.email_verified == true;
+    }
+    function validSellerIdentity() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(["role","alertsEnabled","updatedAt","displayName","email"])
+        && d.role in ["owner","broker"] && d.updatedAt == request.time
+        && (!("alertsEnabled" in d) || d.alertsEnabled is bool)
+        && (!("displayName" in d) || (d.displayName is string && d.displayName.size() <= 100))
+        && (!("email" in d) || d.email == request.auth.token.email);
+    }
+    match /sellerIdentity/{userId} {
+      allow get: if isAdmin() || verifiedSeller(userId);
+      allow list: if isAdmin();
+      allow create, update: if verifiedSeller(userId) && validSellerIdentity();
+      allow delete: if isAdmin();
+    }
+    function validListingDraft() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(["sellerName","contactMobile","listerType","title","transactionType","propertyType","city","locality","askingPrice","area","areaUnit","plotLength","plotWidth","dimensionUnit","facing","roadWidth","mapPin","remindersEnabled","status","createdAt","updatedAt"])
+        && d.status == "draft" && d.updatedAt == request.time && d.createdAt is timestamp
+        && d.sellerName is string && d.sellerName.size() <= 120
+        && d.contactMobile is string && (d.contactMobile == "" || d.contactMobile.matches("^[6-9][0-9]{9}$"))
+        && d.listerType in ["","owner","broker"] && d.remindersEnabled is bool
+        && d.title is string && d.title.size() <= 120
+        && d.transactionType in ["","sale","rent"]
+        && d.propertyType in ["","Plot","Independent House","Flat / Apartment","Villa","Commercial","Agricultural Land","Other"]
+        && d.city is string && d.city.size() <= 120 && d.locality is string && d.locality.size() <= 120
+        && d.askingPrice is string && d.askingPrice.size() <= 120 && d.area is string && d.area.size() <= 120
+        && d.areaUnit in ["","Gaj","Sq Ft","Sq Meter","Bigha"]
+        && d.plotLength is string && d.plotLength.size() <= 120 && d.plotWidth is string && d.plotWidth.size() <= 120
+        && d.dimensionUnit in ["ft","m"]
+        && d.facing is string && d.facing.size() <= 120 && d.roadWidth is string && d.roadWidth.size() <= 120
+        && d.mapPin is string && d.mapPin.size() <= 500
+        && (d.mapPin == "" || d.mapPin.matches("^https://(www[.]|maps[.])?google[.](com|co[.]in)/.*"));
+    }
+    match /sellerListingDrafts/{userId} {
+      allow get: if isAdmin() || verifiedSeller(userId);
+      allow list: if isAdmin();
+      allow create: if verifiedSeller(userId) && validListingDraft() && request.resource.data.createdAt == request.time;
+      allow update: if verifiedSeller(userId) && validListingDraft() && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAdmin() || verifiedSeller(userId);
+    }
+    match /sellerPush/{userId}/devices/{deviceId} {
+      allow read, delete: if isAdmin() || verifiedSeller(userId);
+      allow create, update: if verifiedSeller(userId)
+        && deviceId.matches("^[a-f0-9]{64}$")
+        && request.resource.data.keys().hasOnly(["token","updatedAt"])
+        && request.resource.data.token is string && request.resource.data.token.size() > 20
+        && request.resource.data.token.size() <= 4096 && request.resource.data.updatedAt == request.time;
+    }
+    match /sellerPushJobs/{jobId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+    match /sellerInbox/{userId}/items/{itemId} {
+      allow read: if isAdmin() || verifiedSeller(userId);
+      allow create: if isAdmin() && request.resource.data.keys().hasOnly(["type","createdAt"])
+        && request.resource.data.type == "resume_listing" && request.resource.data.createdAt == request.time
+        && exists(/databases/$(database)/documents/sellerListingDrafts/$(userId))
+        && get(/databases/$(database)/documents/sellerListingDrafts/$(userId)).data.remindersEnabled == true;
+      allow update, delete: if isAdmin();
+    }
+
+    // Separate projection keeps buyer identities and contact details out of seller access. and contact details out of seller access.
     function validSellerDemandCard(demandId) {
       let d = request.resource.data;
       let source = getAfter(/databases/$(database)/documents/marketDemands/$(demandId)).data;
@@ -859,9 +923,14 @@ service cloud.firestore {
           && request.resource.data.title.matches("^DEMO ONLY.*"))
       )
         && request.resource.data.status == "pending_verification"
+        && (!request.resource.data.keys().hasAny(["plotLength","plotWidth","dimensionUnit"])
+          || (request.resource.data.keys().hasAll(["plotLength","plotWidth","dimensionUnit"])
+            && request.resource.data.plotLength is number && request.resource.data.plotLength > 0 && request.resource.data.plotLength <= 100000
+            && request.resource.data.plotWidth is number && request.resource.data.plotWidth > 0 && request.resource.data.plotWidth <= 100000
+            && request.resource.data.dimensionUnit in ["ft","m"]))
         && request.resource.data.keys().hasOnly([
           "title", "transactionType", "propertyType", "city", "locality",
-          "approxArea", "askingPrice", "area", "areaUnit", "facing",
+          "approxArea", "askingPrice", "area", "areaUnit", "plotLength", "plotWidth", "dimensionUnit", "facing",
           "roadWidth", "photoUrls", "photoTypes", "videoUrl", "videoDurationSeconds",
           "photoCount", "videoFileSize", "proofStatus", "proofDocumentId", "status", "createdAt",
           "updatedAt", "demoTestOnly"
@@ -1108,5 +1177,6 @@ service cloud.firestore {
     }
   }
 }
+
 
 

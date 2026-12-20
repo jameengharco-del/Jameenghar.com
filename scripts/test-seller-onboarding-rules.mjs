@@ -37,5 +37,19 @@ try{
  await assertFails(getDoc(doc(other,"sellerProfiles","buyer-a")));
  await assertFails(updateDoc(doc(db,"marketplaceProperties",propertyId),{status:"active"}));
  await assertFails(setDoc(doc(db,"users","buyer-a"),{role:"crm",status:"approved"}));
+ const draft={sellerName:"Asha Sharma",contactMobile:"9876543210",listerType:"broker",title:"Plot",transactionType:"sale",propertyType:"Plot",city:"Jaipur",locality:"Mansarovar",askingPrice:"5000000",area:"1200",areaUnit:"Sq Ft",plotLength:"40",plotWidth:"30",dimensionUnit:"ft",facing:"",roadWidth:"",mapPin:"",remindersEnabled:true,status:"draft",createdAt:serverTimestamp(),updatedAt:serverTimestamp()};
+ await assertSucceeds(setDoc(doc(db,"sellerListingDrafts","buyer-a"),draft));
+ await assertFails(getDoc(doc(other,"sellerListingDrafts","buyer-a")));
+ await assertFails(getDocs(collection(db,"sellerListingDrafts")));
+ await assertFails(setDoc(doc(unverified,"sellerListingDrafts","unverified"),draft));
+ await assertFails(updateDoc(doc(db,"sellerListingDrafts","buyer-a"),{contactMobile:"123",updatedAt:serverTimestamp()}));
+ await assertSucceeds(setDoc(doc(db,"sellerIdentity","buyer-a"),{role:"broker",email:"buyer@example.com",alertsEnabled:true,updatedAt:serverTimestamp()}));
+ await assertFails(getDoc(doc(other,"sellerIdentity","buyer-a")));
+ await assertFails(setDoc(doc(db,"sellerPush","buyer-b","devices","a".repeat(64)),{token:"x".repeat(40),updatedAt:serverTimestamp()}));
+ await assertFails(setDoc(doc(db,"sellerInbox","buyer-a","items","forged"),{type:"resume_listing",createdAt:serverTimestamp()}));
+ const admin=env.authenticatedContext("P46WrdzpVWVHVC4t6vqIOYcZfxC3",{email_verified:true}).firestore();
+ await assertSucceeds(getDocs(collection(admin,"sellerListingDrafts")));
+ await assertSucceeds(getDocs(collection(admin,"sellerIdentity")));
  console.log("PASS seller onboarding, private proof, ownership and approval boundaries");
 }finally{await env.cleanup();}
+

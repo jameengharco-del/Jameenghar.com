@@ -1,4 +1,4 @@
-import {createDemandMap} from "./demand-map.js?v=locality-1";
+import {createDemandMap} from "./demand-map.js?v=location-2";
 import {attachLocalitySearch} from "./locality-search.js";
 
 export function mountVisitorFields(basics, place) {
@@ -78,3 +78,4 @@ export function mountVisitorFields(basics, place) {
     search.reset(); if (map) map.destroy(); map = cell = null; p("[data-map-status]").textContent = "Search a locality, then drag the pin or tap nearby.";
   }};
 }
+

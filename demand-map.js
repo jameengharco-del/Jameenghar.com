@@ -31,10 +31,30 @@ export function createDemandMap(root, {cell = null, readOnly = false, precise = 
   plus.type = minus.type = "button"; plus.textContent = "+"; minus.textContent = "−";
   plus.setAttribute("aria-label", "Zoom in"); minus.setAttribute("aria-label", "Zoom out");
   controls.append(plus, minus);
+  const tools = document.createElement("div"); tools.className = "demand-map-tools";
+  const expand = document.createElement("button"); expand.type="button"; expand.textContent="⛶ Expand map"; expand.setAttribute("aria-label","Expand map"); tools.append(expand);
+  const message = document.createElement("span"); message.className="demand-map-message"; message.setAttribute("role","status"); message.hidden=true;
+  let locate=null;
+  if(!readOnly){locate=document.createElement("button");locate.type="button";locate.textContent="◎ Locate me";tools.append(locate);}
+  let dialog=null,placeholder=null;
+  expand.onclick=()=>{
+    if(dialog)return;
+    dialog=document.createElement("dialog");dialog.className="demand-map-dialog";
+    const close=document.createElement("button");close.type="button";close.textContent="Done";close.className="demand-map-close";
+    const heading=document.createElement("div");heading.className="demand-map-dialog-head";heading.append(document.createTextNode("Location map"),close);
+    placeholder=document.createComment("map position");root.before(placeholder);document.body.append(dialog);dialog.append(heading,root);
+    close.onclick=()=>dialog.close();dialog.addEventListener("close",()=>{placeholder.replaceWith(root);dialog.remove();dialog=null;placeholder=null;render();expand.focus();},{once:true});
+    dialog.showModal();render();
+  };
+  if(locate)locate.onclick=()=>{
+    if(!navigator.geolocation){message.hidden=false;message.textContent="Device location is unavailable. Search or move the map.";return;}
+    locate.disabled=true;message.hidden=false;message.textContent="Waiting for location permission…";
+    navigator.geolocation.getCurrentPosition(pos=>{locate.disabled=false;message.hidden=false;message.textContent="Map centered on your device. Tap the map to choose a pin.";center=[pos.coords.latitude,pos.coords.longitude];zoom=14;render();},()=>{locate.disabled=false;message.textContent="Location unavailable. Search or move the map.";},{timeout:10000,maximumAge:60000});
+  };
   const credit = document.createElement("a"); credit.className = "demand-map-credit";
   credit.href = "https://www.openstreetmap.org/copyright"; credit.target = "_blank"; credit.rel = "noopener";
   credit.textContent = "© OpenStreetMap contributors";
-  root.append(tiles, radius, marker, controls, credit);
+  root.append(tiles, radius, marker, controls, tools, message, credit);
   // The visible pin may move freely. Only the rounded area is sent to onSelect.
   let selected = cell ? [cell.latCell / 100, cell.lngCell / 100] : null;
   let center = selected ? [...selected] : [26.9124, 75.7873];
@@ -142,7 +162,8 @@ export function createDemandMap(root, {cell = null, readOnly = false, precise = 
     clearSelection() { selected = null; onSelect(null); render(); },
     moveTo(lat, lng, nextZoom = 10) { selected = null; center = [lat, lng]; zoom = clamp(nextZoom, 3, 17); onSelect(null); render(); },
     refresh: render,
-    destroy() { events.abort(); observer.disconnect(); images.clear(); root.replaceChildren(); }
+    destroy() { if(dialog)dialog.close(); events.abort(); observer.disconnect(); images.clear(); root.replaceChildren(); }
   };
 }
+
 

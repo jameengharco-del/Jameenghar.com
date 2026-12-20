@@ -77,3 +77,14 @@ body.universe-mode #ownerCard,body.universe-mode #approvedCard{display:none!impo
 .demand-dialog .demand-map{height:210px;cursor:grab}
 .demand-map:active{cursor:grabbing}.demand-map:focus-visible{outline:2px solid #168657;outline-offset:2px}
 @media(max-width:450px){.demand-dialog .demand-map{height:185px}}
+
+
+/* Shared location controls */
+.demand-map-tools{position:absolute;top:8px;right:8px;z-index:4;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px;max-width:calc(100% - 55px)}
+.demand-map-tools button,.demand-map-close{border:1px solid #c7d6ca!important;border-radius:8px!important;background:#fff!important;color:#064d2b!important;font:700 12px/1.2 Arial,sans-serif!important;padding:8px 10px!important;margin:0!important;box-shadow:0 2px 8px #17382724;cursor:pointer}
+.demand-map-message{position:absolute;left:8px;bottom:20px;z-index:4;max-width:75%;padding:6px 9px;background:#fff8ed;color:#713500;border-radius:6px;font:12px/1.4 Arial,sans-serif;pointer-events:none}
+.demand-map-message[hidden]{display:none}
+.demand-map-dialog{width:min(94vw,950px);max-width:94vw;border:1px solid #cbd9ce;border-radius:18px;padding:14px;background:#fff;color:#064d2b;box-shadow:0 16px 60px #102b2344}
+.demand-map-dialog::backdrop{background:#102b2380}.demand-map-dialog-head{display:flex;justify-content:space-between;align-items:center;font:700 18px Arial,sans-serif;padding:2px 2px 12px}
+.demand-map-dialog .demand-map{height:min(65vh,540px)!important;min-height:220px}
+.demand-map:focus-visible{outline:3px solid #ff731c;outline-offset:2px}

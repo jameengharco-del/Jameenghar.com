@@ -1,8 +1,10 @@
 import {parseGoogleMapsPin} from "./property-location.js?v=2";
 import {mountSellerGuidance} from "./seller-form-guidance.js?v=1";
-import {createDemandMap} from "./demand-map.js?v=exact-1";
+import {createDemandMap} from "./demand-map.js?v=location-2";
 import {attachLocalitySearch} from "./locality-search.js?v=seller-1";
-import {initSellerDashboard} from "./seller-dashboard.js?v=10";
+import {readDimensions,mountDimensionHelp} from "./property-dimensions.js?v=1";
+import {startSellerListingDraft} from "./seller-listing-draft.js?v=1";
+import {initSellerDashboard} from "./seller-dashboard.js?v=12";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,reload,signOut,sendPasswordResetEmail} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
 import {getFirestore,doc,collection,getDoc,getDocs,query,where,setDoc,writeBatch,serverTimestamp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
@@ -11,7 +13,7 @@ const config={apiKey:"AIzaSyCLqBPwR6LfBHRe-pplNaRvztujCEOy2l8",authDomain:"jamee
 const app=initializeApp(config,"visitor-demand"),auth=getAuth(app),db=getFirestore(app);
 const WORKER="https://jameenghar-imagekit-auth.jameenghar-co.workers.dev";
 const $=id=>document.getElementById(id);
-let currentUser=null, profileExists=false, stopWorkspace=null;
+let currentUser=null, profileExists=false, stopWorkspace=null, listingDraft=null;
 const say=text=>{$("status").textContent=text;};
 mountPasswordControls($("password"),{compact:true});
 $("forgotPassword").onclick=async()=>{
@@ -21,6 +23,7 @@ $("forgotPassword").onclick=async()=>{
 };
 const propertyForm=$("sellerForm"), locality=propertyForm.elements.locality, city=propertyForm.elements.city, pinInput=propertyForm.elements.mapPin;
 const guidance=mountSellerGuidance(propertyForm,{onMapFocus:()=>showSellerMap()});
+mountDimensionHelp(propertyForm);
 let sellerMap=null;
 function showSellerMap(){
  if(!sellerMap)sellerMap=createDemandMap($("sellerLocationMap"),{initialZoom:10,precise:true,onSelect:point=>{
@@ -59,6 +62,7 @@ async function loadDashboard(user){
   catch(error){if(!(await getDoc(accessRef)).exists())throw error;}
  }
  if(stopWorkspace){stopWorkspace();stopWorkspace=null;}
+ listingDraft?.stop();listingDraft=startSellerListingDraft(db,user,$("sellerForm"));
  $("sellerIntro").hidden=false;
  $("dashboard").hidden=false;
  $("sellerMain").classList.add("workspace-open");
@@ -71,6 +75,7 @@ async function loadDashboard(user){
 }
 onAuthStateChanged(auth,async user=>{
  if(stopWorkspace){stopWorkspace();stopWorkspace=null;}
+ listingDraft?.stop();listingDraft=null;
  $("sellerMain").classList.remove("workspace-open");
  $("sellerIntro").hidden=false;
  $("sellerLoadError").hidden=true;
@@ -208,6 +213,7 @@ $("sellerForm").onsubmit=async e=>{
  e.preventDefault();if(!guidance.validate())return;const button=e.submitter;button.disabled=true;
  try{
   const form=e.currentTarget,d=Object.fromEntries(new FormData(form)),front=$("propertyFrontPhoto").files[0],interior=$("propertyInteriorPhoto").files[0],video=$("propertyVideo").files[0],proof=$("proofDocument").files[0];
+  const dimensions=readDimensions(d);
   if(!currentUser?.emailVerified)throw new Error("Sign in with a verified Buyer account.");
   if(!front||!interior||!video||!proof)throw new Error("Add both photos, one video and the private proof.");
   if(front.size>5*1024*1024||interior.size>5*1024*1024||video.size>10*1024*1024||proof.size>8*1024*1024)throw new Error("One of the files exceeds the size limit.");
@@ -234,13 +240,15 @@ $("sellerForm").onsubmit=async e=>{
   if(!uploadedVideo.url||!uploadedProof.fileId||uploadedProof.isPrivateFile!==true)throw new Error("Private proof protection could not be confirmed.");
   const propertyRef=doc(collection(db,"marketplaceProperties")),proofRef=doc(collection(db,"marketplacePrivate")),batch=writeBatch(db);
   batch.set(proofRef,{recordType:"seller_property",recordId:propertyRef.id,declaredListerType:d.listerType,createdBy:currentUser.uid,createdByName:d.sellerName.trim(),contactEmail:currentUser.email,mapPin:d.mapPin.trim(),proofFileId:uploadedProof.fileId,proofFilePath:uploadedProof.filePath,proofFileSize:uploadedProof.fileSize,proofMimeType:uploadedProof.fileType,proofStatus:"pending",createdAt:serverTimestamp()});
-  batch.set(propertyRef,{title:d.title.trim(),transactionType:d.transactionType,propertyType:d.propertyType,city:d.city.trim(),locality:d.locality.trim(),approxArea:d.locality.trim()+", "+d.city.trim(),askingPrice:Number(d.askingPrice),area:Number(d.area),areaUnit:d.areaUnit,facing:d.facing.trim(),roadWidth:d.roadWidth.trim(),photoUrls:photos,photoTypes:["front","interior"],videoUrl:uploadedVideo.url,videoDurationSeconds:Math.round(duration*10)/10,videoFileSize:uploadedVideo.fileSize,photoCount:2,proofStatus:"pending",proofDocumentId:proofRef.id,status:"pending_verification",createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+  batch.set(propertyRef,{...dimensions,title:d.title.trim(),transactionType:d.transactionType,propertyType:d.propertyType,city:d.city.trim(),locality:d.locality.trim(),approxArea:d.locality.trim()+", "+d.city.trim(),askingPrice:Number(d.askingPrice),area:Number(d.area),areaUnit:d.areaUnit,facing:d.facing.trim(),roadWidth:d.roadWidth.trim(),photoUrls:photos,photoTypes:["front","interior"],videoUrl:uploadedVideo.url,videoDurationSeconds:Math.round(duration*10)/10,videoFileSize:uploadedVideo.fileSize,photoCount:2,proofStatus:"pending",proofDocumentId:proofRef.id,status:"pending_verification",createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
   batch.set(doc(db,"sellerApplications",propertyRef.id),{sellerUid:currentUser.uid,propertyId:propertyRef.id,createdAt:serverTimestamp()});
+  batch.set(doc(db,"sellerIdentity",currentUser.uid),{role:d.listerType,displayName:d.sellerName.trim(),email:currentUser.email,updatedAt:serverTimestamp()},{merge:true});
   if(!profileExists)batch.set(doc(db,"sellerProfiles",currentUser.uid),{firstPropertyId:propertyRef.id,createdAt:serverTimestamp()});
-  await batch.commit();form.reset();sellerMap?.clearSelection();await loadDashboard(currentUser);
+  await batch.commit();await listingDraft?.complete().catch(()=>{});form.reset();sellerMap?.clearSelection();await loadDashboard(currentUser);
   say("Property submitted. Owner verification is required before publication.");
  }catch(error){say(error.message||"Submission failed. Please try again.");}
  finally{button.disabled=false;}
 };
+
 
 

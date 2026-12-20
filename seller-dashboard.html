@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Seller Dashboard | JameenGhar</title>
-<link rel="stylesheet" href="./demand.css?v=locality-1">
-<link rel="stylesheet" href="./seller-dashboard.css?v=brand-12"></head>
+<link rel="stylesheet" href="./demand.css?v=location-2">
+<link rel="stylesheet" href="./seller-dashboard.css?v=brand-13"></head>
 <body>
 <header class="public-header"><strong class="brand"><img src="./jameenghar-logo.png" alt="JameenGhar.com"></strong><a href="./?buyer=1">Back to Buyer Dashboard</a></header>
 <main id="sellerMain">
@@ -30,7 +30,9 @@
 <div class="jg-page"><div id="sellerView"></div><div id="sellerPostMount" hidden><div class="page-head"><div><div class="eyebrow">Property workspace</div><h1>Post Property</h1><p>Complete the property details and private authorization document.</p></div></div></div></div></div></section>
 <form id="sellerForm" novalidate hidden>
 <button id="backToSeller" class="secondary" type="button" hidden>Back to My Working Planet</button>
+<div class="field full"><label><input id="saveListingDraft" type="checkbox" style="width:auto"> Save my unfinished listing privately</label><p class="hint">If selected, entered details including the private pin and optional mobile are saved for you and the JameenGhar Owner to help you resume. Photos, video and proof are not saved in the draft.</p><label><input id="draftReminders" type="checkbox" disabled style="width:auto"> Allow JameenGhar to send listing reminders</label><p id="draftStatus" class="hint" role="status"></p></div>
 <label>Your full name *</label><input name="sellerName" required minlength="2" maxlength="100" autocomplete="name">
+<label>Mobile for draft follow-up (optional)</label><input name="contactMobile" type="tel" inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10" autocomplete="tel-national">
 <label>Listing as *</label><select name="listerType" required><option value="">Select</option><option value="owner">Property owner</option><option value="broker">Authorized broker</option></select>
 <div class="field full"><label>Property Title *</label><input name="title" required maxlength="120" placeholder="e.g. JDA North Facing Plot in Vaishali Nagar"></div>
 <div class="field"><label>Sale / Rent *</label><select name="transactionType"><option value="sale">For Sale</option><option value="rent">For Rent</option></select></div>
@@ -47,8 +49,9 @@
 <button id="loadGooglePin" type="button" class="outline">Load private pin</button><p id="googlePinStatus" class="hint" role="status"></p></details>
 <input name="mapPin" type="hidden"></div>
 <div class="field"><label>Asking Price (₹) *</label><input name="askingPrice" type="number" min="1" required></div>
-<div class="field"><label>Area / Plot Size *</label><input name="area" type="number" min="1" required></div>
+<div class="field"><label>Area / Plot Size *</label><input name="area" type="number" min="0.01" step="any" required></div>
 <div class="field"><label>Area Unit *</label><select name="areaUnit"><option>Gaj</option><option>Sq Ft</option><option>Sq Meter</option><option>Bigha</option></select></div>
+<div class="field full"><details class="dimension-details"><summary>Length and width (optional)</summary><div class="dimension-grid"><label>Length<input name="plotLength" type="number" min="0.01" max="100000" step="any" placeholder="e.g. 40"></label><label>Width<input name="plotWidth" type="number" min="0.01" max="100000" step="any" placeholder="e.g. 30"></label><label>Unit<select name="dimensionUnit"><option value="ft">Feet</option><option value="m">Metres</option></select></label></div><button type="button" data-calculate-area>Calculate rectangular area</button><p class="hint" data-dimension-status role="status">For irregular plots, enter the total area manually.</p></details></div>
 <div class="field"><label>Facing</label><input name="facing" placeholder="North / East"></div>
 <div class="field"><label>Road Width</label><input name="roadWidth" placeholder="e.g. 30 ft"></div>
 <div class="field full"><label>1. Property Front View Photo *</label><input id="propertyFrontPhoto" type="file" accept="image/jpeg,image/png,image/webp" required><span class="hint">One clear exterior/front-view photo. JPG / PNG / WebP, maximum 5 MB before processing. Visible to buyers after Owner approval.</span></div>
@@ -58,6 +61,8 @@
 <div class="full notice">Owner approval is mandatory. Property will not be published or matched until proof-document verification. The document is private and must never be shared with buyers or other brokers.</div>
 <div class="full"><button type="submit">Submit Property for Owner Verification</button></div>
 </form>
+<p id="sellerInboxNotice" class="privacy-highlight" hidden role="status"></p>
 <p id="status" role="status" aria-live="polite"></p></main>
-<script type="module" src="./seller-onboarding.js?v=seller-ui-12"></script></body></html>
+<script type="module" src="./seller-onboarding.js?v=seller-ui-14"></script></body></html>
+
 

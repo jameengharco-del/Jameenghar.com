@@ -402,7 +402,7 @@ header{justify-content:center;text-align:center}
 .assignment-row{grid-template-columns:1fr}
 }
 </style>
-<link rel="stylesheet" href="demand.css?v=locality-1">
+<link rel="stylesheet" href="demand.css?v=location-2">
 </head>
 
 <body>
@@ -597,12 +597,13 @@ header{justify-content:center;text-align:center}
 <footer>© 2026 JameenGhar.com | Real Estate Management Portal</footer>
 
 <script type="module">
+import {announceLead} from "./seller-push.js?v=1";
 import {sellerDemandCard} from "./seller-demand-card-data.js";
 import {mountDashboardLoginControls} from "./dashboard-login-controls.js?v=seller-1";
 
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
 import {initLeadsUniverse} from "./leads-universe.js?v=dashboard-1";
-import {mountDemandFields} from "./demand-fields.js?v=locality-1";
+import {mountDemandFields} from "./demand-fields.js?v=location-2";
 
 import {
 getAuth,
@@ -1935,6 +1936,7 @@ if(demand) {
  if(card) batch.set(doc(db,"sellerDemandCards",leadRef.id),card);
 }
 await batch.commit();
+if(demand&&["Buy","Rent"].includes(demand.purpose))void announceLead(user,leadRef.id);
 if(demand){crmDemand.reset();$("crmDemandFields").querySelector('[data-field="purpose"]').value="Buy";$("crmDemandConsent").checked=false;}
 $("newLeadName").value="";
 $("newLeadPhone").value="";
@@ -2099,3 +2101,4 @@ message(error.message);
 
 </body>
 </html>
+
