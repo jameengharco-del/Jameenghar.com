@@ -66,7 +66,11 @@
 
   </style>
 <link rel="stylesheet" href="demand.css?v=locality-1">
-</head>
+<style>
+.property-area-map .demand-map{height:220px;margin-top:8px}
+.property-area-radius{position:absolute;z-index:2;transform:translate(-50%,-50%);border:2px solid #f06416;background:#ff741e30;border-radius:50%;pointer-events:none}
+.property-area-radius[hidden]{display:none}
+</style></head>
 <body>
 <script>if(new URLSearchParams(location.search).get("buyer")==="1") document.body.classList.add("buyer-pending");</script>
 <header>
@@ -317,6 +321,7 @@
   </div>
 </div>
 <script type="module">
+import {showPropertyAreaMap} from "./property-area-map.js?v=1";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
 import { getFirestore, collection, addDoc, getDocs, query, where, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
 
@@ -394,7 +399,7 @@ function visibleListings(){
 }
 function renderListings(){
  const cards=visibleListings();
- $("#propertyCards").innerHTML=cards.length?cards.map((p,i)=>`<article class="property"><div class="prop-visual"><span class="tag">${escapeHTML(p.tag||"New listing")}</span><div class="building"></div></div><div class="prop-body"><div class="price">${formatPrice(p.price,p.purpose)}</div><div class="prop-title">${escapeHTML(p.title)}</div><div class="location">📍 ${escapeHTML(p.location)}</div><div class="features"><span>🛏 ${escapeHTML(p.beds||"—")}</span><span>▧ ${escapeHTML(p.area||"Details on request")}</span><span>${escapeHTML(p.kind)}</span></div><button class="btn btn-outline enquire-button" data-listing-index="${i}" style="width:100%;margin-top:14px">Enquire now</button></div></article>`).join(""):`<div class="empty">No matching listings yet. Try a different filter or post your property.</div>`;
+ $("#propertyCards").innerHTML=cards.length?cards.map((p,i)=>`<article class="property"><div class="prop-visual"><span class="tag">${escapeHTML(p.tag||"New listing")}</span><div class="building"></div></div><div class="prop-body"><div class="price">${formatPrice(p.price,p.purpose)}</div><div class="prop-title">${escapeHTML(p.title)}</div><div class="location">📍 ${escapeHTML(p.location)}</div><div class="features"><span>🛏 ${escapeHTML(p.beds||"—")}</span><span>▧ ${escapeHTML(p.area||"Details on request")}</span><span>${escapeHTML(p.kind)}</span></div><button class="btn btn-outline area-map-button" data-listing-index="${i}" style="width:100%;margin-top:8px">View approximate area</button><div class="property-area-map" hidden></div><button class="btn btn-outline enquire-button" data-listing-index="${i}" style="width:100%;margin-top:14px">Enquire now</button></div></article>`).join(""):`<div class="empty">No matching listings yet. Try a different filter or post your property.</div>`;
 }
 function escapeHTML(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function setMode(next){mode=next;document.querySelectorAll("[data-mode]").forEach(b=>b.classList.toggle("active",b.dataset.mode===mode));if(mode==="Sell"){openModal();return}renderListings()}
@@ -407,7 +412,7 @@ async function loadPublishedProperties(){
  listingsLoaded=false;listingsFailed=false;
  try{
    const snap=await getDocs(query(collection(db,"properties"),where("isPublished","==",true)));
-   remoteListings=snap.docs.map(d=>{const x=d.data();const rawPurpose=String(x.purpose||x.transactionType||"Buy").toLowerCase();const purpose=(rawPurpose.includes("rent")||rawPurpose.includes("lease"))?"Rent":"Buy";const rawKind=String(x.propertyType||x.kind||x.category||"Other");const kindMap={plot:"Plot / Land",land:"Plot / Land",residential:"Apartment / Flat",flat:"Apartment / Flat",apartment:"Apartment / Flat",house:"Independent House",villa:"Villa",commercial:"Commercial"};const kind=kindMap[rawKind.toLowerCase()]||rawKind;const locality=x.locality||x.city||x.propertyLocation||"Jaipur";return {id:d.id,purpose,kind,locality:x.locality||"",city:x.city||"",price:Number(x.price||0),title:x.title||kind+" in "+locality,location:[x.locality,x.city].filter(Boolean).join(", ")||locality,beds:x.beds||"—",area:x.areaGaj?x.areaGaj+" gaj":(x.area||"Details on request"),tag:"Verified listing"};});
+   remoteListings=snap.docs.map(d=>{const x=d.data();const rawPurpose=String(x.purpose||x.transactionType||"Buy").toLowerCase();const purpose=(rawPurpose.includes("rent")||rawPurpose.includes("lease"))?"Rent":"Buy";const rawKind=String(x.propertyType||x.kind||x.category||"Other");const kindMap={plot:"Plot / Land",land:"Plot / Land",residential:"Apartment / Flat",flat:"Apartment / Flat",apartment:"Apartment / Flat",house:"Independent House",villa:"Villa",commercial:"Commercial"};const kind=kindMap[rawKind.toLowerCase()]||rawKind;const locality=x.locality||x.city||x.propertyLocation||"Jaipur";return {id:d.id,approxLat:x.approxLat,approxLng:x.approxLng,purpose,kind,locality:x.locality||"",city:x.city||"",price:Number(x.price||0),title:x.title||kind+" in "+locality,location:[x.locality,x.city].filter(Boolean).join(", ")||locality,beds:x.beds||"—",area:x.areaGaj?x.areaGaj+" gaj":(x.area||"Details on request"),tag:"Verified listing"};});
    if(linkedPropertyId){
     const linked=remoteListings.find(p=>p.id===linkedPropertyId);
     if(linked){mode=linked.purpose;document.querySelectorAll("[data-mode]").forEach(b=>b.classList.toggle("active",b.dataset.mode===mode));}
@@ -418,7 +423,13 @@ async function loadPublishedProperties(){
 document.querySelectorAll("[data-mode]").forEach(b=>b.addEventListener("click",()=>setMode(b.dataset.mode)));
 document.querySelectorAll("[data-mode-link]").forEach(a=>a.addEventListener("click",()=>{mode=a.dataset.modeLink;document.querySelectorAll("[data-mode]").forEach(b=>b.classList.toggle("active",b.dataset.mode===mode));renderListings()}));
 document.querySelectorAll("[data-filter]").forEach(b=>b.addEventListener("click",()=>{activeFilter=b.dataset.filter;document.querySelectorAll("[data-filter]").forEach(x=>x.classList.toggle("active",x===b));renderListings()}));
-$("#propertyCards").addEventListener("click",e=>{const btn=e.target.closest(".enquire-button");if(!btn)return;const property=visibleListings()[Number(btn.dataset.listingIndex)];if(property)openBuyerModal(property);});
+$("#propertyCards").addEventListener("click",e=>{const area=e.target.closest(".area-map-button");if(area){
+ const property=visibleListings()[Number(area.dataset.listingIndex)],box=area.nextElementSibling;
+ if(!property||!box)return;
+ if(!box.hidden){box.hidden=true;area.textContent="View approximate area";return;}
+ box.hidden=false;area.textContent="Hide approximate area";if(!box.dataset.started){box.dataset.started="1";showPropertyAreaMap(box,property);}return;
+}
+const btn=e.target.closest(".enquire-button");if(!btn)return;const property=visibleListings()[Number(btn.dataset.listingIndex)];if(property)openBuyerModal(property);});
 $("#searchForm").addEventListener("submit",e=>{e.preventDefault();activeFilter="All";document.querySelectorAll("[data-filter]").forEach(x=>x.classList.toggle("active",x.dataset.filter==="All"));renderListings();$("#properties").scrollIntoView({behavior:"smooth"})});
 $("#buyerPostProperty").onclick=()=>location.assign("./seller-dashboard.html");
 ["postTop","postSection","postCta","footerPost"].forEach(id=>$("#"+id).addEventListener("click",e=>{e.preventDefault();openModal()}));
@@ -443,3 +454,4 @@ $("#buyerRetry").onclick=()=>loadPublishedProperties();
 </script>
 </body>
 </html>
+

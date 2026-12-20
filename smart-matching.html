@@ -93,6 +93,7 @@ input,select,textarea{width:100%;padding:12px;border:1px solid #d2d9d1;border-ra
 </section>
 </main>
 <script type="module">
+import {publicAreaFromExact} from "./property-location.js?v=1";
 import {mountDashboardLoginControls} from "./dashboard-login-controls.js?v=seller-1";
 import {scorePair} from "./smart-match-core.js";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
@@ -1146,7 +1147,10 @@ async function reviewProperty(id,p,nextStatus,proofStatus,approve,reject,autoCon
    const publicRef=doc(db,"properties",publicId);
    const socialRef=doc(db,"socialPublishing",id);
    const purpose=String(p.transactionType||"sale").toLowerCase()==="rent"?"Rent":"Buy";
+   const exact=coordinatesFromMapPin(privateData.mapPin);
+   const publicArea=publicAreaFromExact(exact);
    const publicListing={
+    ...publicArea,
     title:p.title||p.propertyType+" in "+(p.locality||p.city||"Jaipur"),
     purpose,transactionType:p.transactionType||"sale",propertyType:p.propertyType||"Other",
     kind:p.propertyType||"Other",city:p.city||"",locality:p.locality||"",
@@ -1334,3 +1338,4 @@ $("sellerForm").onsubmit=async e=>{
 </script>
 </body>
 </html>
+

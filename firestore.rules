@@ -997,7 +997,9 @@ service cloud.firestore {
     }
 
     match /marketplacePrivate/{recordId} {
-      allow read: if isAdmin();
+      allow get: if isAdmin() || (isSignedIn() && request.auth.token.email_verified == true
+        && resource.data.recordType == "seller_property" && resource.data.createdBy == request.auth.uid);
+      allow list: if isAdmin();
       allow create: if isAdmin()
         || ((isApprovedCRM() || isApprovedPropertyUploader())
           && validMarketplacePrivateCreate(recordId))

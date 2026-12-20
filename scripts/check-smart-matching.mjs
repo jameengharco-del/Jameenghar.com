@@ -32,7 +32,7 @@ const checks=[
  ["marketplace rules require exactly two public photos",rules.includes("request.resource.data.photoUrls.size() == 2")],
  ["marketplace rules require front/interior types",rules.includes('request.resource.data.photoTypes == ["front", "interior"]')],
  ["marketplace private records restricted by type",rules.includes("validMarketplacePrivateCreate(recordId)")],
- ["private records readable only by Owner",rules.includes("match /marketplacePrivate/{recordId} {\n      allow read: if isAdmin();")],
+ ["private record lists remain Owner-only and seller gets are restricted to own property",rules.includes("match /marketplacePrivate/{recordId} {\n      allow get: if isAdmin()") && rules.includes('resource.data.recordType == "seller_property" && resource.data.createdBy == request.auth.uid') && rules.includes("allow list: if isAdmin();")],
  ["Owner correction form is available",html.includes("Save Corrections & Create Pending Buyer Requirement")],
  ["Owner assigns an approved consultant",html.includes("Assign Buyer-side Dashboard Consultant")],
  ["legacy buyer private contacts remain private",html.includes("customerPhone:d.phone||")&&html.includes("customerEmail:d.email||")],

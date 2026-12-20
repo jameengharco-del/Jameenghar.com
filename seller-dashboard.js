@@ -1,4 +1,5 @@
-import {collection,doc,getDoc,getDocs,query,where,orderBy,limit,startAfter,onSnapshot,setDoc,updateDoc,deleteDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
+import {sellerDemandCard} from "./seller-demand-card-data.js";
+import {collection,doc,getDoc,getDocs,query,where,orderBy,limit,startAfter,onSnapshot,setDoc,updateDoc,deleteDoc,writeBatch,serverTimestamp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
 import {createDemandMap} from "./demand-map.js";
 import {matchBuyerListing} from "./smart-match-core.js";
 
@@ -39,7 +40,7 @@ export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProf
  const $=id=>document.getElementById(id), root=$("sellerView"), shell=$("dashboard"), form=$("sellerForm"), mount=$("sellerPostMount");
  const state={view:"leads",leads:[],properties:[],items:[],social:{},selected:null,filter:"",purpose:"All",type:"All",loading:true,errors:{},matchLead:null};
  let map=null,alive=true,stopLeads=null,stopItems=null,formOpen=false;
- let recentLeads=[],olderLeads=[],lastLead=null,hasMoreLeads=false,loadingMore=false,leadGeneration=0;
+ let recentLeads=[],olderLeads=[],lastLead=null,hasMoreLeads=false,loadingMore=false,leadGeneration=0,syncMessage="";
  const nav=$("sellerNav");
  nav.replaceChildren();
  function menu(open){shell.classList.toggle("menu-open",open);$("sellerMenu").setAttribute("aria-expanded",String(open));}
@@ -107,6 +108,26 @@ export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProf
   metric(root,[["New in 24h",countNew(),"leads"],["Potential matches",matches().length,"target"],["My properties",state.properties.length,"home"]]);
   const layout=node("div","lead-layout"),left=node("section","panel"),right=node("aside","panel map-panel");
   const title=node("div","section-line");title.append(node("h3","","Latest requirements"));left.append(title);
+  if(user.uid==="P46WrdzpVWVHVC4t6vqIOYcZfxC3"){
+   const result=node("p","hint",syncMessage);result.setAttribute("role","status");
+   const sync=button("Sync existing verified demands",async()=>{
+    sync.disabled=true;result.textContent="Checking existing demands…";
+    try{
+     const [demands,cards,leads]=await Promise.all([getDocs(collection(db,"marketDemands")),getDocs(collection(db,"sellerDemandCards")),getDocs(collection(db,"leads"))]);
+     const present=new Set(cards.docs.map(x=>x.id)), ids=new Set(demands.docs.map(x=>x.id));
+     const missing=demands.docs.filter(x=>!present.has(x.id)&&sellerDemandCard(x.data())&&x.data().verification==="email"&&x.data().createdAt&&["purpose","propertyType","size","sizeUnit","budget","locationLabel","source","status"].every(k=>x.data()[k]!=null)&&Number.isInteger(x.data().latCell)&&Number.isInteger(x.data().lngCell));
+     for(let i=0;i<missing.length;i+=10){
+      const batch=writeBatch(db);
+      for(const x of missing.slice(i,i+10))batch.set(doc(db,"sellerDemandCards",x.id),sellerDemandCard(x.data()));
+      await batch.commit();
+     }
+     const legacy=leads.docs.filter(x=>["buyer","landlord"].includes(x.data().enquiryType)&&!["closed-won","closed-lost"].includes(x.data().status)&&!ids.has(x.id)).length;
+     syncMessage="Synced "+missing.length+" verified summaries. "+legacy+" active CRM leads lack a structured shared demand and need review.";result.textContent=syncMessage;
+    }catch{syncMessage="Sync could not finish. Retry or check Owner access.";result.textContent=syncMessage;}
+    finally{sync.disabled=false;}
+   });
+   left.append(sync,result);
+  }
   const filters=node("div","filters"),search=node("input");search.type="search";search.placeholder="Search loaded leads";search.setAttribute("aria-label","Search leads");search.value=state.filter;
   const purpose=node("select");purpose.setAttribute("aria-label","Purpose");for(const v of ["All","Buy","Rent"]){const o=node("option","",v);o.value=v;if(v==="All")o.textContent="All purposes";purpose.append(o);}purpose.value=state.purpose;
   const type=node("select");type.setAttribute("aria-label","Property type");for(const v of ["All","Flat","House","Plot","Villa","Commercial","Other"]){const o=node("option","",v);o.value=v;if(v==="All")o.textContent="All types";type.append(o);}type.value=state.type;
@@ -139,7 +160,18 @@ export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProf
    const card=node("article","property-card"),cover=node("div","cover"),url=safeImage(p.photoUrls?.[0]);
    if(url){const img=node("img");img.src=url;img.alt="Property front view";img.loading="lazy";cover.append(img);}else cover.innerHTML=icon("home");
    const body=node("div","card-body");body.append(badge(p.status==="active"?"Published":p.status==="rejected"?"Rejected":"Pending review"),node("h3","",p.title||"Property"),node("p","",p.propertyType+" · "+p.locality+", "+p.city),node("p","",money(p.askingPrice)+" · "+p.area+" "+p.areaUnit));
-   card.append(cover,body);grid.append(card);
+   const actions=node("div","card-actions");
+   const privatePin=button("Open my private pin",async()=>{
+    privatePin.disabled=true;
+    try{
+     const snap=await getDoc(doc(db,"marketplacePrivate",p.proofDocumentId));
+     const value=snap.exists()?snap.data().mapPin:"";
+     const url=new URL(value);
+     if(url.protocol!=="https:"||!((url.hostname==="www.google.com"&&url.pathname.startsWith("/maps"))||url.hostname==="maps.app.goo.gl"||(url.hostname==="goo.gl"&&url.pathname.startsWith("/maps/"))))throw Error();
+     const link=node("a","","Open private pin in Google Maps ↗");link.href=url.href;link.target="_blank";link.rel="noopener noreferrer";actions.replaceChildren(link);
+    }catch{privatePin.disabled=false;actions.append(node("span","hint","Private pin unavailable."));}
+   });
+   actions.append(privatePin);body.append(actions);card.append(cover,body);grid.append(card);
   }
  }
  function renderWorkspace(){
@@ -236,3 +268,4 @@ export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProf
  go("leads");if(hasSellerProfile)loadProperties();else state.loading=false;
  return ()=>{alive=false;clearMap();stopLeads?.();stopItems?.();document.removeEventListener("keydown",escape);actions.before(chip);actions.remove();};
 }
+

@@ -1,0 +1,17 @@
+import assert from "node:assert/strict";
+import {publicAreaFromExact} from "./property-location.js";
+import {sellerDemandCard} from "./seller-demand-card-data.js";
+import {rankLocalities} from "./locality-search.js";
+const area=publicAreaFromExact({lat:26.837712,lng:75.825612});
+assert.deepEqual(area,{approxLat:26.84,approxLng:75.83});
+assert.deepEqual(publicAreaFromExact({lat:91,lng:1}),{});
+assert.deepEqual(publicAreaFromExact(null),{});
+const demand={purpose:"Buy",propertyType:"Flat",size:1000,sizeUnit:"sq ft",budget:5000000,locationLabel:"Jagatpura",latCell:2684,lngCell:7583,verification:"email",source:"crm",status:"open",createdAt:123,creatorName:"Manish",creatorUid:"private",phone:"9999999999"};
+const card=sellerDemandCard(demand);
+assert.equal(card.purpose,"Buy");
+for(const key of ["creatorName","creatorUid","phone","email","mapPin"])assert.ok(!(key in card));
+assert.equal(sellerDemandCard({...demand,purpose:"Sell"}),null);
+assert.equal(sellerDemandCard({...demand,status:"closed"}),null);
+const places=[["Jagatpura",26.8377,75.8256,"Jaipur","Rajasthan"],["Jagatpura",23.6,73.7,"Dungarpur","Rajasthan"]];
+assert.equal(rankLocalities(places,"Jagatpura, Jaipur")[0].row[3],"Jaipur");
+console.log("PASS public area rounding, demand privacy and locality search");

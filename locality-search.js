@@ -51,7 +51,7 @@ export async function resolvePublicLocality(locality, city) {
   return Number.isFinite(lat) && Number.isFinite(lng) ? {lat,lng} : null;
 }
 let instance = 0;
-export function attachLocalitySearch(input, {onFocus, onClear, onMessage = () => {}}) {
+export function attachLocalitySearch(input, {onFocus, onClear, onMessage = () => {}, getContext = () => ""}) {
   const list = document.createElement("div"); list.className = "locality-results";
   list.id = "locality-results-" + (++instance); list.hidden = true; list.setAttribute("role", "listbox");
   (input.closest("label") || input).insertAdjacentElement("afterend", list);
@@ -81,7 +81,9 @@ export function attachLocalitySearch(input, {onFocus, onClear, onMessage = () =>
     timer = setTimeout(async () => {
       try {
         const rows = await loadShard(first); if (current !== revision) return;
-        results = rankLocalities(rows, query); render();
+        const context=String(getContext()||"").trim();
+        results = context&&!query.includes(",") ? rankLocalities(rows, query+", "+context) : rankLocalities(rows, query);
+        if(!results.length) results=rankLocalities(rows,query); render();
         const best = results[0], unique = best && (!results[1] || results[1].score > best.score);
         if (unique && (best.score === 0 || (best.score >= 21 && query.length >= 6))) {
           auto = best.row; focus(best.row);
@@ -106,3 +108,4 @@ export function attachLocalitySearch(input, {onFocus, onClear, onMessage = () =>
   });
   return {reset() { clearTimeout(timer); ++revision; auto = null; results = []; close(); }};
 }
+

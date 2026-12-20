@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import {initializeTestEnvironment,assertSucceeds,assertFails} from "@firebase/rules-unit-testing";
-import {doc,getDoc,setDoc,updateDoc,writeBatch,serverTimestamp} from "firebase/firestore";
+import {doc,collection,getDoc,getDocs,setDoc,updateDoc,writeBatch,serverTimestamp} from "firebase/firestore";
 const env=await initializeTestEnvironment({projectId:"demo-jameenghar",firestore:{host:"127.0.0.1",port:8080,rules:fs.readFileSync("firestore.rules","utf8")}});
 const db=env.authenticatedContext("buyer-a",{email_verified:true,email:"buyer@example.com"}).firestore();
 const other=env.authenticatedContext("buyer-b",{email_verified:true,email:"other@example.com"}).firestore();
@@ -30,7 +30,10 @@ try{
  await assertSucceeds(getDoc(doc(db,"sellerProfiles","buyer-a")));
  await assertSucceeds(getDoc(doc(db,"marketplaceProperties",propertyId)));
  await assertFails(getDoc(doc(other,"marketplaceProperties",propertyId)));
- await assertFails(getDoc(doc(db,"marketplacePrivate",proofId)));
+ await assertSucceeds(getDoc(doc(db,"marketplacePrivate",proofId)));
+ await assertFails(getDoc(doc(other,"marketplacePrivate",proofId)));
+ await assertFails(getDoc(doc(unverified,"marketplacePrivate",proofId)));
+ await assertFails(getDocs(collection(db,"marketplacePrivate")));
  await assertFails(getDoc(doc(other,"sellerProfiles","buyer-a")));
  await assertFails(updateDoc(doc(db,"marketplaceProperties",propertyId),{status:"active"}));
  await assertFails(setDoc(doc(db,"users","buyer-a"),{role:"crm",status:"approved"}));

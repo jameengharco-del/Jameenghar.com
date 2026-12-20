@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Seller Dashboard | JameenGhar</title>
 <link rel="stylesheet" href="./demand.css?v=locality-1">
-<link rel="stylesheet" href="./seller-dashboard.css?v=brand-9"></head>
+<link rel="stylesheet" href="./seller-dashboard.css?v=brand-10"></head>
 <body>
 <header class="public-header"><strong class="brand"><img src="./jameenghar-logo.png" alt="JameenGhar.com"></strong><a href="./?buyer=1">Back to Buyer Dashboard</a></header>
 <main id="sellerMain">
@@ -11,7 +11,8 @@
 <section id="loginPanel" hidden><h2>Dashboard sign in</h2>
 <form id="loginForm"><label for="email">Email</label><input id="email" type="email" autocomplete="username" required>
 <label for="password">JameenGhar password</label><input id="password" type="password" autocomplete="current-password" required>
-<button type="submit">Sign in</button></form>
+<button type="submit">Sign in</button>
+<button id="forgotPassword" class="outline" type="button">Forgot password?</button></form>
 <p class="hint">Opening the seller workspace gives verified accounts access to anonymized buyer requirements.</p></section>
 <section id="sellerLoadError" hidden role="alert">
 <h2>Could not open your workspace</h2><p class="muted">Check your connection and email verification, then retry.</p>
@@ -36,7 +37,10 @@
 <div class="field"><label>Property Type *</label><select name="propertyType" required><option value="">Select</option><option>Plot</option><option>Independent House</option><option>Flat / Apartment</option><option>Villa</option><option>Commercial</option><option>Agricultural Land</option><option>Other</option></select></div>
 <div class="field"><label>City *</label><input name="city" required value="Jaipur"></div>
 <div class="field"><label>Locality / Area *</label><input name="locality" required maxlength="120"></div>
-<div class="field full"><label>Google Maps Pin / Exact Location (Owner-only) *</label><input name="mapPin" type="url" required placeholder="Paste Google Maps location link"></div>
+<div class="field full seller-location"><label>Property location *</label>
+<p class="hint">Search the locality above, then tap or drag the pin to the property. The exact pin stays private to you and Owner.</p>
+<div id="sellerLocationMap"></div><p id="sellerLocationStatus" class="hint" role="status">Search a locality, then select the property pin.</p>
+<input name="mapPin" type="hidden"></div>
 <div class="field"><label>Asking Price (₹) *</label><input name="askingPrice" type="number" min="1" required></div>
 <div class="field"><label>Area / Plot Size *</label><input name="area" type="number" min="1" required></div>
 <div class="field"><label>Area Unit *</label><select name="areaUnit"><option>Gaj</option><option>Sq Ft</option><option>Sq Meter</option><option>Bigha</option></select></div>
@@ -50,5 +54,5 @@
 <div class="full"><button type="submit">Submit Property for Owner Verification</button></div>
 </form>
 <p id="status" role="status" aria-live="polite"></p></main>
-<script type="module" src="./seller-onboarding.js?v=seller-ui-8"></script></body></html>
+<script type="module" src="./seller-onboarding.js?v=seller-ui-10"></script></body></html>
 
