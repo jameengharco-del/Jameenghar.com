@@ -1,4 +1,6 @@
-import {initSellerDashboard} from "./seller-dashboard.js?v=7";
+import {createDemandMap} from "./demand-map.js?v=exact-1";
+import {attachLocalitySearch} from "./locality-search.js?v=seller-1";
+import {initSellerDashboard} from "./seller-dashboard.js?v=10";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,reload,signOut,sendPasswordResetEmail} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
 import {getFirestore,doc,collection,getDoc,getDocs,query,where,setDoc,writeBatch,serverTimestamp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
@@ -10,6 +12,27 @@ const $=id=>document.getElementById(id);
 let currentUser=null, profileExists=false, stopWorkspace=null;
 const say=text=>{$("status").textContent=text;};
 mountPasswordControls($("password"),{compact:true});
+$("forgotPassword").onclick=async()=>{
+ const email=$("email");if(!email.reportValidity()||!email.value.trim())return;
+ try{await sendPasswordResetEmail(auth,email.value.trim());say("If this account exists, a JameenGhar reset email will be sent. Check inbox and spam.");}
+ catch{say("Could not request a reset email. Please try again later.");}
+};
+const propertyForm=$("sellerForm"), locality=propertyForm.elements.locality, city=propertyForm.elements.city, pinInput=propertyForm.elements.mapPin;
+let sellerMap=null;
+function showSellerMap(){
+ if(!sellerMap)sellerMap=createDemandMap($("sellerLocationMap"),{initialZoom:10,precise:true,onSelect:point=>{
+  pinInput.value=point?"https://www.google.com/maps?q="+point.lat.toFixed(6)+","+point.lng.toFixed(6):"";
+  $("sellerLocationStatus").textContent=point?"✓ Private property pin selected. Drag it to adjust.":"Select the property pin on the map.";
+ }});
+ else sellerMap.refresh();
+}
+attachLocalitySearch(locality,{
+ getContext:()=>city.value,
+ onFocus(lat,lng,label){showSellerMap();sellerMap.moveTo(lat,lng,14);$("sellerLocationStatus").textContent="Near "+label+" · Tap the exact property pin.";},
+ onClear(){if(sellerMap)sellerMap.clearSelection();pinInput.value="";},
+ onMessage(message){$("sellerLocationStatus").textContent=message;}
+});
+city.addEventListener("input",()=>{if(sellerMap)sellerMap.clearSelection();pinInput.value="";});
 $("loginForm").onsubmit=async e=>{
  e.preventDefault();const button=e.submitter;button.disabled=true;
  try{await signInWithEmailAndPassword(auth,$("email").value.trim(),$("password").value);$("password").value="";}
@@ -184,6 +207,7 @@ $("sellerForm").onsubmit=async e=>{
    el.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("Could not read video."))};el.src=url;
   });
   if(!Number.isFinite(duration)||duration<=0||duration>60)throw new Error("Video must be 60 seconds or shorter.");
+  if(!d.mapPin)throw new Error("Select the property pin on the map before submitting.");
   const pin=new URL(d.mapPin);if(pin.protocol!=="https:")throw new Error("Use an HTTPS map link.");
   await getPermit(currentUser);
   await screenPropertyMedia([front,interior],video);
@@ -202,7 +226,7 @@ $("sellerForm").onsubmit=async e=>{
   batch.set(propertyRef,{title:d.title.trim(),transactionType:d.transactionType,propertyType:d.propertyType,city:d.city.trim(),locality:d.locality.trim(),approxArea:d.locality.trim()+", "+d.city.trim(),askingPrice:Number(d.askingPrice),area:Number(d.area),areaUnit:d.areaUnit,facing:d.facing.trim(),roadWidth:d.roadWidth.trim(),photoUrls:photos,photoTypes:["front","interior"],videoUrl:uploadedVideo.url,videoDurationSeconds:Math.round(duration*10)/10,videoFileSize:uploadedVideo.fileSize,photoCount:2,proofStatus:"pending",proofDocumentId:proofRef.id,status:"pending_verification",createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
   batch.set(doc(db,"sellerApplications",propertyRef.id),{sellerUid:currentUser.uid,propertyId:propertyRef.id,createdAt:serverTimestamp()});
   if(!profileExists)batch.set(doc(db,"sellerProfiles",currentUser.uid),{firstPropertyId:propertyRef.id,createdAt:serverTimestamp()});
-  await batch.commit();form.reset();await loadDashboard(currentUser);
+  await batch.commit();form.reset();sellerMap?.clearSelection();await loadDashboard(currentUser);
   say("Property submitted. Owner verification is required before publication.");
  }catch(error){say(error.message||"Submission failed. Please try again.");}
  finally{button.disabled=false;}
