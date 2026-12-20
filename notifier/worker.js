@@ -91,7 +91,7 @@ async function reminders(t){
 function response(obj,status,origin){const h={"Content-Type":"application/json","Cache-Control":"no-store","Vary":"Origin"};if(ORIGINS.has(origin)){h["Access-Control-Allow-Origin"]=origin;h["Access-Control-Allow-Headers"]="Authorization, Content-Type";h["Access-Control-Allow-Methods"]="GET, POST, OPTIONS";}return new Response(JSON.stringify(obj),{status,headers:h});}
 export {ownerMatch,unpack};
 export default {
- async fetch(req,env){
+ async fetch(req,env,ctx){
   const origin=req.headers.get("Origin"),url=new URL(req.url);
   if(!ORIGINS.has(origin))return response({error:"origin"},403,origin);
   if(req.method==="OPTIONS")return response({},200,origin);
@@ -103,7 +103,8 @@ export default {
    const identity=await fetch("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key="+encodeURIComponent(env.FIREBASE_API_KEY),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idToken})});
    const user=(await identity.json()).users?.[0];
    if(!identity.ok||!user?.localId||user.disabled||!user.emailVerified)return response({error:"unauthorized"},401,origin);
-   const body=await req.json();const sent=await notifyLead(user.localId,body.id,await token(env));return response({ok:true,sent},200,origin);
+   const body=await req.json();if(!/^[A-Za-z0-9]{20}$/.test(body.id||""))return response({error:"invalid"},400,origin);
+   ctx.waitUntil((async()=>{try{await notifyLead(user.localId,body.id,await token(env));}catch{console.error("Lead notification failed");}})());return response({ok:true,queued:true},202,origin);
   }catch{return response({error:"notification failed"},400,origin);}
  },
  async scheduled(event,env,ctx){

@@ -597,7 +597,7 @@ header{justify-content:center;text-align:center}
 <footer>© 2026 JameenGhar.com | Real Estate Management Portal</footer>
 
 <script type="module">
-import {announceLead} from "./seller-push.js?v=1";
+import {announceLead} from "./seller-push.js?v=2";
 import {sellerDemandCard} from "./seller-demand-card-data.js";
 import {mountDashboardLoginControls} from "./dashboard-login-controls.js?v=seller-1";
 
@@ -1936,7 +1936,7 @@ if(demand) {
  if(card) batch.set(doc(db,"sellerDemandCards",leadRef.id),card);
 }
 await batch.commit();
-if(demand&&["Buy","Rent"].includes(demand.purpose))void announceLead(user,leadRef.id);
+if(demand&&["Buy","Rent"].includes(demand.purpose))await announceLead(user,leadRef.id);
 if(demand){crmDemand.reset();$("crmDemandFields").querySelector('[data-field="purpose"]').value="Buy";$("crmDemandConsent").checked=false;}
 $("newLeadName").value="";
 $("newLeadPhone").value="";
@@ -2101,4 +2101,5 @@ message(error.message);
 
 </body>
 </html>
+
 

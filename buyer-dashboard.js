@@ -1,3 +1,4 @@
+import {mountBuyerWorkspace} from "./buyer-workspace.js?v=1";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
 import {getAuth, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, reload} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
 import {getFirestore, collection, query, where, getDocs} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
@@ -10,6 +11,7 @@ export function initBuyerDashboard(config, options) {
   const $ = id => document.getElementById(id);
   const {buyerMode, getListings, changeView, listingsLoaded, listingsFailed} = options;
   const nav = $("buyerNav"), bar = $("buyerBar"), intro = $("buyerIntro"), summary = $("buyerSummary");
+  let workspace=null;
   let demand = null, planet = false, generation = 0, pointsReady = false, pointLoad = null;
   const points = new Map();
   const dialog = document.createElement("dialog");
@@ -90,6 +92,7 @@ export function initBuyerDashboard(config, options) {
   $("buyerSignOut").onclick = async () => { await signOut(auth); location.assign(new URL("./", location.href).href); };
   onAuthStateChanged(auth, async user => {
     const current = ++generation;
+    workspace?.destroy();workspace=null;
     nav.textContent = user?.emailVerified ? "Buyer Dashboard" : "Buyer Login";
     if (!buyerMode) return;
     bar.hidden = true; intro.hidden = true; demand = null;
@@ -105,6 +108,10 @@ export function initBuyerDashboard(config, options) {
       bar.hidden = false; intro.hidden = false; nav.hidden = true;
       document.body.classList.remove("buyer-pending"); document.body.classList.add("buyer-active");
       renderView();
+      workspace=mountBuyerWorkspace({user,demand,showBrowse:()=>$("buyerAll").click(),showPlanet:()=>$("buyerPlanet").click(),
+        showSaved:()=>{$("buyerAll").click();document.dispatchEvent(new CustomEvent("buyer-saved-filter",{detail:true}));},
+        signOut:()=>$("buyerSignOut").click(),resetPassword:()=>sendPasswordResetEmail(auth,user.email)});
+      workspace.select(planet?"planet":"browse");
     } catch (error) {
       if (current !== generation) return;
       console.error("Buyer requirement could not be loaded", error);
@@ -112,3 +119,4 @@ export function initBuyerDashboard(config, options) {
     }
   });
 }
+

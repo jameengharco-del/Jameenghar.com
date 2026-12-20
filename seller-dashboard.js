@@ -1,6 +1,6 @@
 import {sellerDemandCard} from "./seller-demand-card-data.js";
 import {dimensionText} from "./property-dimensions.js?v=1";
-import {mountSellerAlertPreferences} from "./seller-alert-preferences.js?v=1";
+import {mountSellerAlertPreferences} from "./seller-alert-preferences.js?v=2";
 import {collection,doc,getDoc,getDocs,query,where,orderBy,limit,startAfter,onSnapshot,setDoc,updateDoc,deleteDoc,writeBatch,serverTimestamp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
 import {createDemandMap} from "./demand-map.js?v=location-2";
 import {matchBuyerListing} from "./smart-match-core.js";

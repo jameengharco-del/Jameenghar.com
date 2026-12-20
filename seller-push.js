@@ -2,10 +2,11 @@ import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-
 import {getMessaging,getToken,deleteToken,onMessage,isSupported} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-messaging.js";
 import {doc,setDoc,deleteDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
 // Set only after the private notifier has been deployed and verified.
-const endpoint="";
+const endpoint="https://jameenghar-lead-notifier.jameenghar-co.workers.dev";
 const config={apiKey:"AIzaSyCLqBPwR6LfBHRe-pplNaRvztujCEOy2l8",authDomain:"jameenghar-ffdfd.firebaseapp.com",projectId:"jameenghar-ffdfd",messagingSenderId:"554797022939",appId:"1:554797022939:web:5abc3fd7e68ea6aeca56fe"};
 async function tokenId(token){const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token));return [...new Uint8Array(hash)].map(b=>b.toString(16).padStart(2,"0")).join("");}
 let client=null;
+export async function sellerPushConfigured(){if(!endpoint)return false;try{const r=await fetch(endpoint+"/config");return r.ok&&!!(await r.json()).vapidKey;}catch{return false;}}
 export async function enableSellerPush(db,uid){
  if(!endpoint)throw Error("Background notifications are not configured yet.");
  if(!("serviceWorker" in navigator)||!await isSupported())throw Error("Background notifications are unavailable on this browser.");
@@ -29,5 +30,5 @@ export async function disableSellerPush(db,uid){
 export function hasSellerPush(){return !!client;}
 export async function announceLead(user,id){
  if(!endpoint||!user||!id)return;
- try{const token=await user.getIdToken();await fetch(endpoint+"/new-lead",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({id}),keepalive:true});}catch{}
+ try{const token=await user.getIdToken();await fetch(endpoint+"/new-lead",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({id}),keepalive:true,signal:AbortSignal.timeout(5000)});}catch{}
 }

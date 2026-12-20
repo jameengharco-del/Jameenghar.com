@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Find properties to buy, sell or rent with JameenGhar.com.">
   <title>JameenGhar.com — Buy | Sell | Rent</title>
+  <link rel="stylesheet" href="./workspace-shell.css?v=1">
   <style>
     .buyer-nav[hidden],#buyerRetry[hidden]{display:none!important}.buyer-pending main{display:none}
     .buyer-nav{padding:10px 13px;white-space:nowrap}
@@ -338,7 +339,7 @@ const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 let remoteListings = [];
 const buyerMode = new URLSearchParams(location.search).get("buyer") === "1";
-let buyerMatches = null, listingsLoaded = false, listingsFailed = false;
+let buyerMatches = null, listingsLoaded = false, listingsFailed = false, buyerSavedOnly=false, buyerSavedIds=new Set();
 let selectedBuyerProperty = null;
 
 async function saveWebsiteLead(details) {
@@ -394,12 +395,13 @@ function visibleListings(){
  return getListings().filter(p=>(buyerMode&&mode==="All"||mode==="Sell"||p.purpose===mode)
   &&(activeFilter==="All"||p.kind===activeFilter)&&(!city||(p.location+" "+p.title).toLowerCase().includes(city))
   &&(kind==="Any property"||p.kind===kind)&&(!budget||(p.price>=Number(budget.split("-")[0])&&p.price<=Number(budget.split("-")[1])))
-  &&(!buyerMode||buyerMatches===null||buyerMatches.has(p.id)))
+  &&(!buyerMode||buyerMatches===null||buyerMatches.has(p.id))&&(!buyerMode||!buyerSavedOnly||buyerSavedIds.has(p.id)))
   .sort((a,b)=>buyerMode&&buyerMatches!==null?(buyerMatches.get(b.id)?.score||0)-(buyerMatches.get(a.id)?.score||0):0);
 }
 function renderListings(){
  const cards=visibleListings();
  $("#propertyCards").innerHTML=cards.length?cards.map((p,i)=>`<article class="property"><div class="prop-visual"><span class="tag">${escapeHTML(p.tag||"New listing")}</span><div class="building"></div></div><div class="prop-body"><div class="price">${formatPrice(p.price,p.purpose)}</div><div class="prop-title">${escapeHTML(p.title)}</div><div class="location">📍 ${escapeHTML(p.location)}</div><div class="features"><span>🛏 ${escapeHTML(p.beds||"—")}</span><span>▧ ${escapeHTML(p.area||"Details on request")}</span><span>${escapeHTML(p.kind)}</span>${p.dimensions?'<span>↔ '+escapeHTML(p.dimensions)+'</span>':""}</div><button class="btn btn-outline area-map-button" data-listing-index="${i}" style="width:100%;margin-top:8px">View approximate area</button><div class="property-area-map" hidden></div><button class="btn btn-outline enquire-button" data-listing-index="${i}" style="width:100%;margin-top:14px">Enquire now</button></div></article>`).join(""):`<div class="empty">No matching listings yet. Try a different filter or post your property.</div>`;
+ if(buyerMode)document.querySelectorAll("#propertyCards .property").forEach((card,i)=>{const p=cards[i],b=document.createElement("button");b.type="button";b.className="btn btn-outline workspace-action";b.style.cssText="width:100%;margin-top:8px";b.textContent=buyerSavedIds.has(p.id)?"★ Saved":"☆ Save property";b.setAttribute("aria-pressed",String(buyerSavedIds.has(p.id)));b.onclick=()=>document.dispatchEvent(new CustomEvent("buyer-save-property",{detail:p.id}));card.querySelector(".prop-body").append(b);});
 }
 function escapeHTML(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function setMode(next){mode=next;document.querySelectorAll("[data-mode]").forEach(b=>b.classList.toggle("active",b.dataset.mode===mode));if(mode==="Sell"){openModal();return}renderListings()}
@@ -439,10 +441,10 @@ $("#closeBuyerEnquiry").addEventListener("click",closeBuyerModal);$("#buyerEnqui
 $("#buyerEnquiryForm").addEventListener("submit",async e=>{e.preventDefault();const button=$("#buyerSubmit");button.disabled=true;button.textContent="Submitting...";try{await saveWebsiteLead({customerName:$("#buyerName").value,phone:$("#buyerPhone").value,email:$("#buyerEmail").value,enquiryType:"buyer",propertyTitle:selectedBuyerProperty?.title||"",propertyLocation:selectedBuyerProperty?.location||"",message:$("#buyerMessage").value||"Interested in this property."});e.target.reset();closeBuyerModal();alert("Thank you. Your property enquiry has been submitted successfully.");}catch(error){$("#buyerEnquiryMessage").textContent="Could not submit: "+error.message;}finally{button.disabled=false;button.textContent="Submit Enquiry";}});
 $("#homeLoanForm").addEventListener("submit",async e=>{e.preventDefault();const form=e.target;const button=form.querySelector('button[type="submit"]');const data=new FormData(form);button.disabled=true;button.textContent="Submitting...";$("#homeLoanMessage").textContent="Submitting your enquiry...";try{await saveWebsiteLead({customerName:String(data.get("name")||""),phone:String(data.get("mobile")||""),enquiryType:"home-loan",propertyLocation:String(data.get("city")||""),employmentType:String(data.get("employment")||""),message:"Home loan assistance requested."});form.reset();$("#homeLoanMessage").textContent="Thank you. Your home loan enquiry has been submitted.";}catch(error){$("#homeLoanMessage").textContent="Could not submit: "+error.message;}finally{button.disabled=false;button.textContent="Request Home Loan Assistance";}});
 $("#year").textContent=new Date().getFullYear();renderListings();loadPublishedProperties();
-if (!buyerMode) import("./visitor-demand.js?v=buyer-7").then(m=>{m.initVisitorDemand(firebaseConfig);if(new URLSearchParams(location.search).get("startBuyer")==="1") document.querySelector("[data-open-demand]")?.click();}).catch(error=>console.error("Requirement form unavailable",error));
-import("./buyer-dashboard.js?v=buyer-3").then(m=>m.initBuyerDashboard(firebaseConfig, {
+if (!buyerMode) import("./visitor-demand.js?v=buyer-8").then(m=>{m.initVisitorDemand(firebaseConfig);if(new URLSearchParams(location.search).get("startBuyer")==="1") document.querySelector("[data-open-demand]")?.click();}).catch(error=>console.error("Requirement form unavailable",error));
+import("./buyer-dashboard.js?v=buyer-4").then(m=>m.initBuyerDashboard(firebaseConfig, {
  buyerMode, getListings, listingsLoaded:()=>listingsLoaded&&!listingsFailed, listingsFailed:()=>listingsFailed,
- changeView:(planet,matches,reset=true)=>{buyerMatches=planet?matches:null;if(!reset){renderListings();return;}mode="All";activeFilter="All";
+ changeView:(planet,matches,reset=true)=>{buyerSavedOnly=false;buyerMatches=planet?matches:null;if(!reset){renderListings();return;}mode="All";activeFilter="All";
  $("#city").value="";$("#kind").selectedIndex=0;$("#budget").selectedIndex=0;
  document.querySelectorAll("[data-filter]").forEach(b=>b.classList.toggle("active",b.dataset.filter==="All"));
  document.querySelectorAll("[data-mode]").forEach(b=>b.classList.toggle("active",false));renderListings();},
@@ -450,9 +452,12 @@ import("./buyer-dashboard.js?v=buyer-3").then(m=>m.initBuyerDashboard(firebaseCo
  console.error("Buyer dashboard unavailable",error);
  if(buyerMode){const message=document.createElement("p");message.className="wrap";message.textContent="Buyer Dashboard could not load. Please refresh and try again.";document.querySelector("header").after(message);}
 });
+document.addEventListener("buyer-saved-update",e=>{buyerSavedIds=new Set(e.detail);renderListings();});
+document.addEventListener("buyer-saved-filter",e=>{buyerSavedOnly=e.detail===true;renderListings();});
 $("#buyerRetry").onclick=()=>loadPublishedProperties();
 </script>
 </body>
 </html>
+
 
 

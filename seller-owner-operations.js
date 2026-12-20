@@ -4,7 +4,7 @@ export function mountSellerOwnerOperations(db,container){
  const drafts=make("div","Loading private drafts…"),roles=make("div","Loading declared roles…");
  container.append(make("h2","Half Posted"),make("p","Private, consented drafts from verified accounts. Media and proof must be selected again."),drafts,make("h2","Seller identification · Owner only"),roles);
  const showDate=t=>t?.toDate?.().toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})||"Time unavailable";
- onSnapshot(query(collection(db,"sellerListingDrafts"),orderBy("updatedAt","desc")),snap=>{
+ const stopDrafts=onSnapshot(query(collection(db,"sellerListingDrafts"),orderBy("updatedAt","desc")),snap=>{
   drafts.replaceChildren();
   if(snap.empty){drafts.textContent="No saved unfinished listings.";return;}
   for(const s of snap.docs){
@@ -19,9 +19,10 @@ export function mountSellerOwnerOperations(db,container){
    card.append(b,result);drafts.append(card);
   }
  },()=>{drafts.textContent="Could not load private drafts.";});
- onSnapshot(collection(db,"sellerIdentity"),snap=>{
+ const stopRoles=onSnapshot(collection(db,"sellerIdentity"),snap=>{
   roles.replaceChildren();
   if(snap.empty){roles.textContent="No declared seller roles yet.";return;}
   for(const s of snap.docs){const d=s.data();roles.append(make("p",(d.displayName||d.email||s.id)+" · "+(d.role==="broker"?"Property broker":"Property owner")+" · Declared role"));}
  },()=>{roles.textContent="Could not load seller identification.";});
+ return ()=>{stopDrafts();stopRoles();};
 }
