@@ -51,7 +51,7 @@ export function initSellerDashboard(db,user,{signOut,resetPassword}={}){
   nav.append(group);
  }
  const alertButton=button("",()=>go("leads"),"top-alert");alertButton.id="sellerAlerts";alertButton.setAttribute("aria-label","View latest leads");alertButton.innerHTML=icon("bell");
- const actions=node("div","top-actions");const chip=shell.querySelector(".account-chip");chip.before(actions);actions.append(alertButton,chip);
+ const actions=node("div","top-actions");const chip=shell.querySelector(".account-chip");chip.before(actions);const postButton=button("Post Property",()=>go("post"),"primary-post");actions.append(postButton,alertButton,chip);
  $("sellerAvatar").textContent=(user.displayName||user.email||"S")[0].toUpperCase();
  mount.append(form);form.hidden=true;
  $("backToSeller").hidden=false;$("backToSeller").onclick=()=>go("workspace");
@@ -81,12 +81,12 @@ export function initSellerDashboard(db,user,{signOut,resetPassword}={}){
  }
  function renderLeads(){
   head(root,"Market overview","Leads Universe","Latest email-verified buyer and rental requirements.");
-  metric(root,[["Leads today",countNew(),"leads"],["Potential matches",matches().length,"target"],["My properties",state.properties.length,"home"]]);
+  metric(root,[["New in 24h",countNew(),"leads"],["Potential matches",matches().length,"target"],["My properties",state.properties.length,"home"]]);
   const layout=node("div","lead-layout"),left=node("section","panel"),right=node("aside","panel map-panel");
   const title=node("div","section-line");title.append(node("h3","","Latest requirements"));left.append(title);
   const filters=node("div","filters"),search=node("input");search.type="search";search.placeholder="Search locality or type";search.setAttribute("aria-label","Search leads");search.value=state.filter;
-  const purpose=node("select");purpose.setAttribute("aria-label","Purpose");for(const v of ["All","Buy","Rent"]){const o=node("option","",v);o.value=v;purpose.append(o);}purpose.value=state.purpose;
-  const type=node("select");type.setAttribute("aria-label","Property type");for(const v of ["All","Flat","House","Plot","Villa","Commercial","Other"]){const o=node("option","",v);o.value=v;type.append(o);}type.value=state.type;
+  const purpose=node("select");purpose.setAttribute("aria-label","Purpose");for(const v of ["All","Buy","Rent"]){const o=node("option","",v);o.value=v;if(v==="All")o.textContent="All purposes";purpose.append(o);}purpose.value=state.purpose;
+  const type=node("select");type.setAttribute("aria-label","Property type");for(const v of ["All","Flat","House","Plot","Villa","Commercial","Other"]){const o=node("option","",v);o.value=v;if(v==="All")o.textContent="All types";type.append(o);}type.value=state.type;
   filters.append(search,purpose,type);left.append(filters);
   const list=node("div","lead-list");left.append(list);layout.append(left,right);root.append(layout);
   function select(d){state.selected=d.id;for(const c of list.children)c.classList.toggle("selected",c.dataset.id===d.id);drawMap(right,d);}
