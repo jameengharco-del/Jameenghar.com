@@ -40,7 +40,7 @@ export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProf
  const $=id=>document.getElementById(id), root=$("sellerView"), shell=$("dashboard"), form=$("sellerForm"), mount=$("sellerPostMount");
  const state={view:"leads",leads:[],properties:[],items:[],social:{},selected:null,filter:"",purpose:"All",type:"All",loading:true,errors:{},matchLead:null};
  let map=null,alive=true,stopLeads=null,stopItems=null,formOpen=false;
- let recentLeads=[],olderLeads=[],lastLead=null,hasMoreLeads=false,loadingMore=false,leadGeneration=0;
+ let recentLeads=[],olderLeads=[],lastLead=null,hasMoreLeads=false,loadingMore=false,leadGeneration=0,syncMessage="";
  const nav=$("sellerNav");
  nav.replaceChildren();
  function menu(open){shell.classList.toggle("menu-open",open);$("sellerMenu").setAttribute("aria-expanded",String(open));}
@@ -109,7 +109,7 @@ export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProf
   const layout=node("div","lead-layout"),left=node("section","panel"),right=node("aside","panel map-panel");
   const title=node("div","section-line");title.append(node("h3","","Latest requirements"));left.append(title);
   if(user.uid==="P46WrdzpVWVHVC4t6vqIOYcZfxC3"){
-   const result=node("p","hint");result.setAttribute("role","status");
+   const result=node("p","hint",syncMessage);result.setAttribute("role","status");
    const sync=button("Sync existing verified demands",async()=>{
     sync.disabled=true;result.textContent="Checking existing demands…";
     try{
@@ -122,8 +122,8 @@ export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProf
       await batch.commit();
      }
      const legacy=leads.docs.filter(x=>["buyer","landlord"].includes(x.data().enquiryType)&&!["closed-won","closed-lost"].includes(x.data().status)&&!ids.has(x.id)).length;
-     result.textContent="Synced "+missing.length+" verified summaries. "+legacy+" active CRM leads lack a structured shared demand and need review.";
-    }catch{result.textContent="Sync could not finish. Retry or check Owner access.";}
+     syncMessage="Synced "+missing.length+" verified summaries. "+legacy+" active CRM leads lack a structured shared demand and need review.";result.textContent=syncMessage;
+    }catch{syncMessage="Sync could not finish. Retry or check Owner access.";result.textContent=syncMessage;}
     finally{sync.disabled=false;}
    });
    left.append(sync,result);
