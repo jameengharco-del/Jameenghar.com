@@ -1,6 +1,6 @@
-import {initSellerWorkspace} from "./seller-leads.js?v=1";
+import {initSellerDashboard} from "./seller-dashboard.js?v=1";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
-import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,reload} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,reload,signOut,sendPasswordResetEmail} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
 import {getFirestore,doc,collection,getDoc,getDocs,query,where,setDoc,writeBatch,serverTimestamp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
 import {mountPasswordControls} from "./password-controls.js?v=buyer-3";
 const config={apiKey:"AIzaSyCLqBPwR6LfBHRe-pplNaRvztujCEOy2l8",authDomain:"jameenghar-ffdfd.firebaseapp.com",projectId:"jameenghar-ffdfd",storageBucket:"jameenghar-ffdfd.firebasestorage.app",messagingSenderId:"554797022939",appId:"1:554797022939:web:5abc3fd7e68ea6aeca56fe"};
@@ -18,26 +18,23 @@ $("loginForm").onsubmit=async e=>{
 };
 async function loadDashboard(user){
  const profile=await getDoc(doc(db,"sellerProfiles",user.uid));profileExists=profile.exists();
- $("heading").textContent=profileExists?"Seller Dashboard":"Post your first property";
- $("dashboard").hidden=!profileExists;$("sellerForm").hidden=profileExists;
- if(!profileExists)return;
- if(stopWorkspace)stopWorkspace();
- stopWorkspace=initSellerWorkspace(db);
- $("backToSeller").hidden=false;
- const root=$("applications");root.textContent="Loading submissions…";
- const apps=await getDocs(query(collection(db,"sellerApplications"),where("sellerUid","==",user.uid)));
- root.replaceChildren();
- for(const item of apps.docs){
-  const property=await getDoc(doc(db,"marketplaceProperties",item.id));
-  if(!property.exists())continue;
-  const data=property.data(),card=document.createElement("article");
-  card.textContent=(data.title||"Property")+" · "+(data.status==="active"?"Approved":data.status==="rejected"?"Rejected":"Pending Owner verification");
-  root.append(card);
+ if(stopWorkspace){stopWorkspace();stopWorkspace=null;}
+ $("dashboard").hidden=!profileExists;
+ $("sellerMain").classList.toggle("workspace-open",profileExists);
+ if(!profileExists){
+  $("sellerMain").append($("sellerForm"));$("sellerForm").hidden=false;
+  $("backToSeller").hidden=true;$("heading").textContent="Post your first property";return;
  }
- if(!root.children.length)root.textContent="No submissions found.";
+ $("sellerForm").hidden=true;
+ stopWorkspace=initSellerDashboard(db,user,{
+  signOut:()=>signOut(auth),
+  resetPassword:()=>sendPasswordResetEmail(auth,user.email)
+ });
 }
 onAuthStateChanged(auth,async user=>{
  if(stopWorkspace){stopWorkspace();stopWorkspace=null;}
+ $("sellerMain").classList.remove("workspace-open");
+ $("sellerMain").append($("sellerForm"));
  currentUser=user;$("loginPanel").hidden=true;$("sellerForm").hidden=true;$("dashboard").hidden=true;
  if(!user){$("loginPanel").hidden=false;say("Sign in with your existing Buyer account.");return;}
  try{
@@ -46,8 +43,6 @@ onAuthStateChanged(auth,async user=>{
   say("");await loadDashboard(user);
  }catch(error){say(error.message||"Could not load your seller details.");}
 });
-$("newProperty").onclick=()=>{$("sellerForm").hidden=false;$("dashboard").hidden=true;say("");};
-$("backToSeller").onclick=()=>{$("sellerForm").hidden=true;$("dashboard").hidden=false;$("sellerShowWorkspace").click();say("");};
 async function getPermit(user){
  const ref=doc(db,"sellerUploadPermits",user.uid),snap=await getDoc(ref);
  const data=snap.exists()?snap.data():null;
@@ -197,3 +192,4 @@ $("sellerForm").onsubmit=async e=>{
  }catch(error){say(error.message||"Submission failed. Please try again.");}
  finally{button.disabled=false;}
 };
+
