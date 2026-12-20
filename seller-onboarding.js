@@ -1,4 +1,4 @@
-import {initSellerDashboard} from "./seller-dashboard.js?v=5";
+import {initSellerDashboard} from "./seller-dashboard.js?v=6";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,reload,signOut,sendPasswordResetEmail} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
 import {getFirestore,doc,collection,getDoc,getDocs,query,where,setDoc,writeBatch,serverTimestamp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
