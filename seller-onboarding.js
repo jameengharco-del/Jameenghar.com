@@ -1,3 +1,4 @@
+import {parseGoogleMapsPin} from "./property-location.js?v=2";
 import {mountSellerGuidance} from "./seller-form-guidance.js?v=1";
 import {createDemandMap} from "./demand-map.js?v=exact-1";
 import {attachLocalitySearch} from "./locality-search.js?v=seller-1";
@@ -24,11 +25,18 @@ let sellerMap=null;
 function showSellerMap(){
  if(!sellerMap)sellerMap=createDemandMap($("sellerLocationMap"),{initialZoom:10,precise:true,onSelect:point=>{
   pinInput.value=point?"https://www.google.com/maps?q="+point.lat.toFixed(6)+","+point.lng.toFixed(6):"";
+  const googleLink=$("openGooglePin");googleLink.hidden=!point;
+  if(point)googleLink.href=pinInput.value;else googleLink.removeAttribute("href");
   pinInput.dispatchEvent(new Event("change",{bubbles:true}));
   $("sellerLocationStatus").textContent=point?"✓ Private property pin selected. Drag it to adjust.":"Select the property pin on the map.";
  }});
  else sellerMap.refresh();
 }
+$("loadGooglePin").onclick=()=>{
+ const point=parseGoogleMapsPin($("googlePinLink").value.trim()),status=$("googlePinStatus");
+ if(!point){status.textContent="Use a full Google Maps link containing a selected pin. Short links cannot be read here.";return;}
+ showSellerMap();sellerMap.focusArea(point.lat,point.lng,16);status.textContent="Private pin loaded. Check it on the map.";
+};
 attachLocalitySearch(locality,{
  getContext:()=>city.value,
  onFocus(lat,lng,label){showSellerMap();sellerMap.moveTo(lat,lng,14);$("sellerLocationStatus").textContent="Near "+label+" · Tap the exact property pin.";},

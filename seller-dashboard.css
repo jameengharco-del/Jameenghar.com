@@ -137,3 +137,9 @@ button:not(.side-link):not(.outline):not(.secondary):not(.danger):not(.shortcut)
 .seller-error-summary button{background:none!important;color:#803500!important;padding:2px!important;border:0!important;text-align:left;font-size:13px;text-decoration:underline;cursor:pointer}
 #sellerForm [aria-invalid="true"]{border-color:#c64d0a!important;outline-color:#c64d0a}
 .seller-field-error[hidden],.seller-error-summary[hidden]{display:none!important}
+
+.google-pin-option{margin:10px 0;padding:9px 0;color:var(--forest);font-size:13px}
+.google-pin-option summary{cursor:pointer;font-weight:650}
+.google-pin-option button{margin-top:5px}
+#openGooglePin{display:inline-block;margin:4px 0;color:var(--forest);font-size:13px;font-weight:650}
+#openGooglePin[hidden]{display:none}

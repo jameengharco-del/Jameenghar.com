@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Seller Dashboard | JameenGhar</title>
 <link rel="stylesheet" href="./demand.css?v=locality-1">
-<link rel="stylesheet" href="./seller-dashboard.css?v=brand-11"></head>
+<link rel="stylesheet" href="./seller-dashboard.css?v=brand-12"></head>
 <body>
 <header class="public-header"><strong class="brand"><img src="./jameenghar-logo.png" alt="JameenGhar.com"></strong><a href="./?buyer=1">Back to Buyer Dashboard</a></header>
 <main id="sellerMain">
@@ -41,6 +41,10 @@
 <p class="hint">Search the locality above, then tap or drag the pin to the property. </p>
 <div id="sellerLocationMap"></div><p id="sellerLocationStatus" class="hint" role="status">Search a locality, then select the property pin.</p>
 <p class="privacy-highlight">Your exact location stays private. Public listings show only an approximate 2 km area.</p>
+<a id="openGooglePin" hidden target="_blank" rel="noopener noreferrer">Open selected pin in Google Maps ↗</a>
+<details class="google-pin-option"><summary>Use a Google Maps pin link</summary>
+<label for="googlePinLink">Full Google Maps link with coordinates</label><input id="googlePinLink" type="url" placeholder="https://www.google.com/maps?q=...">
+<button id="loadGooglePin" type="button" class="outline">Load private pin</button><p id="googlePinStatus" class="hint" role="status"></p></details>
 <input name="mapPin" type="hidden"></div>
 <div class="field"><label>Asking Price (₹) *</label><input name="askingPrice" type="number" min="1" required></div>
 <div class="field"><label>Area / Plot Size *</label><input name="area" type="number" min="1" required></div>
@@ -50,10 +54,10 @@
 <div class="field full"><label>1. Property Front View Photo *</label><input id="propertyFrontPhoto" type="file" accept="image/jpeg,image/png,image/webp" required><span class="hint">One clear exterior/front-view photo. JPG / PNG / WebP, maximum 5 MB before processing. Visible to buyers after Owner approval.</span></div>
 <div class="field full"><label>2. Property Interior Photo *</label><input id="propertyInteriorPhoto" type="file" accept="image/jpeg,image/png,image/webp" required><span class="hint">One clear interior photo. JPG / PNG / WebP, maximum 5 MB before processing. Visible to buyers after Owner approval.</span></div>
 <div class="field full"><label>Property Video — 1 compulsory, maximum 60 seconds *</label><input id="propertyVideo" type="file" accept="video/mp4,video/webm,video/quicktime" required><span class="hint">MP4 / WebM / MOV. Maximum 60 seconds and 10 MB. Keep camera steady and show the property clearly.</span></div>
-<div class="field full"><label>Property Proof Document Photo — compulsory *</label><input id="proofDocument" type="file" accept="image/jpeg,image/png,image/webp" required><span class="hint">One clear photo/scan of ownership, allotment/possession proof or valid broker authorization/mandate. JPG / PNG / WebP, maximum 8 MB.</span><p class="privacy-highlight">Your document is uploaded privately and is never shown publicly.</p></div>
+<div class="field full"><label>Property Proof Document Photo — compulsory *</label><input id="proofDocument" type="file" accept="image/jpeg,image/png,image/webp" required><p class="privacy-highlight">One clear photo/scan of ownership, allotment/possession proof or valid broker authorization/mandate. JPG / PNG / WebP, maximum 8 MB. Your document is uploaded privately and is never shown publicly.</p></div>
 <div class="full notice">Owner approval is mandatory. Property will not be published or matched until proof-document verification. The document is private and must never be shared with buyers or other brokers.</div>
 <div class="full"><button type="submit">Submit Property for Owner Verification</button></div>
 </form>
 <p id="status" role="status" aria-live="polite"></p></main>
-<script type="module" src="./seller-onboarding.js?v=seller-ui-11"></script></body></html>
+<script type="module" src="./seller-onboarding.js?v=seller-ui-12"></script></body></html>
 
