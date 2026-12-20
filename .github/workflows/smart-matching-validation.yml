@@ -12,6 +12,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Test public dashboard entrances
+        run: |
+          node --check buyer-dashboard.js
+          node --test scripts/test-dashboard-entries.mjs
       - name: Check Cloudflare Worker JavaScript
         run: node --check imagekit-auth-worker.js
       - name: Check Smart Matching page JavaScript
