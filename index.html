@@ -294,7 +294,7 @@
     <div class="modal-head"><h2 id="modalTitle">Post Property through Dashboard</h2><button class="close" id="closeModal" aria-label="Close">✕</button></div>
     <p>Already a Buyer? Use your existing JameenGhar login to submit a property for Owner verification.</p>
     <div style="display:grid;gap:12px;margin:20px 0">
-      <a class="btn btn-primary" href="seller-onboarding.html">Post Property with JameenGhar Login</a>
+      <a class="btn btn-primary" href="seller-dashboard.html">Post Property with JameenGhar Login</a>
       <a class="btn btn-outline" href="crm.html?mode=register">Create Consultant Dashboard Account</a>
     </div>
     <p class="hint">Your Seller Dashboard is created after a complete property submission. Owner approval is required before publication.</p>
@@ -420,7 +420,7 @@ document.querySelectorAll("[data-mode-link]").forEach(a=>a.addEventListener("cli
 document.querySelectorAll("[data-filter]").forEach(b=>b.addEventListener("click",()=>{activeFilter=b.dataset.filter;document.querySelectorAll("[data-filter]").forEach(x=>x.classList.toggle("active",x===b));renderListings()}));
 $("#propertyCards").addEventListener("click",e=>{const btn=e.target.closest(".enquire-button");if(!btn)return;const property=visibleListings()[Number(btn.dataset.listingIndex)];if(property)openBuyerModal(property);});
 $("#searchForm").addEventListener("submit",e=>{e.preventDefault();activeFilter="All";document.querySelectorAll("[data-filter]").forEach(x=>x.classList.toggle("active",x.dataset.filter==="All"));renderListings();$("#properties").scrollIntoView({behavior:"smooth"})});
-$("#buyerPostProperty").onclick=()=>location.assign("./seller-onboarding.html");
+$("#buyerPostProperty").onclick=()=>location.assign("./seller-dashboard.html");
 ["postTop","postSection","postCta","footerPost"].forEach(id=>$("#"+id).addEventListener("click",e=>{e.preventDefault();openModal()}));
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#postModal").classList.contains("show"))closeModal()});
 $("#closeModal").addEventListener("click",closeModal);$("#postModal").addEventListener("click",e=>{if(e.target.id==="postModal")closeModal()});
