@@ -1,7 +1,8 @@
-import {mountBuyerWorkspace} from "./buyer-workspace.js?v=chat-1?v=seven-1";
+import {mountBuyerWorkspace} from "./buyer-workspace.js?v=return-1";
+import {rememberDashboard,chooseDashboard,dashboardPath,mayAutoOpen} from "./dashboard-return.js?v=1";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
 import {getAuth, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, reload} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
-import {getFirestore, collection, query, where, getDocs} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
+import {getFirestore, collection, query, where, getDocs, getDoc, doc, limit} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
 import {mountPasswordControls} from "./password-controls.js?v=buyer-3";
 import {matchBuyerListing, buyerListingEligible} from "./smart-match-core.js";
 import {resolvePublicLocality} from "./locality-search.js?v=buyer-2";
@@ -12,6 +13,21 @@ export function initBuyerDashboard(config, options) {
   const {buyerMode, getListings, changeView, listingsLoaded, listingsFailed} = options;
   const nav = $("buyerNav"), bar = $("buyerBar"), intro = $("buyerIntro"), summary = $("buyerSummary");
   let workspace=null;
+  async function openReturningDashboard(user) {
+    if (!user?.emailVerified || !mayAutoOpen(new URL(location.href))) return;
+    const [profile, sellerAccess, buyer] = await Promise.allSettled([
+      getDoc(doc(db,"sellerProfiles",user.uid)),
+      getDoc(doc(db,"sellerWorkspaceAccess",user.uid)),
+      getDocs(query(collection(db,"marketDemands"),where("source","==","visitor"),
+        where("creatorUid","==",user.uid),where("verification","==","email"),limit(1)))
+    ]);
+    if (auth.currentUser?.uid !== user.uid || !mayAutoOpen(new URL(location.href))) return;
+    const sellerProfile = profile.status==="fulfilled" && profile.value.exists();
+    const seller = sellerProfile || (sellerAccess.status==="fulfilled" && sellerAccess.value.exists());
+    const hasBuyer = buyer.status==="fulfilled" && !buyer.value.empty;
+    const path = dashboardPath(chooseDashboard(user.uid,{sellerProfile,seller,buyer:hasBuyer}));
+    if (path) location.replace(path);
+  }
   let demand = null, planet = false, generation = 0, pointsReady = false, pointLoad = null;
   const points = new Map();
   const dialog = document.createElement("dialog");
@@ -96,7 +112,7 @@ export function initBuyerDashboard(config, options) {
     const current = ++generation;
     workspace?.destroy();workspace=null;
     nav.setAttribute("aria-label", user?.emailVerified ? "Open Buyer Dashboard" : "Sign in to Buyer Dashboard");
-    if (!buyerMode) return;
+    if (!buyerMode) { await openReturningDashboard(user); return; }
     bar.hidden = true; intro.hidden = true; demand = null;
     if (!user?.emailVerified) { show("Sign in with your verified buyer account."); return; }
     try {
@@ -114,6 +130,7 @@ export function initBuyerDashboard(config, options) {
         showSaved:()=>{$("buyerAll").click();document.dispatchEvent(new CustomEvent("buyer-saved-filter",{detail:true}));},
         signOut:()=>$("buyerSignOut").click(),resetPassword:()=>sendPasswordResetEmail(auth,user.email)});
       workspace.select(new URLSearchParams(location.search).get("view")==="chat"?"chat":planet?"planet":"browse");
+      rememberDashboard(user.uid,"buyer");
     } catch (error) {
       if (current !== generation) return;
       console.error("Buyer requirement could not be loaded", error);
