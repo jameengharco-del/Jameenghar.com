@@ -52,4 +52,4 @@ async function deliverChat(uid,threadId,messageId,env){
   }
  }
 }
-export {chatTarget,deliverChat};
+export {chatTarget,deliverChat,chatEmail,chatPush};
