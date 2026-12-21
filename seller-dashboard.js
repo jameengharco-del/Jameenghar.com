@@ -297,7 +297,8 @@ export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProf
   if(!alive)return;state.items=snap.docs.map(s=>({id:s.id,...s.data()}));delete state.errors.items;
   if(["workspace","analytics"].includes(state.view)||(["enquiries","visits"].includes(state.view)&&!formOpen))render();
  },()=>{state.errors.items=true;if(!formOpen&&["enquiries","visits"].includes(state.view))render();});
- go(new URLSearchParams(location.search).get("view")==="chat"?"chat":"leads");if(hasSellerProfile)loadProperties();else state.loading=false;
+ const requestedView=new URLSearchParams(location.search).get("view");
+ go(["chat","post"].includes(requestedView)?requestedView:"leads");if(hasSellerProfile)loadProperties();else state.loading=false;
  return ()=>{alive=false;stopAlerts();stopChat?.();clearMap();stopLeads?.();stopItems?.();document.removeEventListener("keydown",escape);actions.before(chip);actions.remove();};
 }
 

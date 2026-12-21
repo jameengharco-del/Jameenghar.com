@@ -105,3 +105,7 @@ body.universe-mode #ownerCard,body.universe-mode #approvedCard{display:none!impo
 .visitor-pin-import button{margin-top:5px;border:1px solid #c4d7c8;border-radius:8px;background:#edf6ef;color:#08683e;padding:5px 9px;cursor:pointer}
 .activity-count{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;border-radius:12px;background:#fff0df;color:#a44200;font-size:11px;font-weight:750}
 .activity-count[hidden]{display:none!important}
+.seller-intro-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.seller-intro-actions .demand-action{display:inline-block;text-decoration:none;text-align:center;flex:1;padding:11px 13px;border-radius:10px}
+.seller-intro-actions .demand-secondary{border-radius:10px}
+.seller-intro-dialog h2{margin-top:5px}

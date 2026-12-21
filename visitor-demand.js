@@ -290,15 +290,49 @@ export function initVisitorDemand(config) {
       if (!user || !(await resumeDraft())) showRecover();
     }
   });
-  let elapsed = 0, last = performance.now();
-  document.addEventListener("visibilitychange", () => { last = performance.now(); });
+  // Only the public landing page gets automatic prompts. Explicit login,
+  // verification and dashboard links must never be interrupted.
+  if (["startBuyer","buyer","demand","property","view"].some(key => params.has(key))) return;
+  const seller = document.createElement("dialog");
+  seller.className = "demand-dialog seller-intro-dialog";
+  seller.innerHTML = `<button type="button" class="demand-close" data-dismiss aria-label="Close">✕</button>
+    <div class="visitor-eyebrow">JameenGhar · Seller workspace</div>
+    <h2>Sell your property</h2>
+    <p class="visitor-subtitle">Apni property post karein aur JameenGhar par registered seller banein. Seller Dashboard par buyer leads dekhein, bina kisi dashboard charge ke.</p>
+    <div class="seller-intro-actions"><a class="demand-action" href="./seller-dashboard.html?view=post">Post property · Register as seller</a>
+    <button type="button" class="demand-secondary" data-cancel>Not now</button></div>`;
+  document.body.append(seller);
+  const stored = key => { try { return localStorage.getItem(key) === "1"; } catch { return false; } };
+  const remember = key => { try { localStorage.setItem(key, "1"); } catch {} };
+  const sellerSeen = () => stored("jg-seller-intro");
+  const markSeller = () => remember("jg-seller-intro");
+  seller.querySelector("[data-dismiss]").onclick = seller.querySelector("[data-cancel]").onclick = () => seller.close();
+  let elapsed = 0, scrollElapsed = 0, last = performance.now(), scrolled = false;
+  const onScroll = () => { if (!seller.open && sellerSeen()) scrolled = true; };
+  const onVisibility = () => { last = performance.now(); };
+  const cleanup = () => {
+    clearInterval(timer);
+    window.removeEventListener("scroll", onScroll);
+    document.removeEventListener("visibilitychange", onVisibility);
+    seller.remove();
+  };
+  window.addEventListener("scroll", onScroll, {passive:true});
+  document.addEventListener("visibilitychange", onVisibility);
   const timer = setInterval(() => {
-    const now = performance.now();
-    if (document.visibilityState === "visible") elapsed += now - last;
-    last = now;
-    if (seen() || auth.currentUser?.emailVerified) { clearInterval(timer); return; }
-    if (elapsed >= 25000 && open()) { resumeDraft(); clearInterval(timer); }
-  }, 1000);
+    const now = performance.now(), delta = now - last; last = now;
+    if (auth.currentUser?.emailVerified || seen() || stored("jg-buyer-intro")) { cleanup(); return; }
+    if (document.visibilityState !== "visible") return;
+    if (!sellerSeen()) {
+      elapsed += delta;
+      if (elapsed >= 15000 && !dialog.open && !document.querySelector(".modal.show, dialog[open]")) {
+        seller.showModal(); markSeller();
+      }
+      return;
+    }
+    if (!scrolled || seller.open || dialog.open || document.querySelector(".modal.show, dialog[open]")) return;
+    scrollElapsed += delta;
+    if (scrollElapsed >= 10000 && open()) { remember("jg-buyer-intro"); resumeDraft(); cleanup(); }
+  }, 250);
 }
 
 

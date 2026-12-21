@@ -4,9 +4,9 @@ import {createDemandMap} from "./demand-map.js?v=location-2";
 import {attachLocalitySearch} from "./locality-search.js?v=seller-1";
 import {readDimensions,mountDimensionHelp} from "./property-dimensions.js?v=1";
 import {startSellerListingDraft} from "./seller-listing-draft.js?v=1";
-import {initSellerDashboard} from "./seller-dashboard.js?v=chat-1";
+import {initSellerDashboard} from "./seller-dashboard.js?v=visitor-intro-1";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
-import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,reload,signOut,sendPasswordResetEmail} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendEmailVerification,reload,signOut,sendPasswordResetEmail} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
 import {getFirestore,doc,collection,getDoc,getDocs,query,where,setDoc,writeBatch,serverTimestamp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
 import {mountPasswordControls} from "./password-controls.js?v=buyer-4";
 const config={apiKey:"AIzaSyCLqBPwR6LfBHRe-pplNaRvztujCEOy2l8",authDomain:"jameenghar-ffdfd.firebaseapp.com",projectId:"jameenghar-ffdfd",storageBucket:"jameenghar-ffdfd.firebasestorage.app",messagingSenderId:"554797022939",appId:"1:554797022939:web:5abc3fd7e68ea6aeca56fe"};
@@ -14,6 +14,7 @@ const app=initializeApp(config,"visitor-demand"),auth=getAuth(app),db=getFiresto
 const WORKER="https://jameenghar-imagekit-auth.jameenghar-co.workers.dev";
 const $=id=>document.getElementById(id);
 let currentUser=null, profileExists=false, stopWorkspace=null, listingDraft=null;
+let creatingAccount=false;
 const say=text=>{$("status").textContent=text;};
 mountPasswordControls($("password"),{compact:true});
 $("forgotPassword").onclick=async()=>{
@@ -49,10 +50,44 @@ attachLocalitySearch(locality,{
 city.addEventListener("input",()=>{if(sellerMap)sellerMap.clearSelection();pinInput.value="";});
 $("loginForm").onsubmit=async e=>{
  e.preventDefault();const button=e.submitter;button.disabled=true;
- try{await signInWithEmailAndPassword(auth,$("email").value.trim(),$("password").value);$("password").value="";}
- catch{say("Could not sign in. Check your JameenGhar email and password.");}
+ try{
+  const email=$("email").value.trim(),password=$("password").value;
+  if(creatingAccount){
+   if(password.length<6){say("Use at least 6 characters for your JameenGhar password.");return;}
+   const {user}=await createUserWithEmailAndPassword(auth,email,password);
+   await sendEmailVerification(user,{url:location.origin+"/seller-dashboard.html?view=post"});
+   say("Verification email requested. Open it, then check verification here.");
+  }else await signInWithEmailAndPassword(auth,email,password);
+  $("password").value="";
+ }catch(error){
+  if(error.code==="auth/email-already-in-use")say("This email already has an account. Switch to sign in.");
+  else say("Could not finish the request. Check your details or retry verification.");
+ }
  finally{button.disabled=false;}
 };
+$("toggleSellerSignup").onclick=()=>{
+ creatingAccount=!creatingAccount;
+ $("toggleSellerSignup").textContent=creatingAccount?"Already registered? Sign in":"Create JameenGhar account";
+ $("loginForm").querySelector('[type="submit"]').textContent=creatingAccount?"Create account":"Sign in";
+ $("password").autocomplete=creatingAccount?"new-password":"current-password";
+ $("forgotPassword").hidden=creatingAccount;say("");
+};
+$("resendSellerVerification").onclick=async()=>{
+ const user=auth.currentUser;if(!user)return;
+ $("resendSellerVerification").disabled=true;
+ try{await sendEmailVerification(user,{url:location.origin+"/seller-dashboard.html?view=post"});say("Verification email requested. Check your inbox and spam.");}
+ catch{say("Could not send verification. Please try again later.");}
+ finally{$("resendSellerVerification").disabled=false;}
+};
+async function checkSellerVerification(){
+ const user=auth.currentUser;if(!user)return;
+ try{await reload(user);await user.getIdToken(true);
+  if(!user.emailVerified){say("Email is not verified yet. Open the latest verification link.");return;}
+  $("verifySellerPanel").hidden=true;say("");await loadDashboard(user);
+ }catch{say("Could not open your workspace. Please retry.");}
+}
+$("checkSellerVerification").onclick=checkSellerVerification;
+$("switchSellerAccount").onclick=()=>signOut(auth).catch(()=>say("Could not sign out. Please retry."));
 async function loadDashboard(user){
  const profile=await getDoc(doc(db,"sellerProfiles",user.uid));profileExists=profile.exists();
  const accessRef=doc(db,"sellerWorkspaceAccess",user.uid);
@@ -72,6 +107,8 @@ async function loadDashboard(user){
   signOut:()=>signOut(auth),
   resetPassword:()=>sendPasswordResetEmail(auth,user.email)
  });
+ const url=new URL(location.href);
+ if(url.searchParams.get("view")==="post"){url.searchParams.delete("view");history.replaceState(null,"",url);}
 }
 onAuthStateChanged(auth,async user=>{
  if(stopWorkspace){stopWorkspace();stopWorkspace=null;}
@@ -80,11 +117,11 @@ onAuthStateChanged(auth,async user=>{
  $("sellerIntro").hidden=false;
  $("sellerLoadError").hidden=true;
  $("sellerMain").append($("sellerForm"));
- currentUser=user;$("loginPanel").hidden=true;$("sellerForm").hidden=true;$("dashboard").hidden=true;
+ currentUser=user;$("loginPanel").hidden=true;$("verifySellerPanel").hidden=true;$("sellerForm").hidden=true;$("dashboard").hidden=true;
  if(!user){$("loginPanel").hidden=false;say("Sign in with your existing Buyer account.");return;}
  try{
   await reload(user);await user.getIdToken(true);
-  if(!user.emailVerified){$("sellerLoadError").hidden=false;say("Verify your email in your Buyer account before opening the workspace.");return;}
+  if(!user.emailVerified){$("verifySellerPanel").hidden=false;say("Verify your email to open the property form.");return;}
   say("");await loadDashboard(user);
  }catch(error){$("sellerLoadError").hidden=false;say("Could not open your seller workspace. Please retry.");}
 });
