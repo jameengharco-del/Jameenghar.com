@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Seller Dashboard | JameenGhar</title>
-<link rel="stylesheet" href="./demand.css?v=seven-1">
+<link rel="stylesheet" href="./demand.css?v=visitor-intro-1">
 <link rel="stylesheet" href="./seller-dashboard.css?v=brand-13"></head>
 <body>
 <header class="public-header"><strong class="brand"><img src="./jameenghar-logo.png" alt="JameenGhar.com"></strong><a href="./?buyer=1">Back to Buyer Dashboard</a></header>
@@ -13,7 +13,13 @@
 <label for="password">JameenGhar password</label><input id="password" type="password" autocomplete="current-password" required>
 <button type="submit">Sign in</button>
 <button id="forgotPassword" class="outline" type="button">Forgot password?</button></form>
+<button id="toggleSellerSignup" class="outline" type="button">Create JameenGhar account</button>
 <p class="hint">Opening the seller workspace gives verified accounts access to anonymized buyer requirements.</p></section>
+<section id="verifySellerPanel" hidden><h2>Verify your JameenGhar email</h2>
+<p>Open the verification email, then return here to continue to your property form.</p>
+<button id="checkSellerVerification" type="button">Check verification</button>
+<button id="resendSellerVerification" class="outline" type="button">Resend email</button>
+<button id="switchSellerAccount" class="outline" type="button">Use another account</button></section>
 <section id="sellerLoadError" hidden role="alert">
 <h2>Could not open your workspace</h2><p class="muted">Check your connection and email verification, then retry.</p>
 <div class="card-actions"><button id="retrySeller" type="button">Retry</button>
@@ -63,7 +69,7 @@
 </form>
 <p id="sellerInboxNotice" class="privacy-highlight" hidden role="status"></p>
 <p id="status" role="status" aria-live="polite"></p></main>
-<script type="module" src="./seller-onboarding.js?v=chat-1"></script></body></html>
+<script type="module" src="./seller-onboarding.js?v=visitor-intro-1"></script></body></html>
 
 
 
