@@ -13,7 +13,7 @@ async function chatPush(device,side,t,tag){
    data:{side,tag},webpush:{headers:{Urgency:"high"}}}})});
  if(!r.ok)throw Error("push");
 }
-async function chatEmail(profile,side,env){
+async function chatEmail(profile,side,env,diagnostic=false){
  if(env.CHAT_EMAIL_ENABLED!=="true"||!env.ZOHO_CHAT_OAUTH_JSON||profile.emailEnabled!==true||
     !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profile.email||""))return false;
  const z=JSON.parse(env.ZOHO_CHAT_OAUTH_JSON);
@@ -25,8 +25,8 @@ async function chatEmail(profile,side,env){
  const access=(await auth.json()).access_token;if(!access)throw Error("email authorization");
  const r=await fetch("https://mail.zoho."+region+"/api/accounts/"+encodeURIComponent(z.account_id)+"/messages",{
   method:"POST",headers:{Authorization:"Zoho-oauthtoken "+access,"Content-Type":"application/json"},
-  body:JSON.stringify({fromAddress:z.from_address,toAddress:profile.email,subject:"New JameenGhar message",
-   mailFormat:"plaintext",content:"You have a new private message. Sign in to read it: https://jameenghar.com"+chatPath(side)})});
+  body:JSON.stringify({fromAddress:z.from_address,toAddress:profile.email,subject:diagnostic?"JameenGhar notification test":"New JameenGhar message",
+   mailFormat:"plaintext",content:diagnostic?"This is your requested JameenGhar notification test.":"You have a new private message. Sign in to read it: https://jameenghar.com"+chatPath(side)})});
  if(!r.ok||(await r.json()).status?.code!==200)throw Error("email delivery");
  return true;
 }
