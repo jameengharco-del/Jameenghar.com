@@ -1,6 +1,6 @@
 import {mountChatAlerts} from "./chat-alerts.js?v=1";
 import {mountMarketChat} from "./market-chat.js?v=2";
-import {createWorkspace} from "./workspace-shell.js?v=1";
+import {createWorkspace} from "./workspace-shell.js?v=return-1";
 export function mountBuyerWorkspace({user,db,demandIds,demand,showBrowse,showPlanet,showSaved,signOut,resetPassword}){
  const $=id=>document.getElementById(id);
  const key="jgh-buyer-saved-"+user.uid;
@@ -10,7 +10,7 @@ export function mountBuyerWorkspace({user,db,demandIds,demand,showBrowse,showPla
   {id:"browse",label:"All Properties",icon:"home"},{id:"planet",label:"My Planet",icon:"target"},
   {id:"saved",label:"Saved Properties",icon:"bookmark"},{id:"requirement",label:"My Requirement",icon:"file"},
   {id:"chat",label:"Conversations",icon:"leads"},{id:"account",label:"Account Settings",icon:"user"},{id:"post",label:"Post Property",icon:"link",href:"/seller-dashboard.html"},
-  {id:"website",label:"JameenGhar Website",icon:"link",href:"/"}
+  {id:"website",label:"JameenGhar Website",icon:"link",href:"/?website=1"}
  ],onSelect:select});
  const main=document.querySelector("main"),parent=main.parentNode,anchor=document.createComment("buyer workspace");parent.insertBefore(anchor,main);parent.insertBefore(ws.shell,main);
  const body=document.createElement("div");body.className="buyer-workspace-main";ws.content.append(body);body.append(main,panels);
