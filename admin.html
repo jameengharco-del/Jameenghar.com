@@ -1965,6 +1965,7 @@ if(user.uid===OWNER_UID){
 
 $("ownerCard").classList.remove("hidden");
 mountAdminWorkspace(db);
+mountNotificationDiagnostics(auth,db,$("ownerCard"));
 if(localStorage.getItem("sellerDemandSyncVersion")!=="1")$("syncSellerDemands").click();
 
 try{
