@@ -1,4 +1,5 @@
-import {collection,doc,query,where,orderBy,limit,onSnapshot,getDoc,setDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
+import "./chat-sound-settings.js?v=1";
+import {collection,doc,query,where,orderBy,limit,onSnapshot,getDoc,setDoc,deleteDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
 import {initializeApp,getApps} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
 import {getMessaging,getToken,deleteToken,isSupported,onMessage} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-messaging.js";
 const endpoint="https://jameenghar-lead-notifier.jameenghar-co.workers.dev";
@@ -16,6 +17,25 @@ export async function notifyChatRecipient(user,threadId,messageId){
  }catch{/* The message remains available in the conversation. */}
 }
 function element(tag,text){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;}
+function makeChime(){
+ let context=null;
+ const unlock=()=>{try{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;
+  context ||= new Audio();if(context.state==="suspended")void context.resume().catch(()=>{});
+ }catch{}};
+ document.addEventListener("pointerdown",unlock);document.addEventListener("keydown",unlock);
+ return {play(){
+  try{if(!context||context.state!=="running"||document.visibilityState!=="visible")return false;
+   const now=context.currentTime;
+   for(const [offset,frequency] of [[0,660],[0.12,880]]){
+    const oscillator=context.createOscillator(),gain=context.createGain(),start=now+offset;
+    oscillator.type="sine";oscillator.frequency.value=frequency;
+    gain.gain.setValueAtTime(0,start);gain.gain.linearRampToValueAtTime(0.08,start+0.015);
+    gain.gain.exponentialRampToValueAtTime(0.001,start+0.13);
+    oscillator.connect(gain);gain.connect(context.destination);oscillator.start(start);oscillator.stop(start+0.14);
+   }return true;
+  }catch{return false;}
+ },close(){document.removeEventListener("pointerdown",unlock);document.removeEventListener("keydown",unlock);void context?.close().catch(()=>{});}};
+}
 function getSeen(key){try{return JSON.parse(localStorage.getItem(key)||"{}");}catch{return {};}}
 async function deviceId(token){
  const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token));
@@ -29,12 +49,43 @@ export function mountChatAlerts({db,user,side,demandIds=[],container,onOpen}){
  const dialog=element("dialog");dialog.className="chat-alert-dialog";
  const heading=element("h2","Message notifications"),list=element("div"),status=element("p","");
  status.setAttribute("role","status");
- const open=element("button","Open conversations"),enable=element("button","Enable phone / browser alerts"),close=element("button","Close");
- for(const b of [open,enable,close])b.type="button";
+ const open=element("button","Open conversations"),enable=element("button","Enable phone / browser alerts"),disable=element("button","Turn off alerts on this device"),close=element("button","Close");
+ for(const b of [open,enable,disable,close])b.type="button";
+ const soundLabel=element("label"),sound=element("input");sound.type="checkbox";sound.checked=true;
+ soundLabel.append(sound,document.createTextNode(" Play message sound on this device"));
+ const help=element("p","Allow notifications in your browser and phone settings. On iPhone or iPad, add JameenGhar to the Home Screen first. Lock-screen alerts and sounds also depend on your device settings.");
  const label=element("label"),email=element("input");email.type="checkbox";email.checked=true;
  label.append(email,document.createTextNode(" Email me about new messages"));
- dialog.append(heading,list,open,enable,label,status,close);document.body.append(dialog);
+ dialog.append(heading,list,open,enable,disable,soundLabel,label,help,status,close);document.body.append(dialog);
  let alive=true,messaging=null,deviceRef=null,foregroundStop=null;
+ const chime=makeChime();
+ globalThis.JghChatSound.read().then(v=>{if(alive)sound.checked=v;});
+ sound.onchange=async()=>{const value=sound.checked;
+  try{await globalThis.JghChatSound.write(value);status.textContent=value?"Message sound enabled on this device.":"Message sound muted on this device.";}
+  catch{sound.checked=!value;status.textContent="Could not save sound preference.";}
+ };
+ function listenForPush(reg){
+  foregroundStop?.();
+  foregroundStop=onMessage(messaging,async payload=>{
+   const enabled=await globalThis.JghChatSound.read(),played=enabled&&chime.play();
+   const test=payload.data?.tag==="jgh-diagnostic";
+   await reg.showNotification(test?"JameenGhar · Test notification":"JameenGhar · New message",{body:test?"Your notification test arrived.":"Open your dashboard to read it.",
+    icon:"/jgh-app-icon.svg",silent:!enabled||played,tag:payload.data?.tag||"jgh-chat",data:{side:payload.data?.side||side,test}});
+  });
+ }
+ async function restoreDevice(){
+  try{
+   if(!("Notification" in window)||Notification.permission!=="granted"||!("serviceWorker" in navigator))return;
+   const reg=await navigator.serviceWorker.getRegistration("/chat-push/");if(!reg||!await isSupported())return;
+   const r=await fetch(endpoint+"/config");if(!r.ok)return;const {vapidKey}=await r.json();if(!vapidKey)return;
+   const app=getApps().find(a=>a.name==="chat-push")||initializeApp(config,"chat-push");
+   const m=getMessaging(app),token=await getToken(m,{vapidKey,serviceWorkerRegistration:reg});if(!token)return;
+   const ref=doc(db,"chatAlertProfiles",user.uid,"devices",await deviceId(token));
+   if(!(await getDoc(ref)).exists()||!alive)return;
+   deviceRef=ref;messaging=m;listenForPush(reg);void reg.update().catch(()=>{});
+  }catch{}
+ }
+ void restoreDevice();
  const profile=doc(db,"chatAlertProfiles",user.uid);
  const saveProfile=()=>setDoc(profile,{email:user.email,emailEnabled:email.checked,updatedAt:serverTimestamp()},{merge:true});
  const style=document.querySelector("link[data-chat-alert-style]");
@@ -65,9 +116,6 @@ export function mountChatAlerts({db,user,side,demandIds=[],container,onOpen}){
    if(!alive||snap.metadata.hasPendingWrites)return;
    const d=snap.docs[0],m=d?.data(),time=m?.createdAt?.toMillis?.()||0;
    if(!m||!time){latest.delete(id);refresh();return;}
-   if(!first&&!messaging&&d.id!==lastId&&m.senderUid!==user.uid&&NotificationAvailable()&&Notification.permission==="granted"&&document.visibilityState==="visible"){
-    try{new Notification("JameenGhar · New message",{body:"Open your dashboard to read it.",tag:"jgh-chat-"+id});}catch{}
-   }
    first=false;lastId=d.id;latest.set(id,{senderUid:m.senderUid,time});refresh();
   },()=>{});
   streams.set(id,stop);
@@ -101,14 +149,18 @@ export function mountChatAlerts({db,user,side,demandIds=[],container,onOpen}){
   const {vapidKey}=await r.json();if(!vapidKey)throw Error("Background alerts are not configured yet.");
   const app=getApps().find(a=>a.name==="chat-push")||initializeApp(config,"chat-push");
   messaging=getMessaging(app);
-  const reg=await navigator.serviceWorker.register("/chat-push-sw.js",{scope:"/chat-push/"});
+  const reg=await navigator.serviceWorker.register("/chat-push-sw.js?v=sound-1",{scope:"/chat-push/"});
   const token=await getToken(messaging,{vapidKey,serviceWorkerRegistration:reg});if(!token)throw Error("Could not register this device.");
   deviceRef=doc(db,"chatAlertProfiles",user.uid,"devices",await deviceId(token));
   await setDoc(deviceRef,{token,side,updatedAt:serverTimestamp()});
-  foregroundStop?.();foregroundStop=onMessage(messaging,payload=>{
-   reg.showNotification("JameenGhar · New message",{body:"Open your dashboard to read it.",tag:payload.data?.tag||"jgh-chat"});
-  });
+  listenForPush(reg);
   status.textContent="Background alerts enabled on this device.";
  }catch(e){status.textContent=e.message||"Could not enable alerts.";}};
- return ()=>{alive=false;stops.forEach(s=>s());streams.forEach(s=>s());foregroundStop?.();document.removeEventListener(readEvent,onRead);button.remove();dialog.remove();};
+ disable.onclick=async()=>{try{
+  if(!deviceRef){status.textContent="No registered alerts found on this device.";return;}
+  await deleteDoc(deviceRef);deviceRef=null;foregroundStop?.();foregroundStop=null;
+  if(messaging){try{await deleteToken(messaging);}catch{}messaging=null;}
+  status.textContent="Phone and browser alerts are off on this device.";
+ }catch{status.textContent="Could not turn off alerts. Please retry.";}};
+ return ()=>{alive=false;stops.forEach(s=>s());streams.forEach(s=>s());foregroundStop?.();chime.close();document.removeEventListener(readEvent,onRead);button.remove();dialog.remove();};
 }
