@@ -119,7 +119,7 @@ async function chatPush(device,side,t,tag){
    data:{side,tag},webpush:{headers:{Urgency:"high"}}}})});
  if(!r.ok)throw Error("push");
 }
-async function chatEmail(profile,side,env){
+async function chatEmail(profile,side,env,diagnostic=false){
  if(env.CHAT_EMAIL_ENABLED!=="true"||!env.ZOHO_CHAT_OAUTH_JSON||profile.emailEnabled!==true||
     !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profile.email||""))return false;
  const z=JSON.parse(env.ZOHO_CHAT_OAUTH_JSON);
@@ -131,8 +131,8 @@ async function chatEmail(profile,side,env){
  const access=(await auth.json()).access_token;if(!access)throw Error("email authorization");
  const r=await fetch("https://mail.zoho."+region+"/api/accounts/"+encodeURIComponent(z.account_id)+"/messages",{
   method:"POST",headers:{Authorization:"Zoho-oauthtoken "+access,"Content-Type":"application/json"},
-  body:JSON.stringify({fromAddress:z.from_address,toAddress:profile.email,subject:"New JameenGhar message",
-   mailFormat:"plaintext",content:"You have a new private message. Sign in to read it: https://jameenghar.com"+chatPath(side)})});
+  body:JSON.stringify({fromAddress:z.from_address,toAddress:profile.email,subject:diagnostic?"JameenGhar notification test":"New JameenGhar message",
+   mailFormat:"plaintext",content:diagnostic?"This is your requested JameenGhar notification test.":"You have a new private message. Sign in to read it: https://jameenghar.com"+chatPath(side)})});
  if(!r.ok||(await r.json()).status?.code!==200)throw Error("email delivery");
  return true;
 }
@@ -248,6 +248,24 @@ async function reminders(t){
  return sent;
 }
 function response(obj,status,origin){const h={"Content-Type":"application/json","Cache-Control":"no-store","Vary":"Origin"};if(ORIGINS.has(origin)){h["Access-Control-Allow-Origin"]=origin;h["Access-Control-Allow-Headers"]="Authorization, Content-Type";h["Access-Control-Allow-Methods"]="GET, POST, OPTIONS";}return new Response(JSON.stringify(obj),{status,headers:h});}
+
+async function runOwnerNotificationTest(user,env){
+ const owner="P46WrdzpVWVHVC4t6vqIOYcZfxC3", email="owner@jameenghar.com";
+ if(user.localId!==owner||String(user.email||"").toLowerCase()!==email)return {status:403,body:{error:"unauthorized"}};
+ const t=await token(env);
+ const bucket=Math.floor(Date.now()/60000);
+ if(!await create("chatDeliveryJobs","diagnostic_"+owner+"_"+bucket,{kind:"diagnostic",createdAt:new Date().toISOString()},t))
+  return {status:429,body:{error:"Please wait one minute before testing again."}};
+ const result={emailAccepted:false,pushAccepted:0,registeredDevices:0,errors:[]};
+ try{result.emailAccepted=await chatEmail({email,emailEnabled:true},"buyer",env,true);if(!result.emailAccepted)result.errors.push("email not configured");}
+ catch{result.errors.push("email provider rejected or unavailable");}
+ try{
+  const devices=await list("chatAlertProfiles/"+owner+"/devices",t);result.registeredDevices=devices.length;
+  if(env.PUSH_ENABLED==="true")for(const device of devices){try{await chatPush(device,"buyer",t,"jgh-diagnostic");result.pushAccepted++;}catch{result.errors.push("push provider rejected or unavailable");}}
+ }catch{result.errors.push("device lookup failed");}
+ return {status:200,body:result};
+}
+
 export default {
  async fetch(req,env,ctx){
   const origin=req.headers.get("Origin"),url=new URL(req.url);
@@ -260,13 +278,14 @@ export default {
   }
   if(url.pathname==="/new-lead"&&env.PUSH_ENABLED!=="true")return response({error:"not configured"},503,origin);
   if(url.pathname==="/chat-message"&&env.PUSH_ENABLED!=="true"&&env.CHAT_EMAIL_ENABLED!=="true")return response({error:"not configured"},503,origin);
-  if(req.method!=="POST"||!["/new-lead","/chat-message"].includes(url.pathname))return response({error:"not found"},404,origin);
+  if(req.method!=="POST"||!["/new-lead","/chat-message","/notification-test"].includes(url.pathname))return response({error:"not found"},404,origin);
   try{
    const idToken=(req.headers.get("Authorization")||"").replace(/^Bearer /,"");
    const identity=await fetch("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key="+encodeURIComponent(env.FIREBASE_API_KEY),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idToken})});
    const user=(await identity.json()).users?.[0];
    if(!identity.ok||!user?.localId||user.disabled||!user.emailVerified)return response({error:"unauthorized"},401,origin);
    const body=await req.json();
+   if(url.pathname==="/notification-test"){const result=await runOwnerNotificationTest(user,env);return response(result.body,result.status,origin);}
    if(url.pathname==="/chat-message"){
     if(!/^[A-Za-z0-9_-]{1,160}$/.test(body.threadId||"")||!/^[A-Za-z0-9]{20}$/.test(body.messageId||""))return response({error:"invalid"},400,origin);
     ctx.waitUntil((async()=>{try{await deliverChat(user.localId,body.threadId,body.messageId,env);}catch{console.error("Chat notification failed");}})());
