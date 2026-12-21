@@ -250,8 +250,8 @@ async function reminders(t){
 function response(obj,status,origin){const h={"Content-Type":"application/json","Cache-Control":"no-store","Vary":"Origin"};if(ORIGINS.has(origin)){h["Access-Control-Allow-Origin"]=origin;h["Access-Control-Allow-Headers"]="Authorization, Content-Type";h["Access-Control-Allow-Methods"]="GET, POST, OPTIONS";}return new Response(JSON.stringify(obj),{status,headers:h});}
 
 async function runOwnerNotificationTest(user,env){
- const owner="P46WrdzpVWVHVC4t6vqIOYcZfxC3", email="owner@jameenghar.com";
- if(user.localId!==owner||String(user.email||"").toLowerCase()!==email)return {status:403,body:{error:"unauthorized"}};
+ const owner="P46WrdzpVWVHVC4t6vqIOYcZfxC3", email=String(user.email||"").toLowerCase();
+ if(user.localId!==owner||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return {status:403,body:{error:"Owner account required"}};
  const t=await token(env);
  const bucket=Math.floor(Date.now()/60000);
  if(!await create("chatDeliveryJobs","diagnostic_"+owner+"_"+bucket,{kind:"diagnostic",createdAt:new Date().toISOString()},t))
@@ -283,7 +283,8 @@ export default {
    const idToken=(req.headers.get("Authorization")||"").replace(/^Bearer /,"");
    const identity=await fetch("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key="+encodeURIComponent(env.FIREBASE_API_KEY),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idToken})});
    const user=(await identity.json()).users?.[0];
-   if(!identity.ok||!user?.localId||user.disabled||!user.emailVerified)return response({error:"unauthorized"},401,origin);
+   if(!identity.ok||!user?.localId||user.disabled)return response({error:"unauthorized"},401,origin);
+   if(!user.emailVerified)return response({error:url.pathname==="/notification-test"?"Verified Firebase email required":"unauthorized"},401,origin);
    const body=await req.json();
    if(url.pathname==="/notification-test"){const result=await runOwnerNotificationTest(user,env);return response(result.body,result.status,origin);}
    if(url.pathname==="/chat-message"){
