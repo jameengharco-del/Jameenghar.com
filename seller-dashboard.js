@@ -1,5 +1,5 @@
-import {mountChatAlerts} from "./chat-alerts.js?v=1";
-import {openConversation,mountMarketChat} from "./market-chat.js?v=2";
+import {mountChatAlerts} from "./chat-alerts.js?v=sound-1";
+import {openConversation,mountMarketChat} from "./market-chat.js?v=sound-1";
 import {sellerDemandCard} from "./seller-demand-card-data.js";
 import {dimensionText} from "./property-dimensions.js?v=1";
 import {mountSellerAlertPreferences} from "./seller-alert-preferences.js?v=2";

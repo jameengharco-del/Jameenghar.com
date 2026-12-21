@@ -298,8 +298,8 @@ export function initVisitorDemand(config) {
   seller.innerHTML = `<button type="button" class="demand-close" data-dismiss aria-label="Close">✕</button>
     <div class="visitor-eyebrow">JameenGhar · Seller workspace</div>
     <h2>Sell your property</h2>
-    <p class="visitor-subtitle">Apni property post karein aur JameenGhar par registered seller banein. Seller Dashboard par buyer leads dekhein, bina kisi dashboard charge ke.</p>
-    <div class="seller-intro-actions"><a class="demand-action" href="./seller-dashboard.html?view=post">Post property · Register as seller</a>
+    <p class="visitor-subtitle">List your property to register as a JameenGhar seller. Your Seller Dashboard gives you unlimited access to available buyer leads at no charge.</p>
+    <div class="seller-intro-actions"><a class="demand-action" href="./seller-dashboard.html?view=post">Post property &amp; register</a>
     <button type="button" class="demand-secondary" data-cancel>Not now</button></div>`;
   document.body.append(seller);
   const stored = key => { try { return localStorage.getItem(key) === "1"; } catch { return false; } };
