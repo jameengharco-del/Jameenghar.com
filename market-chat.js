@@ -1,4 +1,4 @@
-import {markChatRead,notifyChatRecipient} from "./chat-alerts.js?v=1";
+import {markChatRead,notifyChatRecipient} from "./chat-alerts.js?v=sound-1";
 import {collection,doc,getDoc,setDoc,addDoc,query,where,orderBy,limit,onSnapshot,serverTimestamp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
 import {sharesContact} from "./contact-guard.js";
 function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
