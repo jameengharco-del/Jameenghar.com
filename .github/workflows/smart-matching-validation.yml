@@ -66,6 +66,9 @@ jobs:
 
       - name: Test private marketplace conversations and seller buyer activity
         run: |
+          node --check chat-alerts.js
+          node --check notifier/worker.js
+          node --test scripts/test-chat-delivery.mjs
           node --check market-chat.js
           node --check visitor-fields.js
           node --check seller-dashboard.js

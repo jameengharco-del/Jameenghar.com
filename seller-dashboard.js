@@ -1,4 +1,5 @@
-import {openConversation,mountMarketChat} from "./market-chat.js?v=1";
+import {mountChatAlerts} from "./chat-alerts.js?v=1";
+import {openConversation,mountMarketChat} from "./market-chat.js?v=2";
 import {sellerDemandCard} from "./seller-demand-card-data.js";
 import {dimensionText} from "./property-dimensions.js?v=1";
 import {mountSellerAlertPreferences} from "./seller-alert-preferences.js?v=2";
@@ -43,7 +44,7 @@ function matchFor(d,p){return p.status==="active"?matchBuyerListing(d,propertyLi
 export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProfile=true}={}){
  const $=id=>document.getElementById(id), root=$("sellerView"), shell=$("dashboard"), form=$("sellerForm"), mount=$("sellerPostMount");
  const state={view:"leads",leads:[],properties:[],items:[],social:{},selected:null,filter:"",purpose:"All",type:"All",period:"recent",loading:true,errors:{},matchLead:null};
- let stopChat=null,chatId=null;
+ let stopChat=null,chatId=new URLSearchParams(location.search).get("conversation");
  let map=null,alive=true,stopLeads=null,stopItems=null,formOpen=false;
  let alertPrefs=null,seenInitialLeads=false;
  const alertDetails=node("details","panel"),alertSummary=node("summary","","Notification preferences");alertDetails.append(alertSummary);
@@ -62,6 +63,7 @@ export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProf
  }
  const alertButton=button("",()=>go("leads"),"top-alert");alertButton.id="sellerAlerts";alertButton.setAttribute("aria-label","View latest leads");alertButton.innerHTML=icon("bell");
  const actions=node("div","top-actions");const chip=shell.querySelector(".account-chip");chip.before(actions);const postButton=button("Post Property",()=>go("post"),"primary-post");actions.append(postButton,alertButton,chip);
+ const stopAlerts=hasSellerProfile?mountChatAlerts({db,user,side:"seller",container:actions,onOpen:id=>{chatId=id;go("chat");}}):()=>{};
  $("sellerAvatar").textContent=(user.displayName||user.email||"S")[0].toUpperCase();
  mount.append(form);form.hidden=true;
  $("backToSeller").hidden=false;$("backToSeller").textContent="Back to My Working Planet";$("backToSeller").onclick=()=>go("workspace");
@@ -295,8 +297,8 @@ export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProf
   if(!alive)return;state.items=snap.docs.map(s=>({id:s.id,...s.data()}));delete state.errors.items;
   if(["workspace","analytics"].includes(state.view)||(["enquiries","visits"].includes(state.view)&&!formOpen))render();
  },()=>{state.errors.items=true;if(!formOpen&&["enquiries","visits"].includes(state.view))render();});
- go("leads");if(hasSellerProfile)loadProperties();else state.loading=false;
- return ()=>{alive=false;stopChat?.();clearMap();stopLeads?.();stopItems?.();document.removeEventListener("keydown",escape);actions.before(chip);actions.remove();};
+ go(new URLSearchParams(location.search).get("view")==="chat"?"chat":"leads");if(hasSellerProfile)loadProperties();else state.loading=false;
+ return ()=>{alive=false;stopAlerts();stopChat?.();clearMap();stopLeads?.();stopItems?.();document.removeEventListener("keydown",escape);actions.before(chip);actions.remove();};
 }
 
 

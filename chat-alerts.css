@@ -1,0 +1,7 @@
+.chat-alert-button{position:relative;border:1px solid #b7cbbd;border-radius:9px;background:#f2f8f3;color:#155636;padding:8px 12px;font-weight:700;cursor:pointer}
+.chat-alert-badge{display:inline-block;background:#c44e00;color:white;border-radius:20px;padding:1px 6px;margin-left:6px;font-size:11px}
+.chat-alert-badge[hidden]{display:none}
+.chat-alert-dialog{border:1px solid #c6d8cb;border-radius:16px;max-width:min(420px,92vw);padding:22px;color:#18382a;box-shadow:0 12px 42px #1234}
+.chat-alert-dialog::backdrop{background:#1238}
+.chat-alert-dialog button{display:block;margin:8px 0;padding:9px 12px;border:1px solid #b7cbbd;background:#f2f8f3;color:#155636;border-radius:8px;cursor:pointer}
+.chat-alert-dialog label{display:block;margin:14px 0}.chat-alert-dialog [role=status]{font-size:13px}

@@ -270,6 +270,32 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/marketDemands/$(demandId)).data.creatorUid == request.auth.uid;
       allow update: if false;
     }
+    // Private notification preferences and device registrations for verified accounts.
+    function ownChatAlert(uid) {
+      return isSignedIn() && request.auth.token.email_verified == true && request.auth.uid == uid;
+    }
+    match /chatAlertProfiles/{uid} {
+      allow get: if ownChatAlert(uid);
+      allow create, update: if ownChatAlert(uid)
+        && request.resource.data.keys().hasOnly(["email","emailEnabled","updatedAt"])
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.emailEnabled is bool
+        && request.resource.data.updatedAt == request.time;
+      allow list, delete: if false;
+      match /devices/{deviceId} {
+        allow read, delete: if ownChatAlert(uid);
+        allow create, update: if ownChatAlert(uid)
+          && deviceId.matches("^[a-f0-9]{64}$")
+          && request.resource.data.keys().hasOnly(["token","side","updatedAt"])
+          && request.resource.data.token is string
+          && request.resource.data.token.size() > 20 && request.resource.data.token.size() <= 4096
+          && request.resource.data.side in ["buyer","seller"]
+          && request.resource.data.updatedAt == request.time;
+      }
+    }
+    match /chatDeliveryJobs/{jobId} {
+      allow read, write: if false;
+    }
     function conversationBuyer(id) {
       return get(/databases/$(database)/documents/marketDemands/$(id)).data.creatorUid;
     }

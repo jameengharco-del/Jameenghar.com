@@ -1,3 +1,4 @@
+import {markChatRead,notifyChatRecipient} from "./chat-alerts.js?v=1";
 import {collection,doc,getDoc,setDoc,addDoc,query,where,orderBy,limit,onSnapshot,serverTimestamp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
 import {sharesContact} from "./contact-guard.js";
 function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
@@ -40,6 +41,7 @@ export function mountMarketChat(root,db,user,side,{initialId=null,demandIds=[]}=
   const send=el("button","Send securely");send.type="submit";form.append(input,send);pane.append(feed,form);
   stopMessages=onSnapshot(query(collection(db,"marketConversations",id,"messages"),orderBy("createdAt","desc"),limit(100)),snap=>{
    const rows=snap.docs.map(d=>d.data()).reverse();feed.replaceChildren();
+   if(document.visibilityState==="visible"&&rows.length&&!snap.metadata.hasPendingWrites)markChatRead(id,rows.at(-1).createdAt?.toMillis?.()||0);
    for(const m of rows){const bubble=el("div",undefined,"chat-bubble"+(m.senderUid===user.uid?" mine":""));bubble.append(el("small",m.senderUid===user.uid?"You":side==="seller"?"Buyer":"Seller"),el("p",m.text));feed.append(bubble);}
    feed.scrollTop=feed.scrollHeight;
   },()=>{status.textContent="This conversation is unavailable.";});
@@ -50,7 +52,8 @@ export function mountMarketChat(root,db,user,side,{initialId=null,demandIds=[]}=
      await setDoc(doc(db,"communicationBlocks",user.uid),{reason:"contact_sharing_attempt",createdAt:serverTimestamp()});
      blocked=true;input.value="";status.textContent="Your messaging is paused because the message contained contact details. Contact JameenGhar support for review.";return;
     }
-    await addDoc(collection(db,"marketConversations",id,"messages"),{senderUid:user.uid,text,createdAt:serverTimestamp()});
+    const message=await addDoc(collection(db,"marketConversations",id,"messages"),{senderUid:user.uid,text,createdAt:serverTimestamp()});
+    void notifyChatRecipient(user,id,message.id);
     input.value="";status.textContent="";
    }catch{status.textContent="Message could not be sent. This conversation may be unavailable.";}
    finally{send.disabled=false;}

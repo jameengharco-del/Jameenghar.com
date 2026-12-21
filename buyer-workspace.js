@@ -1,4 +1,5 @@
-import {mountMarketChat} from "./market-chat.js?v=1";
+import {mountChatAlerts} from "./chat-alerts.js?v=1";
+import {mountMarketChat} from "./market-chat.js?v=2";
 import {createWorkspace} from "./workspace-shell.js?v=1";
 export function mountBuyerWorkspace({user,db,demandIds,demand,showBrowse,showPlanet,showSaved,signOut,resetPassword}){
  const $=id=>document.getElementById(id);
@@ -24,14 +25,15 @@ export function mountBuyerWorkspace({user,db,demandIds,demand,showBrowse,showPla
  document.body.classList.add("buyer-workspace-on");
  function el(tag,t){const n=document.createElement(tag);n.textContent=t;return n;}
  function card(title,desc){const c=el("section","");c.className="workspace-card";c.append(el("h2",title),el("p",desc));return c;}
- let stopChat=null;
+ let stopChat=null,chatId=new URLSearchParams(location.search).get("conversation");
+ const stopAlerts=mountChatAlerts({db,user,side:"buyer",demandIds,container:ws.actions,onOpen:id=>{chatId=id;ws.select("chat");select("chat");}});
  function select(view){
   stopChat?.();stopChat=null;
   const extra=["requirement","account","chat"].includes(view);main.hidden=extra;welcome.hidden=extra;panels.hidden=!extra;panels.replaceChildren();
   if(view==="browse")showBrowse();
   if(view==="planet")showPlanet();
   if(view==="saved")showSaved(saved);
-  if(view==="chat"){stopChat=mountMarketChat(panels,db,user,"buyer",{demandIds});}
+  if(view==="chat"){stopChat=mountMarketChat(panels,db,user,"buyer",{demandIds,initialId:chatId});chatId=null;}
   if(view==="requirement"){
    const c=card("My Requirement","Your verified property search preferences.");
    for(const [label,value] of [["Purpose",demand.purpose],["Property type",demand.propertyType],["Size",demand.size+" "+demand.sizeUnit],["Budget","₹"+Number(demand.budget).toLocaleString("en-IN")],["Nearby area",demand.locationLabel]])c.append(el("p",label+" · "+value));
@@ -53,6 +55,6 @@ export function mountBuyerWorkspace({user,db,demandIds,demand,showBrowse,showPla
  const handler=e=>toggle(e.detail);document.addEventListener("buyer-save-property",handler);
  document.dispatchEvent(new CustomEvent("buyer-saved-update",{detail:[...saved]}));
  panels.hidden=true;
- return {select(view){ws.select(view);select(view);},destroy(){stopChat?.();document.removeEventListener("buyer-save-property",handler);welcome.remove();anchor.replaceWith(main);ws.shell.remove();document.body.classList.remove("buyer-workspace-on");}};
+ return {select(view){ws.select(view);select(view);},destroy(){stopAlerts();stopChat?.();document.removeEventListener("buyer-save-property",handler);welcome.remove();anchor.replaceWith(main);ws.shell.remove();document.body.classList.remove("buyer-workspace-on");}};
 }
 
