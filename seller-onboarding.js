@@ -1,4 +1,5 @@
 import {parseGoogleMapsPin} from "./property-location.js?v=2";
+import {rememberDashboard} from "./dashboard-return.js?v=1";
 import {mountSellerGuidance} from "./seller-form-guidance.js?v=1";
 import {createDemandMap} from "./demand-map.js?v=location-2";
 import {attachLocalitySearch} from "./locality-search.js?v=seller-1";
@@ -107,6 +108,7 @@ async function loadDashboard(user){
   signOut:()=>signOut(auth),
   resetPassword:()=>sendPasswordResetEmail(auth,user.email)
  });
+ rememberDashboard(user.uid,"seller");
  const url=new URL(location.href);
  if(url.searchParams.get("view")==="post"){url.searchParams.delete("view");history.replaceState(null,"",url);}
 }
