@@ -1,4 +1,4 @@
-import {mountBuyerWorkspace} from "./buyer-workspace.js?v=seven-1";
+import {mountBuyerWorkspace} from "./buyer-workspace.js?v=chat-1?v=seven-1";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
 import {getAuth, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, reload} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
 import {getFirestore, collection, query, where, getDocs} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
@@ -113,7 +113,7 @@ export function initBuyerDashboard(config, options) {
       workspace=mountBuyerWorkspace({user,db,demandIds:rows.map(d=>d.id),demand,showBrowse:()=>$("buyerAll").click(),showPlanet:()=>$("buyerPlanet").click(),
         showSaved:()=>{$("buyerAll").click();document.dispatchEvent(new CustomEvent("buyer-saved-filter",{detail:true}));},
         signOut:()=>$("buyerSignOut").click(),resetPassword:()=>sendPasswordResetEmail(auth,user.email)});
-      workspace.select(planet?"planet":"browse");
+      workspace.select(new URLSearchParams(location.search).get("view")==="chat"?"chat":planet?"planet":"browse");
     } catch (error) {
       if (current !== generation) return;
       console.error("Buyer requirement could not be loaded", error);

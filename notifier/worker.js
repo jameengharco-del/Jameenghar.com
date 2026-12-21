@@ -1,3 +1,4 @@
+import {deliverChat} from "./chat-delivery.js";
 // Private notification service. Disabled until configured with a service account
 // secret and a public Web Push key. No listing or social publication is performed.
 import {matchBuyerListing} from "../smart-match-core.js";
@@ -95,15 +96,26 @@ export default {
   const origin=req.headers.get("Origin"),url=new URL(req.url);
   if(!ORIGINS.has(origin))return response({error:"origin"},403,origin);
   if(req.method==="OPTIONS")return response({},200,origin);
-  if(env.PUSH_ENABLED!=="true"||!env.FIREBASE_SERVICE_ACCOUNT_JSON||!env.WEB_PUSH_PUBLIC_KEY)return response({error:"not configured"},503,origin);
-  if(req.method==="GET"&&url.pathname==="/config")return response({vapidKey:env.WEB_PUSH_PUBLIC_KEY},200,origin);
-  if(req.method!=="POST"||url.pathname!=="/new-lead")return response({error:"not found"},404,origin);
+  if(!env.FIREBASE_SERVICE_ACCOUNT_JSON)return response({error:"not configured"},503,origin);
+  if(req.method==="GET"&&url.pathname==="/config"){
+   if(env.PUSH_ENABLED!=="true"||!env.WEB_PUSH_PUBLIC_KEY)return response({error:"not configured"},503,origin);
+   return response({vapidKey:env.WEB_PUSH_PUBLIC_KEY,chatEmailEnabled:env.CHAT_EMAIL_ENABLED==="true"&&!!env.ZOHO_CHAT_OAUTH_JSON},200,origin);
+  }
+  if(url.pathname==="/new-lead"&&env.PUSH_ENABLED!=="true")return response({error:"not configured"},503,origin);
+  if(url.pathname==="/chat-message"&&env.PUSH_ENABLED!=="true"&&env.CHAT_EMAIL_ENABLED!=="true")return response({error:"not configured"},503,origin);
+  if(req.method!=="POST"||!["/new-lead","/chat-message"].includes(url.pathname))return response({error:"not found"},404,origin);
   try{
    const idToken=(req.headers.get("Authorization")||"").replace(/^Bearer /,"");
    const identity=await fetch("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key="+encodeURIComponent(env.FIREBASE_API_KEY),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idToken})});
    const user=(await identity.json()).users?.[0];
    if(!identity.ok||!user?.localId||user.disabled||!user.emailVerified)return response({error:"unauthorized"},401,origin);
-   const body=await req.json();if(!/^[A-Za-z0-9]{20}$/.test(body.id||""))return response({error:"invalid"},400,origin);
+   const body=await req.json();
+   if(url.pathname==="/chat-message"){
+    if(!/^[A-Za-z0-9_-]{1,160}$/.test(body.threadId||"")||!/^[A-Za-z0-9]{20}$/.test(body.messageId||""))return response({error:"invalid"},400,origin);
+    ctx.waitUntil((async()=>{try{await deliverChat(user.localId,body.threadId,body.messageId,env);}catch{console.error("Chat notification failed");}})());
+    return response({ok:true,queued:true},202,origin);
+   }
+   if(!/^[A-Za-z0-9]{20}$/.test(body.id||""))return response({error:"invalid"},400,origin);
    ctx.waitUntil((async()=>{try{await notifyLead(user.localId,body.id,await token(env));}catch{console.error("Lead notification failed");}})());return response({ok:true,queued:true},202,origin);
   }catch{return response({error:"notification failed"},400,origin);}
  },

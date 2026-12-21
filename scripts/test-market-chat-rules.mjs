@@ -26,6 +26,13 @@ try{
  await assertSucceeds(getDocs(query(collection(seller,"marketConversations"),where("sellerUid","==","seller"))));
  await assertFails(getDoc(doc(outsider,"marketConversations",thread)));
  await assertFails(getDocs(collection(outsider,"marketConversations")));
+ const profile=doc(buyer,"chatAlertProfiles","buyer"),deviceId="a".repeat(64);
+ await assertSucceeds(setDoc(profile,{email:"buyer@example.com",emailEnabled:true,updatedAt:serverTimestamp()}));
+ await assertFails(setDoc(doc(outsider,"chatAlertProfiles","buyer"),{email:"outsider@example.com",emailEnabled:true,updatedAt:serverTimestamp()}));
+ await assertFails(setDoc(doc(buyer,"chatAlertProfiles","buyer"),{email:"other@example.com",emailEnabled:true,updatedAt:serverTimestamp()}));
+ await assertSucceeds(setDoc(doc(buyer,"chatAlertProfiles","buyer","devices",deviceId),{token:"x".repeat(60),side:"buyer",updatedAt:serverTimestamp()}));
+ await assertFails(getDoc(doc(outsider,"chatAlertProfiles","buyer","devices",deviceId)));
+ await assertFails(setDoc(doc(outsider,"chatAlertProfiles","buyer","devices",deviceId),{token:"x".repeat(60),side:"buyer",updatedAt:serverTimestamp()}));
  const message=(uid,text)=>({senderUid:uid,text,createdAt:serverTimestamp()});
  const msg=(db,id)=>doc(db,"marketConversations",thread,"messages",id);
  await assertSucceeds(setDoc(msg(seller,"ok"),message("seller","I have a suitable plot nearby.")));
