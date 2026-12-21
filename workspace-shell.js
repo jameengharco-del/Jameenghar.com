@@ -13,7 +13,7 @@ export function workspaceIcon(name){const span=document.createElement("span");sp
 export function createWorkspace({label,items,onSelect}){
  const shell=document.createElement("div");shell.className="workspace-shell";
  const side=document.createElement("aside");side.className="workspace-side";
- const brand=document.createElement("a");brand.className="workspace-brand";brand.href="/";brand.target="_blank";brand.rel="noopener";
+ const brand=document.createElement("a");brand.className="workspace-brand";brand.href="/?website=1";brand.target="_blank";brand.rel="noopener";
  const logo=document.createElement("img");logo.src="/jameenghar-logo.png";logo.alt="JameenGhar website";brand.append(logo);side.append(brand);
  const labelEl=document.createElement("div");labelEl.className="workspace-label";labelEl.textContent=label;side.append(labelEl);
  const nav=document.createElement("nav");nav.className="workspace-nav";nav.setAttribute("aria-label",label);
