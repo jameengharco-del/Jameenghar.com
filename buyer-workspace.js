@@ -1,5 +1,5 @@
-import {mountChatAlerts} from "./chat-alerts.js?v=1";
-import {mountMarketChat} from "./market-chat.js?v=2";
+import {mountChatAlerts} from "./chat-alerts.js?v=sound-1";
+import {mountMarketChat} from "./market-chat.js?v=sound-1";
 import {createWorkspace} from "./workspace-shell.js?v=return-1";
 export function mountBuyerWorkspace({user,db,demandIds,demand,showBrowse,showPlanet,showSaved,signOut,resetPassword}){
  const $=id=>document.getElementById(id);
