@@ -4,10 +4,11 @@ import {createWorkspace} from "./workspace-shell.js?v=1";
 import {mountSellerOwnerOperations} from "./seller-owner-operations.js?v=4";
 import {mountOwnerControlCenter} from "./owner-control-center.js?v=3";
 import {mountNotificationDiagnostics} from "./notification-diagnostics.js?v=1";
-let mounted=false,stopOperations=null,stopActivity=null,stopTimeline=null,stopControl=null,ownerWatch=null,resumeAdmin=null;
+import {mountLaunchReadiness} from "./owner-launch-readiness.js?v=1";
+let stopLaunch=null,mounted=false,stopOperations=null,stopActivity=null,stopTimeline=null,stopControl=null,ownerWatch=null,resumeAdmin=null;
 export function stopAdminOperations(){
  stopOperations?.();stopOperations=null;stopActivity?.();stopActivity=null;stopTimeline?.();stopTimeline=null;
- stopControl?.();stopControl=null;ownerWatch?.stop();ownerWatch=null;
+ stopControl?.();stopControl=null;stopLaunch?.();stopLaunch=null;ownerWatch?.stop();ownerWatch=null;
 }
 export function mountAdminWorkspace(db,auth){
  document.body.classList.add("admin-workspace-on");if(mounted){resumeAdmin?.();return;}mounted=true;
@@ -29,20 +30,22 @@ export function mountAdminWorkspace(db,auth){
   {id:"sellerBuyer",label:"Seller Buyer Activity",icon:"leads"},
   {id:"reports",label:"Performance Reports",icon:"chart",group:"Management"},
   {id:"notifications",label:"Notifications",icon:"link"},
+  {id:"launch",label:"Launch Readiness",icon:"chart"},
   {id:"stays",label:"Stays Management",icon:"home"},
   {id:"website",label:"JameenGhar Website",icon:"link",href:"/"}
  ],onSelect:id=>go(id)});
  function go(id){if(!panels[id])return;ws.select(id);navigate(id);history.replaceState(null,"","#"+id);}
  function navigate(id){
   current=id;for(const [k,p] of Object.entries(panels))p.hidden=k!==id;
-  stopControl?.();stopControl=null;
+  stopControl?.();stopControl=null;stopLaunch?.();stopLaunch=null;
+  if(id==="launch")stopLaunch=mountLaunchReadiness(panels.launch,db,auth);
   if(id!=="activity"&&stopTimeline){stopTimeline();stopTimeline=null;}
   if(id==="activity"){ownerWatch?.seen();if(!stopTimeline)stopTimeline=mountOwnerActivity(panels.activity,db);}
   if(id==="drafts"&&!stopOperations)stopOperations=mountSellerOwnerOperations(db,panels.drafts);
   if(["overview","listings","matching","publishing","stays"].includes(id))stopControl=mountOwnerControlCenter(panels[id],db,id,go);
   if(id==="notifications")mountNotificationDiagnostics(auth,db,panels.notifications);
  }
- for(const id of ["overview","activity","accounts","leads","reports","drafts","sellerBuyer","listings","matching","publishing","notifications","stays"]){
+ for(const id of ["overview","activity","accounts","leads","reports","drafts","sellerBuyer","listings","matching","publishing","notifications","stays","launch"]){
   const p=document.createElement("section");p.className="workspace-view admin-view";p.hidden=id!=="overview";panels[id]=p;ws.content.append(p);
  }
  const append=(id,arr)=>arr.filter(n=>n!==logout).forEach(n=>panels[id].append(n));
@@ -66,3 +69,4 @@ export function mountAdminWorkspace(db,auth){
  window.addEventListener("hashchange",()=>{const id=location.hash.slice(1);if(panels[id]&&id!==current)go(id);});
  resumeAdmin=()=>{stopAdminOperations();startSubscriptions();};ws.actions.append(logout);root.append(ws.shell);startSubscriptions();
 }
+

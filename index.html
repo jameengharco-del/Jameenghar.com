@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Find properties to buy, sell or rent with JameenGhar.com.">
+  <meta name="description" content="Explore reviewed property listings for buying and renting in Jaipur with JameenGhar. Search by locality, type and budget.">
   <title>JameenGhar.com — Buy | Sell | Rent</title>
   <link rel="stylesheet" href="./workspace-shell.css?v=workspace-1">
   <link rel="stylesheet" href="./dashboard-entries.css?v=1">
@@ -76,6 +76,7 @@
 <link rel="apple-touch-icon" href="/jameenghar-logo.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#064d2b">
+<link rel="stylesheet" href="./launch.css?v=1">
 </head>
 <body>
 <script>if(new URLSearchParams(location.search).get("buyer")==="1") document.body.classList.add("buyer-pending");</script>
@@ -130,7 +131,7 @@
   </section>
   <section id="properties">
     <div class="wrap">
-      <div class="section-head"><div><h2>Explore properties</h2><p>Start with these sample listings, then add your own properties.</p></div><button class="btn btn-outline" id="postSection">＋ List your property</button></div>
+      <div class="section-head"><div><h2>Explore properties</h2><p>Explore reviewed listings by location, property type and budget.</p></div><button class="btn btn-outline" id="postSection">＋ List your property</button></div>
       <div class="chips" id="filterChips"><button class="chip active" data-filter="All">All properties</button><button class="chip" data-filter="Apartment / Flat">Apartments</button><button class="chip" data-filter="Independent House">Independent houses</button><button class="chip" data-filter="Plot / Land">Plots & land</button><button class="chip" data-filter="Commercial">Commercial</button></div>
       <div class="cards" id="propertyCards"></div>
     </div>
@@ -288,7 +289,7 @@
       <div class="steps">
         <div class="step"><div class="step-num">1</div><h3>Search your way</h3><p>Choose a location, property type and budget to narrow down your options.</p></div>
         <div class="step"><div class="step-num">2</div><h3>Compare options</h3><p>Review property details and contact information before making a decision.</p></div>
-        <div class="step"><div class="step-num">3</div><h3>Connect directly</h3><p>Post your property or contact the listing owner to take the next step.</p></div>
+        <div class="step"><div class="step-num">3</div><h3>Connect on JameenGhar</h3><p>Post your property or use the enquiry and dashboard conversation tools.</p></div>
       </div>
     </div>
   </section>
@@ -297,9 +298,9 @@
   <div class="wrap">
     <div class="footer-top">
       <div class="footer-brand"><img src="jameenghar-logo.png" alt="JameenGhar.com"><p>Your property partner for buying, selling and renting. Helping you take the next step with confidence.</p></div>
-      <div class="footer-links"><a href="#properties">Buy property</a><a href="#properties" data-mode-link="Rent">Rent property</a><a href="daybnb.html">JameenGhar Stays — Hourly / Day / Overnight</a><a href="#" id="footerPost">Post a property</a><a href="mailto:support@jameenghar.com">Contact us</a><a href="https://wa.me/919783813961?text=Namaste%20JameenGhar" target="_blank" rel="noopener noreferrer" aria-label="Chat with JameenGhar on WhatsApp">WhatsApp</a><button type="button" data-open-demand class="btn btn-outline">Share your requirement</button></div>
+      <div class="footer-links"><a href="#properties">Buy property</a><a href="#properties" data-mode-link="Rent">Rent property</a><a href="daybnb.html">JameenGhar Stays — Hourly / Day / Overnight</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="contact.html">Support &amp; grievances</a><a href="#" id="footerPost">Post a property</a><a href="mailto:support@jameenghar.com">Contact us</a><a href="https://wa.me/919783813961?text=Namaste%20JameenGhar" target="_blank" rel="noopener noreferrer" aria-label="Chat with JameenGhar on WhatsApp">WhatsApp</a><button type="button" data-open-demand class="btn btn-outline">Share your requirement</button></div>
     </div>
-    <div class="copyright">© <span id="year"></span> JameenGhar.com. All rights reserved. <span style="float:right">Listings shown are sample/demo listings.</span></div>
+    <div class="copyright">© <span id="year"></span> JameenGhar.com. All rights reserved. </div>
   </div>
 </footer>
 <div class="modal" id="postModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
@@ -330,6 +331,8 @@
   </div>
 </div>
 <script type="module">
+import {isPublicListing} from "./launch-safety.js?v=1";
+import {mountListingReports,mountListingDetails,decorateListingCards} from "./listing-report.js?v=1";
 import {showPropertyAreaMap} from "./property-area-map.js?v=1";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
 import { getFirestore, collection, addDoc, getDocs, query, where, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
@@ -378,17 +381,9 @@ async function saveWebsiteLead(details) {
   return addDoc(collection(db, "leads"), payload);
 }
 
-const starterListings = [
- {id:1, purpose:"Buy",kind:"Apartment / Flat",price:4850000,title:"Modern 2 BHK apartment",location:"Vaishali Nagar, Jaipur",beds:"2 BHK",area:"1,050 sq ft",tag:"Featured"},
- {id:2, purpose:"Buy",kind:"Independent House",price:8900000,title:"Family home with open terrace",location:"Mansarovar, Jaipur",beds:"3 BHK",area:"1,650 sq ft",tag:"Owner listing"},
- {id:3, purpose:"Buy",kind:"Plot / Land",price:3200000,title:"Residential plot in a growing area",location:"Ajmer Road, Jaipur",beds:"Plot",area:"150 sq yd",tag:"New"},
- {id:4, purpose:"Rent",kind:"Apartment / Flat",price:18000,title:"Bright, semi-furnished apartment",location:"Jagatpura, Jaipur",beds:"2 BHK",area:"980 sq ft",tag:"Available"},
- {id:5, purpose:"Buy",kind:"Villa",price:14500000,title:"Independent villa with parking",location:"Sirsi Road, Jaipur",beds:"4 BHK",area:"2,200 sq ft",tag:"Premium"},
- {id:6, purpose:"Rent",kind:"Commercial",price:35000,title:"Road-facing commercial space",location:"Tonk Road, Jaipur",beds:"Shop / Office",area:"600 sq ft",tag:"Business"}
-];
 let mode = "Buy", activeFilter = "All";
 const requestedProperty=new URLSearchParams(location.search).get("property")||"";
-const linkedPropertyId=/^smart_[A-Za-z0-9_-]{1,140}$/.test(requestedProperty)?requestedProperty:"";
+const linkedPropertyId=/^[A-Za-z0-9_-]{1,150}$/.test(requestedProperty)?requestedProperty:"";
 if(linkedPropertyId){
  const notice=document.createElement("p"),link=document.createElement("a");
  link.href="/#properties";link.textContent="View all listings";notice.append("Viewing linked property · ",link);
@@ -396,8 +391,9 @@ if(linkedPropertyId){
 }
 
 const $ = s => document.querySelector(s);
+mountListingReports($("#propertyCards"),getListings);mountListingDetails($("#propertyCards"),getListings);
 const formatPrice = (n,purpose) => purpose==="Rent" ? "₹"+Number(n).toLocaleString("en-IN")+"/month" : Number(n)>=10000000 ? "₹"+(Number(n)/10000000).toFixed(2).replace(/\.00$/,"")+" Cr" : "₹"+(Number(n)/100000).toFixed(1).replace(/\.0$/,"")+" lakh";
-function getListings(){const all=buyerMode?remoteListings:[...starterListings,...remoteListings];return !buyerMode&&linkedPropertyId?all.filter(p=>p.id===linkedPropertyId):all}
+function getListings(){const all=remoteListings;return !buyerMode&&linkedPropertyId?all.filter(p=>p.id===linkedPropertyId):all}
 function visibleListings(){
  const city=$("#city").value.trim().toLowerCase(),kind=$("#kind").value,budget=$("#budget").value;
  return getListings().filter(p=>(buyerMode&&mode==="All"||mode==="Sell"||p.purpose===mode)
@@ -408,7 +404,8 @@ function visibleListings(){
 }
 function renderListings(){
  const cards=visibleListings();
- $("#propertyCards").innerHTML=cards.length?cards.map((p,i)=>`<article class="property"><div class="prop-visual"><span class="tag">${escapeHTML(p.tag||"New listing")}</span><div class="building"></div></div><div class="prop-body"><div class="price">${formatPrice(p.price,p.purpose)}</div><div class="prop-title">${escapeHTML(p.title)}</div><div class="location">📍 ${escapeHTML(p.location)}</div><div class="features"><span>🛏 ${escapeHTML(p.beds||"—")}</span><span>▧ ${escapeHTML(p.area||"Details on request")}</span><span>${escapeHTML(p.kind)}</span>${p.dimensions?'<span>↔ '+escapeHTML(p.dimensions)+'</span>':""}</div><button class="btn btn-outline area-map-button" data-listing-index="${i}" style="width:100%;margin-top:8px">View approximate area</button><div class="property-area-map" hidden></div><button class="btn btn-outline enquire-button" data-listing-index="${i}" style="width:100%;margin-top:14px">Enquire now</button></div></article>`).join(""):`<div class="empty">No matching listings yet. Try a different filter or post your property.</div>`;
+ $("#propertyCards").innerHTML=cards.length?cards.map((p,i)=>`<article class="property"><div class="prop-visual"><span class="tag">${escapeHTML(p.tag||"New listing")}</span><div class="building"></div></div><div class="prop-body"><div class="price">${formatPrice(p.price,p.purpose)}</div><div class="prop-title">${escapeHTML(p.title)}</div><div class="location">📍 ${escapeHTML(p.location)}</div><div class="features"><span>🛏 ${escapeHTML(p.beds||"—")}</span><span>▧ ${escapeHTML(p.area||"Details on request")}</span><span>${escapeHTML(p.kind)}</span>${p.dimensions?'<span>↔ '+escapeHTML(p.dimensions)+'</span>':""}</div><button class="btn btn-outline area-map-button" data-listing-index="${i}" style="width:100%;margin-top:8px">View approximate area</button><div class="property-area-map" hidden></div><button class="listing-detail-link report-listing-link" data-listing-detail="${escapeHTML(p.id)}">View property details</button><button class="report-listing-link" data-report-listing="${escapeHTML(p.id)}">Report listing</button><button class="btn btn-outline enquire-button" data-listing-index="${i}" style="width:100%;margin-top:14px">Enquire now</button></div></article>`).join("") :`<div class="empty">${listingsFailed?"Listings could not load. Please retry.":!listingsLoaded?"Loading reviewed properties…":linkedPropertyId?"This listing is unavailable.":"No reviewed listings match your search. Try another filter or check back later."}</div>`;
+ decorateListingCards($("#propertyCards"),cards);
  if(buyerMode)document.querySelectorAll("#propertyCards .property").forEach((card,i)=>{
   const p=cards[i],body=card.querySelector(".prop-body");card.dataset.propertyId=p.id;
   const b=document.createElement("button");b.type="button";b.className="btn btn-outline workspace-action";b.style.cssText="width:100%;margin-top:8px";b.textContent=buyerSavedIds.has(p.id)?"★ Saved":"☆ Save property";b.setAttribute("aria-pressed",String(buyerSavedIds.has(p.id)));b.onclick=()=>document.dispatchEvent(new CustomEvent("buyer-save-property",{detail:p.id}));body.append(b);
@@ -429,7 +426,7 @@ async function loadPublishedProperties(){
  listingsLoaded=false;listingsFailed=false;
  try{
    const snap=await getDocs(query(collection(db,"properties"),where("isPublished","==",true)));
-   remoteListings=snap.docs.map(d=>{const x=d.data();const rawPurpose=String(x.purpose||x.transactionType||"Buy").toLowerCase();const purpose=(rawPurpose.includes("rent")||rawPurpose.includes("lease"))?"Rent":"Buy";const rawKind=String(x.propertyType||x.kind||x.category||"Other");const kindMap={plot:"Plot / Land",land:"Plot / Land",residential:"Apartment / Flat",flat:"Apartment / Flat",apartment:"Apartment / Flat",house:"Independent House",villa:"Villa",commercial:"Commercial"};const kind=kindMap[rawKind.toLowerCase()]||rawKind;const locality=x.locality||x.city||x.propertyLocation||"Jaipur";return {id:d.id,approxLat:x.approxLat,approxLng:x.approxLng,purpose,kind,locality:x.locality||"",city:x.city||"",price:Number(x.price||0),dimensions:x.plotLength&&x.plotWidth&&["ft","m"].includes(x.dimensionUnit)?x.plotLength+" × "+x.plotWidth+" "+x.dimensionUnit:"",title:x.title||kind+" in "+locality,location:[x.locality,x.city].filter(Boolean).join(", ")||locality,beds:x.beds||"—",area:x.areaGaj?x.areaGaj+" gaj":(x.area||"Details on request"),tag:"Verified listing"};});
+   remoteListings=snap.docs.filter(d=>isPublicListing(d.data())).map(d=>{const x=d.data();const rawPurpose=String(x.purpose||x.transactionType||"Buy").toLowerCase();const purpose=(rawPurpose.includes("rent")||rawPurpose.includes("lease"))?"Rent":"Buy";const rawKind=String(x.propertyType||x.kind||x.category||"Other");const kindMap={plot:"Plot / Land",land:"Plot / Land",residential:"Apartment / Flat",flat:"Apartment / Flat",apartment:"Apartment / Flat",house:"Independent House",villa:"Villa",commercial:"Commercial"};const kind=kindMap[rawKind.toLowerCase()]||rawKind;const locality=x.locality||x.city||x.propertyLocation||"Jaipur";return {id:d.id,photoUrls:Array.isArray(x.photoUrls)?x.photoUrls:[],videoUrl:x.videoUrl||"",approxLat:x.approxLat,approxLng:x.approxLng,purpose,kind,locality:x.locality||"",city:x.city||"",price:Number(x.price||0),dimensions:x.plotLength&&x.plotWidth&&["ft","m"].includes(x.dimensionUnit)?x.plotLength+" × "+x.plotWidth+" "+x.dimensionUnit:"",title:x.title||kind+" in "+locality,location:[x.locality,x.city].filter(Boolean).join(", ")||locality,beds:x.beds||"—",area:x.areaGaj?x.areaGaj+" gaj":(x.area||"Details on request"),tag:"Verified listing"};});
    if(linkedPropertyId){
     const linked=remoteListings.find(p=>p.id===linkedPropertyId);
     if(linked){mode=linked.purpose;document.querySelectorAll("[data-mode]").forEach(b=>b.classList.toggle("active",b.dataset.mode===mode));}
@@ -481,6 +478,7 @@ $("#buyerRetry").onclick=()=>loadPublishedProperties();
 <script type="module" src="./whatsapp-assistant/widget.js?v=1"></script>
 </body>
 </html>
+
 
 
 

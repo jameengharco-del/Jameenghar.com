@@ -1,0 +1,9 @@
+.listing-report-dialog{width:min(480px,92vw);border:1px solid #cddbd0;border-radius:16px;padding:22px;color:#173c2a;background:white}
+.listing-report-dialog::backdrop{background:#173c2a88}.listing-report-dialog label{display:grid;gap:6px;margin:12px 0;font-weight:700}
+.listing-report-dialog select,.listing-report-dialog textarea{width:100%;padding:9px;border:1px solid #bdcfc1;border-radius:8px;font:inherit}
+.listing-report-dialog button{padding:9px 13px;margin:4px;border:1px solid #bc4b12;border-radius:8px;cursor:pointer}
+.report-listing-link{display:block;background:none;border:0;color:#9a3412;text-decoration:underline;cursor:pointer;margin:10px auto 0;font:inherit;font-size:13px}
+.listing-detail-media{display:block;width:100%;max-height:320px;object-fit:contain;border-radius:9px;margin:8px 0}
+.prop-visual.has-listing-photo:before,.prop-visual.has-listing-photo:after{display:none}
+.prop-visual.has-listing-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.prop-visual.has-listing-photo .building{display:none}
