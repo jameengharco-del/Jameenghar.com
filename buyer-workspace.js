@@ -1,7 +1,7 @@
 import {recordOwnerActivity} from "./owner-activity-log.js?v=2";
 import {mountChatAlerts} from "./chat-alerts.js?v=sound-1";
 import {mountMarketChat} from "./market-chat.js?v=owner-review-2";
-import {createWorkspace} from "./workspace-shell.js?v=workspace-1";
+import {createWorkspace} from "./workspace-shell.js?v=construction-1";
 import {toggleCompare,recordRecent} from "./dashboard-tools.js?v=1";
 export function mountBuyerWorkspace({user,db,demandIds,demand,getListings,getOverview,showBrowse,showPlanet,showSaved,signOut,resetPassword}){
  const $=id=>document.getElementById(id);

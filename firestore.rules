@@ -1293,6 +1293,177 @@ service cloud.firestore {
       allow list, write: if isAdmin();
     }
 
+    // JameenGhar Construction. Private applications and enquiries never appear in public products.
+    function jcVerified() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function jcText(v, max) {
+      return v is string && v.size() >= 1 && v.size() <= max;
+    }
+    function jcMerchantApproved(uid) {
+      return exists(/databases/$(database)/documents/constructionMerchants/$(uid))
+        && get(/databases/$(database)/documents/constructionMerchants/$(uid)).data.status == "approved";
+    }
+    function jcValidMerchant(d, uid) {
+      return d.keys().hasOnly(["uid","businessName","kind","city","area","address","status","createdAt"])
+        && d.keys().hasAll(["uid","businessName","kind","city","area","address","status","createdAt"])
+        && d.uid == uid && jcText(d.businessName, 120)
+        && d.kind in ["Shop","Showroom","Distributor","Manufacturer"]
+        && jcText(d.city, 80) && jcText(d.area, 80) && jcText(d.address, 300)
+        && d.status in ["pending","approved"] && d.createdAt is timestamp;
+    }
+    function jcValidProduct(d) {
+      return d.keys().hasOnly(["merchantUid","merchantName","city","area","title","category","price","unit",
+                              "description","image","stock","status","createdAt","updatedAt"])
+        && d.keys().hasAll(["merchantUid","merchantName","city","area","title","category","price","unit",
+                            "description","image","stock","status","createdAt","updatedAt"])
+        && jcText(d.merchantUid, 128) && jcText(d.merchantName, 120)
+        && jcText(d.city, 80) && jcText(d.area, 80) && jcText(d.title, 140)
+        && d.category in ["Cement & concrete","Steel & TMT","Bricks & blocks","Tiles & stone","Plumbing",
+                          "Electrical","Paint & chemicals","Tools & hardware","Doors & windows","Other"]
+        && d.price is number && d.price > 0 && d.price <= 100000000
+        && jcText(d.unit, 35) && jcText(d.description, 600)
+        && d.stock is number && d.stock >= 0 && d.stock <= 100000000
+        && d.image is string && d.image.size() <= 180000
+        && (d.image == "" || d.image.matches("^data:image/jpeg;base64,[A-Za-z0-9+/=]+$"))
+        && d.status in ["pending","published"] && d.createdAt is timestamp && d.updatedAt is timestamp;
+    }
+    function jcProductMatchesMerchant(d) {
+      let m = get(/databases/$(database)/documents/constructionMerchants/$(d.merchantUid)).data;
+      return m.status == "approved" && m.businessName == d.merchantName && m.city == d.city && m.area == d.area;
+    }
+    match /constructionMerchants/{uid} {
+      allow read: if isAdmin() || (jcVerified() && request.auth.uid == uid);
+      allow create: if jcVerified() && request.auth.uid == uid && jcValidMerchant(request.resource.data, uid)
+        && request.resource.data.status == "pending" && request.resource.data.createdAt == request.time;
+      allow update: if isAdmin() && resource.data.status == "pending"
+        && request.resource.data.status == "approved"
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status"]);
+    }
+    match /constructionProducts/{id} {
+      allow read: if resource.data.status == "published" || isAdmin()
+        || (jcVerified() && resource.data.merchantUid == request.auth.uid);
+      allow create: if jcVerified() && jcValidProduct(request.resource.data)
+        && request.resource.data.merchantUid == request.auth.uid
+        && request.resource.data.status == "pending" && jcProductMatchesMerchant(request.resource.data)
+        && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
+      allow update: if isAdmin() && jcValidProduct(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status","updatedAt"])
+        && request.resource.data.updatedAt == request.time
+        && (request.resource.data.status == "pending" || jcProductMatchesMerchant(request.resource.data));
+      allow update: if jcVerified() && resource.data.merchantUid == request.auth.uid
+        && jcValidProduct(request.resource.data) && jcProductMatchesMerchant(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["price","stock","updatedAt"])
+        && request.resource.data.updatedAt == request.time;
+    }
+    function jcValidEnquiry(d) {
+      return d.keys().hasOnly(["buyerUid","merchantUid","productId","productTitle","quantity","message","response","createdAt","updatedAt"])
+        && d.keys().hasAll(["buyerUid","merchantUid","productId","productTitle","quantity","message","response","createdAt","updatedAt"])
+        && jcText(d.buyerUid,128) && jcText(d.merchantUid,128) && jcText(d.productId,128)
+        && jcText(d.productTitle,140) && d.quantity is number && d.quantity > 0 && d.quantity <= 1000000
+        && jcText(d.message,600) && d.response is string && d.response.size() <= 600
+        && d.createdAt is timestamp && d.updatedAt is timestamp;
+    }
+    function jcEnquiryProduct(d) {
+      let p = get(/databases/$(database)/documents/constructionProducts/$(d.productId)).data;
+      return p.status == "published" && p.merchantUid == d.merchantUid && p.title == d.productTitle
+        && d.quantity <= p.stock;
+    }
+    match /constructionEnquiries/{id} {
+      allow read: if isAdmin() || (jcVerified() && (resource.data.buyerUid == request.auth.uid || resource.data.merchantUid == request.auth.uid));
+      allow create: if jcVerified() && jcValidEnquiry(request.resource.data)
+        && request.resource.data.buyerUid == request.auth.uid
+        && request.resource.data.response == "" && jcEnquiryProduct(request.resource.data)
+        && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
+      allow update: if jcVerified() && resource.data.merchantUid == request.auth.uid
+        && jcValidEnquiry(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["response","updatedAt"])
+        && jcText(request.resource.data.response,600) && request.resource.data.updatedAt == request.time;
+      allow update: if jcVerified() && (resource.data.buyerUid == request.auth.uid || resource.data.merchantUid == request.auth.uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["updatedAt"])
+        && request.resource.data.updatedAt == request.time;
+      match /messages/{messageId} {
+        function jcParticipant() {
+          let e=get(/databases/$(database)/documents/constructionEnquiries/$(id)).data;
+          return jcVerified() && (e.buyerUid == request.auth.uid || e.merchantUid == request.auth.uid);
+        }
+        allow read: if isAdmin() || jcParticipant();
+        allow create: if jcParticipant()
+          && request.resource.data.keys().hasOnly(["senderUid","text","offerPrice","createdAt"])
+          && request.resource.data.keys().hasAll(["senderUid","text","offerPrice","createdAt"])
+          && request.resource.data.senderUid == request.auth.uid && jcText(request.resource.data.text,600)
+          && request.resource.data.offerPrice is number && request.resource.data.offerPrice >= 0
+          && request.resource.data.offerPrice <= 100000000 && request.resource.data.createdAt == request.time;
+      }
+    }
+
+    // Private site accounts. Only the verified account owner can access these records.
+    function khOwner(uid) {
+      return request.auth != null && request.auth.uid == uid && request.auth.token.email_verified == true;
+    }
+    function khString(v, max) { return v is string && v.size() <= max; }
+    function khMoney(v) { return v is int && v >= 0 && v <= 9999999999999; }
+    function khSite(d) {
+      return d.keys().hasOnly(["name","budget","createdAt"]) && d.keys().hasAll(["name","budget","createdAt"])
+        && khString(d.name,100) && d.name.size() > 0 && khMoney(d.budget) && d.createdAt is timestamp;
+    }
+    function khEntry(d) {
+      return d.keys().hasOnly(["category","description","supplier","amount","paid","method","occurredAt","createdAt","voided","voidReason","lastPaymentId"])
+        && d.keys().hasAll(["category","description","supplier","amount","paid","method","occurredAt","createdAt","voided","voidReason","lastPaymentId"])
+        && d.category in ["Steel & iron","Cement","Bricks & blocks","Sand & aggregate","Labour","Tiles & stone","Plumbing","Electrical","Transport","Equipment","Other"]
+        && khString(d.description,200) && d.description.size() > 0 && khString(d.supplier,120)
+        && khMoney(d.amount) && d.amount > 0 && khMoney(d.paid) && d.paid <= d.amount
+        && ((d.method == "Unpaid" && (d.paid == 0 || d.lastPaymentId.size() > 0))
+          || (d.paid > 0 && d.method in ["Cash","Online","Cheque"]))
+        && d.occurredAt is timestamp && d.createdAt is timestamp && d.voided is bool
+        && khString(d.voidReason,200) && khString(d.lastPaymentId,40);
+    }
+    function khPayment(d) {
+      return d.keys().hasOnly(["entryId","amount","method","occurredAt","createdAt"])
+        && d.keys().hasAll(["entryId","amount","method","occurredAt","createdAt"])
+        && khString(d.entryId,40) && d.entryId.matches("^[A-Za-z0-9]{20}$") && khMoney(d.amount) && d.amount > 0
+        && d.method in ["Cash","Online","Cheque"] && d.occurredAt is timestamp && d.createdAt == request.time;
+    }
+    match /constructionKhatas/{uid}/sites/{siteId} {
+      allow read: if khOwner(uid);
+      allow create: if khOwner(uid) && khSite(request.resource.data) && request.resource.data.createdAt == request.time;
+      allow update: if khOwner(uid) && khSite(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["name","budget"]);
+      match /entries/{entryId} {
+        allow read: if khOwner(uid);
+        allow create: if khOwner(uid) && exists(/databases/$(database)/documents/constructionKhatas/$(uid)/sites/$(siteId)) && khEntry(request.resource.data)
+          && request.resource.data.createdAt == request.time && request.resource.data.voided == false
+          && request.resource.data.voidReason == "" && request.resource.data.lastPaymentId == "";
+        function khNewPayment() {
+          let id = request.resource.data.lastPaymentId;
+          let path = /databases/$(database)/documents/constructionKhatas/$(uid)/sites/$(siteId)/payments/$(id);
+          let p = getAfter(path).data;
+          return id.matches("^[A-Za-z0-9]{20}$") && !exists(path)
+            && p.entryId == entryId && p.amount > 0
+            && request.resource.data.paid == resource.data.paid + p.amount
+            && request.resource.data.paid <= resource.data.amount;
+        }
+        allow update: if khOwner(uid) && !resource.data.voided && khEntry(request.resource.data)
+          && ((request.resource.data.diff(resource.data).affectedKeys().hasOnly(["paid","lastPaymentId"])
+              && khNewPayment())
+            || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(["voided","voidReason"])
+              && request.resource.data.voided == true && request.resource.data.voidReason.size() > 0));
+      }
+      match /payments/{paymentId} {
+        allow read: if khOwner(uid);
+        function khLinkedPayment() {
+          let id = request.resource.data.entryId;
+          let path = /databases/$(database)/documents/constructionKhatas/$(uid)/sites/$(siteId)/entries/$(id);
+          let before = get(path).data;
+          let after = getAfter(path).data;
+          return !before.voided && after.lastPaymentId == paymentId
+            && after.paid == before.paid + request.resource.data.amount && after.paid <= before.amount;
+        }
+        allow create: if khOwner(uid) && paymentId.matches("^[A-Za-z0-9]{20}$")
+          && khPayment(request.resource.data) && khLinkedPayment();
+      }
+    }
+
 // DENY EVERYTHING ELSE
     match /{document=**} {
       allow read, write: if false;

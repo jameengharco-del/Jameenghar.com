@@ -121,3 +121,12 @@ jobs:
           node --check owner-record-browser.js
           node --check owner-control-center.js
           node --test scripts/test-owner-record-browser.mjs
+
+      - name: Validate Construction marketplace and Khata Book
+        run: |
+          node --check construction.js
+          node --check construction-promo.js
+          node --check construction-khata.js
+          node --check khata-firebase.js
+          node --test scripts/test-construction-integration.mjs scripts/test-khata.mjs
+          firebase emulators:exec --only firestore --project demo-jameenghar "node --test scripts/test-construction-rules-emulator.mjs"
