@@ -76,3 +76,11 @@ jobs:
           node --check admin-workspace.js
           node --test scripts/test-contact-guard.mjs
           firebase emulators:exec --only firestore --project demo-jameenghar "node scripts/test-market-chat-rules.mjs"
+
+
+      - name: Test owner activity privacy and access
+        run: |
+          node --check owner-activity-log.js
+          node --check owner-activity-panel.js
+          node --test scripts/test-owner-activity-types.mjs
+          firebase emulators:exec --only firestore --project demo-jameenghar "node scripts/test-owner-activity-rules.mjs"
