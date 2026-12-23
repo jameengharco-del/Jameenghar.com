@@ -34,10 +34,10 @@ export function mountOwnerControlCenter(root,db,kind,go){
  for(const [label,collectionName,condition,dest] of sources){
   const card=el("article",undefined,"oc-card"),number=el("button","…","oc-number report-number"),heading=el("h3",label),note=el("p","Loading records…");
   number.disabled=true;card.append(heading,number,note,["review"].includes(dest)?link("Open review queue","/smart-matching.html#owner-review"):
-   dest==="publishing"&&kind==="publishing"?link("Open delivery workspace","/smart-matching.html#owner-publishing"):action("Open "+label,()=>go(dest)));
+   dest==="publishing"&&kind==="publishing"?link("Open delivery workspace","/smart-matching.html#owner-publishing"):action("View "+label+" records",()=>number.onclick?.()));
   grid.append(card);
   const base=collection(db,collectionName),q=condition?query(base,where(...condition),limit(50)):query(base,limit(50));
-  stops.push(onSnapshot(q,snap=>{number.textContent=snap.size===50?"50+":String(snap.size);note.textContent="Records currently loaded";number.type="button";number.disabled=false;number.setAttribute("aria-label","Open "+label);number.onclick=()=>openCountList({title:label+" · loaded records",records:snap.docs,label:s=>s.data().title||s.data().sellerName||s.data().creatorName||label,detail:s=>s.data().status||"Saved record"});},
+  stops.push(onSnapshot(q,snap=>{number.textContent=snap.size===50?"50+":String(snap.size);note.textContent="Records currently loaded";number.type="button";number.disabled=false;number.setAttribute("aria-label","View "+label+" records · "+(snap.size===50?"50+":snap.size));number.onclick=()=>openCountList({title:label+" · loaded records",records:snap.docs,label:s=>s.data().title||s.data().sellerName||s.data().creatorName||label,detail:s=>s.data().status||"Saved record"});},
    ()=>{number.disabled=true;number.textContent="—";note.textContent="Could not load. Reopen this tab to retry.";failed++;status.textContent="Some workspace counts are unavailable.";}));
  }
  if(kind==="overview"){
