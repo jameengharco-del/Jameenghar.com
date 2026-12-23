@@ -1,3 +1,4 @@
+import {recordOwnerActivity} from "./owner-activity-log.js?v=1";
 import {parseGoogleMapsPin} from "./property-location.js?v=2";
 import {doc,getDoc,setDoc,deleteDoc,onSnapshot,serverTimestamp,collection,query,orderBy,limit} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
 
@@ -18,6 +19,7 @@ export function startSellerListingDraft(db,user,form){
   queue=queue.catch(()=>{}).then(async()=>{
    if(stopped||paused)return;
    await setDoc(ref,{...data,status:"draft",updatedAt:serverTimestamp(),...(!exists?{remindersEnabled:true,createdAt:serverTimestamp()}:{})},{merge:true});
+   if(!exists)recordOwnerActivity(db,user,"seller","draft_saved");
    exists=true;tell("Private draft saved for you and the JameenGhar Owner.");
   }).catch(()=>tell("Draft could not be saved. Please retry."));
  }
@@ -47,6 +49,7 @@ export function startSellerListingDraft(db,user,form){
   stop(){stopped=true;clearTimeout(timer);form.removeEventListener("input",change);form.removeEventListener("change",change);stopNotice();}
  };
 }
+
 
 
 
