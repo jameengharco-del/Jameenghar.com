@@ -1,4 +1,5 @@
 import {collection,doc,getDoc,getDocs,query,where,orderBy,limit,startAfter,onSnapshot} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
+import {countButton} from "./count-navigation.js?v=1";
 import {SOURCES,CATEGORY,millis,formatTime,safeText,todayIST,normalizeActivity,filterActivity,csvForActivity} from "./owner-activity-data.js?v=2";
 
 const PAGE=25,DISPLAY=50;
@@ -14,7 +15,7 @@ export function watchOwnerActivity(db,onChange){
  return {stop,seen(){last=Date.now();try{localStorage.setItem("jgh-owner-activity-seen",String(last));}catch{}onChange(false);}};
 }
 export function mountOwnerActivity(root,db){
- style();let alive=true,generation=0,stops=[],live=new Map(),older=new Map(),cursors=new Map(),more=new Map(),errors=new Set(),names=new Map(),privateCache=new Map(),resolving=new Set(),nameQueue=[],workers=0,display=DISPLAY,actorFilter="",timer,dialog;
+ style();let alive=true,generation=0,stops=[],live=new Map(),older=new Map(),cursors=new Map(),more=new Map(),errors=new Set(),names=new Map(),privateCache=new Map(),resolving=new Set(),nameQueue=[],workers=0,display=DISPLAY,actorFilter="",quickScope="all",timer,dialog;
  root.replaceChildren();root.classList.add("owner-activity");
  const heading=el("div",undefined,"oa-heading"),headingText=el("div"),title=el("h2","Buyer & Seller Activity"),intro=el("p","Recorded actions and current business records. Private message text, contact details and exact pins are excluded.");
  headingText.append(title,intro);heading.append(headingText);
@@ -25,7 +26,7 @@ export function mountOwnerActivity(root,db){
  search.type="search";search.placeholder="Search loaded activity";search.setAttribute("aria-label","Search loaded activity");
  for(const [input,label] of [[from,"From date"],[to,"To date"]]){input.type="date";input.setAttribute("aria-label",label);}
  dates.append(from,to);dates.hidden=true;status.setAttribute("role","status");
- const reset=btn("Clear filters",()=>{search.value="";side.value=category.value=statusFilter.value=period.value="all";from.value=to.value="";actorFilter="";changed();}),
+ const reset=btn("Clear filters",()=>{search.value="";side.value=category.value=statusFilter.value=period.value="all";from.value=to.value="";actorFilter="";quickScope="all";changed();}),
   refresh=btn("Refresh",()=>restart()),exportButton=btn("Export filtered CSV",()=>exportRows());
  heading.append(refresh,exportButton);controls.append(search,side,category,statusFilter,period,dates,reset);
  const showMore=btn("Show more results",()=>{display+=DISPLAY;render();}),loadOlder=btn("Load older records",load);
@@ -37,7 +38,9 @@ export function mountOwnerActivity(root,db){
   const days=period.value==="today"?0:Number(period.value)-1;
   const d=new Date(Date.parse(today+"T00:00:00+05:30")-days*86400000);return [todayIST(d.getTime()),today];
  }
- function filtered(){const [low,high]=range();return filterActivity(allRows(),{side:side.value,category:category.value,status:statusFilter.value,from:low,to:high,search:search.value,actor:actorFilter},names);}
+ function filtered(){const [low,high]=range();return filterActivity(allRows().filter(scopeMatch),{side:side.value,category:category.value,status:statusFilter.value,from:low,to:high,search:search.value,actor:actorFilter},names);}
+ function scopeMatch(r){return quickScope==="recent"?millis(r.time)>Date.now()-86400000:quickScope==="pending"?r.category==="Listings"&&/pending/i.test(r.status):quickScope==="conversations"?r.category==="Conversations":true;}
+ function quick(scope){search.value="";side.value=category.value=statusFilter.value=period.value="all";from.value=to.value="";actorFilter="";quickScope=scope;changed();}
  function changed(){display=DISPLAY;dates.hidden=period.value!=="custom";render();}
  function schedule(){if(alive){clearTimeout(timer);timer=setTimeout(render,80);}}
  function nameOf(r){return safeText(r.name||names.get(r.actor)||(r.actor?"Account · "+r.actor.slice(0,8):"Account unavailable"));}
@@ -79,11 +82,12 @@ export function mountOwnerActivity(root,db){
   if(!alive)return;
   const all=allRows(),rows=filtered(),now=Date.now(),recent=all.filter(r=>millis(r.time)>now-86400000).length;
   stats.replaceChildren();for(const [label,n] of [["Loaded records",all.length],["Last 24h · loaded",recent],["Pending listings",all.filter(r=>r.category==="Listings"&&/pending/i.test(r.status)).length],["Conversations",all.filter(r=>r.category==="Conversations").length]]){
-   const box=el("div",undefined,"oa-stat");box.append(el("strong",String(n)),el("span",label));stats.append(box);
+   const box=el("div",undefined,"oa-stat");const scope={"Loaded records":"all","Last 24h · loaded":"recent","Pending listings":"pending","Conversations":"conversations"}[label];box.append(countButton(n,label,()=>quick(scope)),el("span",label));stats.append(box);
   }
   const selected=statusFilter.value,options=[...new Set(all.map(r=>r.status).filter(Boolean))].sort();
   const signature=options.join("|");if(statusFilter.dataset.options!==signature){statusFilter.replaceChildren();for(const [v,t] of [["all","All statuses"],...options.map(x=>[x,x])]){const o=el("option",t);o.value=v;statusFilter.append(o);}statusFilter.value=options.includes(selected)?selected:"all";statusFilter.dataset.options=signature;}
-  const visible=filtered();account.replaceChildren();account.hidden=!actorFilter;
+  const visible=filtered();account.replaceChildren();account.hidden=!actorFilter&&quickScope==="all";
+  if(quickScope!=="all")account.append(el("span","Showing "+quickScope),btn("Clear quick filter",()=>quick("all")));
   if(actorFilter)account.append(el("span","Account filter active"),btn("Remove account filter",()=>{actorFilter="";changed();}));
   status.textContent=(errors.size?"Some sources could not load. Use Refresh to retry. ":"")+"Showing "+Math.min(display,visible.length)+" of "+visible.length+" matching loaded records · IST. Older records may need loading.";
   list.replaceChildren();if(!visible.length)list.append(el("p","No matching activity in loaded records."));

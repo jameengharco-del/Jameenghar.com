@@ -1,5 +1,5 @@
 import {collection,query,where,orderBy,limit,onSnapshot} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
-import {safeText,formatTime} from "./owner-activity-data.js?v=2";
+import {openCountList} from "./count-navigation.js?v=1";
 function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
 function action(label,fn){const b=el("button",label,"oc-action");b.type="button";b.onclick=fn;return b;}
 function link(label,href){const a=el("a",label,"oc-action");a.href=href;return a;}
@@ -32,13 +32,13 @@ export function mountOwnerControlCenter(root,db,kind,go){
  ]:kind==="publishing"?[["Delivery records","socialPublishing",null,"publishing"]]:[];
  let failed=0;
  for(const [label,collectionName,condition,dest] of sources){
-  const card=el("article",undefined,"oc-card"),number=el("strong","…","oc-number"),heading=el("h3",label),note=el("p","Loading records…");
-  card.append(heading,number,note,["review"].includes(dest)?link("Open review queue","/smart-matching.html#owner-review"):
+  const card=el("article",undefined,"oc-card"),number=el("button","…","oc-number report-number"),heading=el("h3",label),note=el("p","Loading records…");
+  number.disabled=true;card.append(heading,number,note,["review"].includes(dest)?link("Open review queue","/smart-matching.html#owner-review"):
    dest==="publishing"&&kind==="publishing"?link("Open delivery workspace","/smart-matching.html#owner-publishing"):action("Open "+label,()=>go(dest)));
   grid.append(card);
   const base=collection(db,collectionName),q=condition?query(base,where(...condition),limit(50)):query(base,limit(50));
-  stops.push(onSnapshot(q,snap=>{number.textContent=snap.size===50?"50+":String(snap.size);note.textContent="Records currently loaded";},
-   ()=>{number.textContent="—";note.textContent="Could not load. Reopen this tab to retry.";failed++;status.textContent="Some workspace counts are unavailable.";}));
+  stops.push(onSnapshot(q,snap=>{number.textContent=snap.size===50?"50+":String(snap.size);note.textContent="Records currently loaded";number.type="button";number.disabled=false;number.setAttribute("aria-label","Open "+label);number.onclick=()=>openCountList({title:label+" · loaded records",records:snap.docs,label:s=>s.data().title||s.data().sellerName||s.data().creatorName||label,detail:s=>s.data().status||"Saved record"});},
+   ()=>{number.disabled=true;number.textContent="—";note.textContent="Could not load. Reopen this tab to retry.";failed++;status.textContent="Some workspace counts are unavailable.";}));
  }
  if(kind==="overview"){
   const nav=el("div",undefined,"oc-shortcuts");root.append(el("h3","Workspaces"),nav);

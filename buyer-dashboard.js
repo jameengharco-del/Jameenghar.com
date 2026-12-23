@@ -1,4 +1,4 @@
-import {mountBuyerWorkspace} from "./buyer-workspace.js?v=owner-review-2";
+import {mountBuyerWorkspace} from "./buyer-workspace.js?v=count-nav-1";
 import {rememberDashboard,chooseDashboard,dashboardPath,mayAutoOpen} from "./dashboard-return.js?v=1";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
 import {getAuth, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, reload} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";

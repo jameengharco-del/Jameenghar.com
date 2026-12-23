@@ -20,7 +20,7 @@ test("Owner panel loads, filters, opens details, refreshes and stops subscriptio
  const fixture={marketDemands:[{id:"abcdefghijklmnopqrst",data:()=>({creatorUid:"buyer-1",creatorName:"Asha",source:"visitor",status:"open",purpose:"Buy",createdAt:stamp})}],
  ownerActivity:[{id:"event",data:()=>({actorUid:"seller-1",side:"seller",action:"send_message",targetId:"abcdefghijklmnopqrst",createdAt:stamp})}]};
  const subscriptions=[],storage=new Map(),document={head:new Element("head"),createElement:t=>new Element(t),createTextNode:t=>({textContent:t}),querySelector:()=>null};
- const ctx={...data,document,localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},setTimeout,clearTimeout,Date,Blob,URL,
+ const ctx={...data,countButton:(n,label,fn)=>{const b=new Element("button");b.textContent=String(n);b.onclick=fn;return b;},document,localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},setTimeout,clearTimeout,Date,Blob,URL,
   collection:(_db,name)=>({name}),doc:()=>({}),query:(c)=>c,orderBy:()=>{},limit:()=>{},startAfter:()=>{},
   onSnapshot:(q,cb)=>{const x={stopped:false};subscriptions.push(x);queueMicrotask(()=>cb({docs:fixture[q.name]||[],size:(fixture[q.name]||[]).length}));return ()=>x.stopped=true;},
   getDoc:async()=>({exists:()=>false}),getDocs:async()=>({docs:[]})};

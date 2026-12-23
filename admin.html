@@ -559,8 +559,9 @@ header{justify-content:center;text-align:center}
 
 <script type="module">
 
+import {openCountList,countButton} from "./count-navigation.js?v=1";
 import {createReportIndex,openReportDrilldown,REPORT_METRICS} from "./report-drilldown.js?v=1";
-import {mountAdminWorkspace,stopAdminOperations} from "./admin-workspace.js?v=owner-control-4";
+import {mountAdminWorkspace,stopAdminOperations} from "./admin-workspace.js?v=count-nav-1";
 import {syncSellerDemandCards} from "./seller-demand-sync.js";
 import {mountDashboardLoginControls} from "./dashboard-login-controls.js?v=seller-1";
 
@@ -1177,11 +1178,15 @@ root.appendChild(box);
 
 }
 
+function showLeadCount(title,leads){
+ openCountList({title,records:leads,label:l=>l.customerName||"Customer",detail:l=>[l.assignedAgentName,l.propertyLocation,l.status].filter(Boolean).join(" · "),onOpen:l=>openLeadFromReport(l.id)});
+}
+function setLeadCount(id,value,title,leads){$(id).replaceChildren(countButton(value,title,()=>showLeadCount(title,leads)));}
 function renderOwnerToday(){
 
 const due=allLeads.filter(dueToday);
 
-$("ownerDueCount").textContent=due.length;
+setLeadCount("ownerDueCount",due.length,"Due follow-ups",due);
 
 const counts=$("ownerConsultantCounts");
 counts.innerHTML="";
@@ -1203,8 +1208,7 @@ const div=document.createElement("div");
 div.className="consultant-count";
 
 const n=document.createElement("strong");
-n.textContent=count;
-
+n.append(countButton(count,name+" · pending follow-ups",()=>showLeadCount(name+" · pending follow-ups",due.filter(l=>(l.assignedAgentName||"Unassigned")===name))));
 const label=document.createElement("span");
 label.textContent=name+" — pending";
 
@@ -1613,9 +1617,9 @@ const sellers=allLeads.filter(
 lead=>String(lead.enquiryType||"").toLowerCase()==="seller"
 ).length;
 
-$("totalLeads").textContent=allLeads.length;
-$("buyerLeads").textContent=buyers;
-$("sellerLeads").textContent=sellers;
+setLeadCount("totalLeads",allLeads.length,"All leads",allLeads);
+setLeadCount("buyerLeads",buyers,"Buyer enquiries",allLeads.filter(l=>String(l.enquiryType||"").toLowerCase()==="buyer"));
+setLeadCount("sellerLeads",sellers,"Seller enquiries",allLeads.filter(l=>String(l.enquiryType||"").toLowerCase()==="seller"));
 
 renderLeads();
 renderOwnerToday();
