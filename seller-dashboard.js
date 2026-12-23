@@ -1,5 +1,6 @@
+import {recordOwnerActivity} from "./owner-activity-log.js?v=1";
 import {mountChatAlerts} from "./chat-alerts.js?v=sound-1";
-import {openConversation,mountMarketChat} from "./market-chat.js?v=sound-1";
+import {openConversation,mountMarketChat} from "./market-chat.js?v=owner-activity-1";
 import {sellerDemandCard} from "./seller-demand-card-data.js";
 import {dimensionText} from "./property-dimensions.js?v=1";
 import {mountSellerAlertPreferences} from "./seller-alert-preferences.js?v=2";
@@ -48,6 +49,7 @@ export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProf
  const savedKey="jgh-seller-saved-leads:"+user.uid;
  let savedLeads=new Set();try{savedLeads=new Set(JSON.parse(localStorage.getItem(savedKey)||"[]").filter(x=>typeof x==="string"));}catch{}
  function toggleSavedLead(id){
+  const removing=savedLeads.has(id);recordOwnerActivity(db,user,"seller",removing?"remove_saved_lead":"save_lead",id);
   if(savedLeads.has(id))savedLeads.delete(id);else savedLeads.add(id);
   try{localStorage.setItem(savedKey,JSON.stringify([...savedLeads]));}catch{}
   if(state.view==="savedLeads"||state.view==="leads")render();
@@ -77,10 +79,11 @@ export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProf
  $("backToSeller").hidden=false;$("backToSeller").textContent="Back to My Working Planet";$("backToSeller").onclick=()=>go("workspace");
  function clearMap(){if(map){map.destroy();map=null;}}
  function go(view){
-  if(view==="buyerForm"){location.assign("/?startBuyer=1");return;}
+  if(view==="buyerForm"){recordOwnerActivity(db,user,"seller","open_section","buyerForm");location.assign("/?startBuyer=1");return;}
   if(!titles[view])view="leads";
   stopChat?.();stopChat=null;
   if(view!==state.view&&["leads","savedLeads"].includes(view)){state.filter="";state.purpose="All";state.type="All";}
+  if(state.view!==view)recordOwnerActivity(db,user,"seller","open_section",view);
   state.view=view;formOpen=view==="post";menu(false);clearMap();
   postButton.hidden=view==="leads";
   for(const b of nav.querySelectorAll("[data-view]")){if(b.dataset.view===view)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");}
@@ -169,7 +172,7 @@ export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProf
   for(const [v,label] of [["recent","Last 24 hours"],["all","All active leads"]]){const o=node("option","",label);o.value=v;period.append(o);}period.value=state.period;
   filters.append(period,search,purpose,type);if(savedOnly)period.hidden=true;left.append(filters);
   const list=node("div","lead-list"),paging=node("div","card-actions");left.append(list,paging);layout.append(left,right);root.append(layout);
-  function select(d){state.selected=d.id;for(const c of list.children)c.classList.toggle("selected",c.dataset.id===d.id);drawMap(right,d);}
+  function select(d){recordOwnerActivity(db,user,"seller","view_lead",d.id);state.selected=d.id;for(const c of list.children)c.classList.toggle("selected",c.dataset.id===d.id);drawMap(right,d);}
   let savedRecords=[],savedLoading=savedOnly;
   function fill(){
    list.replaceChildren();paging.replaceChildren();const q=state.filter.toLowerCase().trim();
@@ -184,7 +187,7 @@ export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProf
     const card=node("article","lead-card"+(d.id===chosen.id?" selected":""));card.dataset.id=d.id;
     const ic=node("div","tile-icon");ic.innerHTML=icon("pin");const body=node("div");
     body.append(node("h3","",d.purpose+" · "+d.propertyType),node("p","",d.size+" "+d.sizeUnit+" · "+money(d.budget)),node("p","",d.locationLabel));
-    const badges=node("div","card-actions");badges.append(badge("Email verified"),button(savedLeads.has(d.id)?"Remove from saved":"Save lead",()=>toggleSavedLead(d.id)),button("View map",()=>select(d)),button("Check matches",()=>{state.matchLead=d.id;go("matches");}),button("Message buyer",async()=>{
+    const badges=node("div","card-actions");badges.append(badge("Email verified"),button(savedLeads.has(d.id)?"Remove from saved":"Save lead",()=>toggleSavedLead(d.id)),button("View map",()=>select(d)),button("Check matches",()=>{recordOwnerActivity(db,user,"seller","check_match",d.id);state.matchLead=d.id;go("matches");}),button("Message buyer",async()=>{
      const b=card.querySelector("[data-chat-start]");if(b)b.disabled=true;
      try{chatId=await openConversation(db,user,d);go("chat");}catch{alert("Could not open the conversation. Please retry.");}finally{if(b)b.disabled=false;}
     }));
@@ -276,6 +279,7 @@ export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProf
   f.onsubmit=async e=>{e.preventDefault();save.disabled=true;try{
    const ref=doc(collection(db,"sellerWorkspaces",user.uid,"items"));
    await setDoc(ref,{kind,propertyId:select.value,note:note.value.trim(),scheduledFor:date?date.value:"",status:visit?"scheduled":"new",createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+   recordOwnerActivity(db,user,"seller",visit?"create_visit":"create_enquiry",ref.id);
    note.value="";if(date)date.value="";formOpen=false;render();
   }catch{alert("Could not save. Please try again.");}finally{save.disabled=false;}};
   f.oninput=()=>{formOpen=true;};
@@ -285,16 +289,16 @@ export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProf
   for(const x of items){
    const card=node("article","task-card");card.append(badge(x.status),node("h3","",state.properties.find(p=>p.id===x.propertyId)?.title||"Property"),node("p","",visit?x.scheduledFor:dateText(x.createdAt)));
    if(x.note)card.append(node("p","",x.note));const a=node("div","card-actions");
-   if(!["completed","cancelled"].includes(x.status))a.append(button("Mark complete",async()=>{try{await updateDoc(doc(db,"sellerWorkspaces",user.uid,"items",x.id),{status:"completed",updatedAt:serverTimestamp()});}catch{alert("Update failed.");}}));
+   if(!["completed","cancelled"].includes(x.status))a.append(button("Mark complete",async()=>{try{await updateDoc(doc(db,"sellerWorkspaces",user.uid,"items",x.id),{status:"completed",updatedAt:serverTimestamp()});recordOwnerActivity(db,user,"seller",visit?"complete_visit":"complete_enquiry",x.id);}catch{alert("Update failed.");}}));
    const editor=node("form","inline-form followup-editor");editor.hidden=true;
    const label=node("label","","Private note"),edit=node("textarea");edit.maxLength=500;edit.value=x.note||"";label.append(edit);editor.append(label);
    let when=null;if(visit){const l=node("label","","Visit date and time");when=node("input");when.type="datetime-local";when.required=true;when.value=x.scheduledFor||"";l.append(when);editor.append(l);}
    const saveEdit=node("button","","Save changes"),cancelEdit=button("Cancel",()=>{editor.hidden=true;});saveEdit.type="submit";editor.append(saveEdit,cancelEdit);
    editor.onsubmit=async e=>{e.preventDefault();saveEdit.disabled=true;try{
-    await updateDoc(doc(db,"sellerWorkspaces",user.uid,"items",x.id),{note:edit.value.trim(),scheduledFor:when?when.value:"",updatedAt:serverTimestamp()});editor.hidden=true;
+    await updateDoc(doc(db,"sellerWorkspaces",user.uid,"items",x.id),{note:edit.value.trim(),scheduledFor:when?when.value:"",updatedAt:serverTimestamp()});recordOwnerActivity(db,user,"seller",visit?"update_visit":"update_enquiry",x.id);editor.hidden=true;
    }catch{alert("Could not update this entry.");}finally{saveEdit.disabled=false;}};
    a.append(button("Edit details",()=>{editor.hidden=!editor.hidden;if(!editor.hidden)edit.focus();}));
-   a.append(button("Remove",async()=>{if(!confirm("Remove this private entry?"))return;try{await deleteDoc(doc(db,"sellerWorkspaces",user.uid,"items",x.id));}catch{alert("Removal failed.");}},"danger"));card.append(a,editor);list.append(card);
+   a.append(button("Remove",async()=>{if(!confirm("Remove this private entry?"))return;try{await deleteDoc(doc(db,"sellerWorkspaces",user.uid,"items",x.id));recordOwnerActivity(db,user,"seller",visit?"remove_visit":"remove_enquiry",x.id);}catch{alert("Removal failed.");}},"danger"));card.append(a,editor);list.append(card);
   }
  }
  function renderAnalytics(){
@@ -351,9 +355,11 @@ export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProf
   if(["workspace","analytics"].includes(state.view)||(["enquiries","visits"].includes(state.view)&&!formOpen))render();
  },()=>{state.errors.items=true;if(!formOpen&&["enquiries","visits"].includes(state.view))render();});
  const requestedView=new URLSearchParams(location.search).get("view");
+ recordOwnerActivity(db,user,"seller","open_section",["chat","post"].includes(requestedView)?requestedView:"leads");
  go(["chat","post"].includes(requestedView)?requestedView:"leads");if(hasSellerProfile)loadProperties();else state.loading=false;
  return ()=>{alive=false;stopAlerts();stopChat?.();clearMap();stopLeads?.();stopItems?.();document.removeEventListener("keydown",escape);actions.before(chip);actions.remove();};
 }
+
 
 
 
