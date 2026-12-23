@@ -1,0 +1,10 @@
+User-agent: *
+Disallow: /admin.html
+Disallow: /crm.html
+Disallow: /seller-dashboard.html
+Disallow: /seller-onboarding.html
+Disallow: /smart-matching.html
+Disallow: /daybnb-admin.html
+Disallow: /*?buyer=
+Disallow: /*?view=
+Sitemap: https://jameenghar.com/sitemap.xml

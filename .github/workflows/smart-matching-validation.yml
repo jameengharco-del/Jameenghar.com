@@ -106,3 +106,12 @@ jobs:
           node --check seller-dashboard.js
           node --check buyer-workspace.js
           node --test scripts/test-count-navigation.mjs
+
+      - name: Validate launch safety and encrypted backups
+        run: |
+          node --check launch-safety.js
+          node --check listing-report.js
+          node --check owner-launch-readiness.js
+          node --check private-core-backup.js
+          node --check backup-crypto.js
+          node --test scripts/test-launch-safety.mjs

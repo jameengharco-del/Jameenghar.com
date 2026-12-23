@@ -103,6 +103,7 @@ import {mountSellerOwnerOperations} from "./seller-owner-operations.js?v=4";
 import {publicAreaFromExact} from "./property-location.js?v=1";
 import {mountDashboardLoginControls} from "./dashboard-login-controls.js?v=seller-1";
 import {scorePair} from "./smart-match-core.js";
+import {isDemoListing,similarListings} from "./launch-safety.js?v=1";
 import {mountOwnerTabs} from "./owner-smart-tabs.js?v=1";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
 import {sendPasswordResetEmail} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
@@ -704,7 +705,9 @@ async function loadOwnerQueue(){
    if(privateDataSnap.exists()){const mapLink=document.createElement("a");mapLink.href=privateDataSnap.data().mapPin;mapLink.target="_blank";mapLink.rel="noopener";mapLink.textContent="Open exact property pin (Owner only)";mapLink.style.cssText="display:block;margin:8px 0;color:#064d2b;font-weight:bold";card.append(mapLink);}
    const proof=document.createElement("div");proof.className="notice";proof.textContent="Loading private proof document…";
    const actions=document.createElement("div");actions.style.cssText="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px";
-   const approve=document.createElement("button");approve.textContent="Approve & Activate";
+   const approve=document.createElement("button");approve.textContent="Approve & Activate";if(isDemoListing(p)){approve.disabled=true;approve.textContent="Demo · cannot publish";}
+   const matches=similarListings({...p,id:snap.id},props.docs.map(x=>({id:x.id,data:x.data()})));
+   if(matches.length){const warning=document.createElement("p");warning.className="notice";warning.textContent="Possible duplicate: "+matches.length+" similar listing(s). Compare the source records before approval.";card.append(warning);}
    const reject=document.createElement("button");reject.textContent="Reject";reject.style.background="#a12b22";
    const consent=document.createElement("label"),consentCheck=document.createElement("input");
    consentCheck.type="checkbox";consentCheck.style.width="auto";
@@ -1143,6 +1146,7 @@ async function loadSocialDeliveryQueue(){
 }
 $("refreshSocialQueue")?.addEventListener("click",loadSocialDeliveryQueue);
 async function reviewProperty(id,p,nextStatus,proofStatus,approve,reject,autoConsent=false){
+ if(nextStatus==="active"&&isDemoListing(p)){say("Demo listings cannot be published.","error");return;}
  approve.disabled=true;reject.disabled=true;
  try{
   const privateRef=doc(db,"marketplacePrivate",p.proofDocumentId);
@@ -1352,6 +1356,7 @@ $("sellerForm").onsubmit=async e=>{
 </script>
 </body>
 </html>
+
 
 
 

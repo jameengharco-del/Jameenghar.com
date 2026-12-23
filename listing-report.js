@@ -1,0 +1,45 @@
+export function mountListingReports(container,getListings){
+ const dialog=document.createElement("dialog");dialog.className="listing-report-dialog";
+ const form=document.createElement("form"),heading=document.createElement("h2"),intro=document.createElement("p"),
+  label=document.createElement("label"),reason=document.createElement("select"),noteLabel=document.createElement("label"),
+  note=document.createElement("textarea"),actions=document.createElement("div"),send=document.createElement("button"),cancel=document.createElement("button");
+ heading.textContent="Report a listing";intro.textContent="Choose a reason. Your email app will open so you can send the report to JameenGhar support.";
+ label.textContent="Reason";for(const value of ["Incorrect property details","Possible duplicate or fake listing","Privacy or contact information","Other concern"]){
+  const o=document.createElement("option");o.textContent=value;reason.append(o);
+ }label.append(reason);noteLabel.textContent="Additional details (optional)";note.maxLength=500;note.rows=3;note.placeholder="Avoid including private documents or contact details.";noteLabel.append(note);
+ send.type="submit";send.textContent="Open email report";cancel.type="button";cancel.textContent="Cancel";cancel.onclick=()=>dialog.close();
+ actions.append(send,cancel);form.append(heading,intro,label,noteLabel,actions);dialog.append(form);document.body.append(dialog);
+ let selected=null;
+ container.addEventListener("click",e=>{const b=e.target.closest("[data-report-listing]");if(!b)return;
+  selected=getListings().find(p=>p.id===b.dataset.reportListing);if(!selected)return;
+  form.reset();intro.textContent="Reporting: "+selected.title+". Your email app will open for you to send the report to JameenGhar support.";dialog.showModal();
+ });
+ form.onsubmit=e=>{e.preventDefault();if(!selected)return;
+  const body=["Listing: "+selected.title,"Reference: "+selected.id,"Link: "+location.origin+"/?property="+encodeURIComponent(selected.id),"Reason: "+reason.value,"Details: "+note.value.trim()].join("\n");
+  const a=document.createElement("a");a.href="mailto:support@jameenghar.com?subject="+encodeURIComponent("Property listing report")+"&body="+encodeURIComponent(body);a.click();dialog.close();
+ };
+ return ()=>dialog.remove();
+}
+export function publicMediaUrl(value){
+ try{const u=new URL(value);return u.protocol==="https:"&&u.hostname==="ik.imagekit.io"?u.href:"";}catch{return "";}
+}
+export function mountListingDetails(container,getListings){
+ const dialog=document.createElement("dialog");dialog.className="listing-report-dialog";document.body.append(dialog);
+ const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
+ container.addEventListener("click",e=>{
+  const b=e.target.closest("[data-listing-detail]");if(!b)return;
+  const p=getListings().find(x=>x.id===b.dataset.listingDetail);if(!p)return;
+  dialog.replaceChildren(el("h2",p.title),el("p",p.location),el("p",p.purpose+" · "+p.kind+" · ₹"+Number(p.price).toLocaleString("en-IN")),el("p",p.area));
+  if(p.dimensions)dialog.append(el("p","Dimensions · "+p.dimensions));
+  for(const raw of p.photoUrls||[]){const url=publicMediaUrl(raw);if(!url)continue;const img=el("img");img.src=url;img.alt="Property photo";img.loading="lazy";img.className="listing-detail-media";dialog.append(img);}
+  const videoUrl=publicMediaUrl(p.videoUrl);if(videoUrl){const v=el("video");v.src=videoUrl;v.controls=true;v.preload="metadata";v.className="listing-detail-media";dialog.append(v);}
+  dialog.append(el("p","Location shown is approximate."));const close=el("button","Close");close.type="button";close.onclick=()=>dialog.close();dialog.append(close);dialog.showModal();
+ });
+ return ()=>dialog.remove();
+}
+export function decorateListingCards(container,cards){
+ [...container.querySelectorAll(".property")].forEach((card,i)=>{
+  const url=publicMediaUrl(cards[i]?.photoUrls?.[0]),visual=card.querySelector(".prop-visual");if(!url||!visual)return;
+  const img=document.createElement("img");img.src=url;img.alt="Property front view";img.loading="lazy";visual.classList.add("has-listing-photo");visual.prepend(img);
+ });
+}
