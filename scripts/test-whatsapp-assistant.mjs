@@ -38,3 +38,11 @@ test("outbound is off by default; enabled replies deduplicate and respect STOP",
  const p=structuredClone(payload),m=p.entry[0].changes[0].value.messages[0];m.id="stop";m.text.body="STOP";
  await handleMessages(p,env,send);m.id="next";m.text.body="buy";await handleMessages(p,env,send);assert.equal(calls,1);
 });
+import {predictIntent} from "../whatsapp-assistant/intent-model.js";
+test("local intent model recognizes paraphrases and declines unknown input",()=>{
+ assert.equal(predictIntent("where are my saved properties"),"buyer");
+ assert.equal(predictIntent("change property price"),"update");
+ assert.equal(predictIntent("xyz qwerty"),null);
+ assert.equal(classify("buyer dashboard"),"buyer");
+ assert.equal(classify("seller dashboard"),"seller");
+});
