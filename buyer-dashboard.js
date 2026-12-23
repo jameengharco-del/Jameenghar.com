@@ -1,4 +1,4 @@
-import {mountBuyerWorkspace} from "./buyer-workspace.js?v=sound-1";
+import {mountBuyerWorkspace} from "./buyer-workspace.js?v=workspace-1";
 import {rememberDashboard,chooseDashboard,dashboardPath,mayAutoOpen} from "./dashboard-return.js?v=1";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
 import {getAuth, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, reload} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
@@ -60,7 +60,7 @@ export function initBuyerDashboard(config, options) {
       if (!user.emailVerified) { status.textContent = "Verify your email first using the link sent to you."; return; }
       $("buyerLoginPassword").value = "";
       dialog.close();
-      location.assign(new URL("./?buyer=1&planet=1", location.href).href);
+      location.assign(new URL("./?buyer=1", location.href).href);
     } catch { status.textContent = "Could not sign in. Check your email and password."; }
     finally { button.disabled = false; }
   };
@@ -83,8 +83,13 @@ export function initBuyerDashboard(config, options) {
     }
     pointLoad = Promise.all(Array.from({length:Math.min(4,candidates.length)},worker)).then(()=>{
       pointsReady = true;
-      if (planet) renderView(false);
+      renderView(false);
     });
+  }
+  function getOverview(){
+    const listings=getListings();
+    return {failed:listingsFailed(),total:listingsLoaded()?listings.length:null,
+      matches:listingsLoaded()&&pointsReady?listings.filter(p=>matchBuyerListing(demand,p,points.get(p.id))).length:null};
   }
   function renderView(reset = true) {
     if (!buyerMode || !demand) return;
@@ -102,7 +107,8 @@ export function initBuyerDashboard(config, options) {
         " · Budget ₹" + Number(demand.budget).toLocaleString("en-IN") +
         (listingsLoaded() && pointsReady ? " · " + matches.size + " matching properties" : " · Checking nearby properties…")
       : "All published properties · Browse and enquire as a buyer.";
-    if (planet) loadPublicPoints();
+    loadPublicPoints();
+    document.dispatchEvent(new Event("buyer-overview-update"));
   }
   $("buyerAll").onclick = () => { planet = false; renderView(); };
   $("buyerPlanet").onclick = () => { planet = true; renderView(); };
@@ -126,10 +132,10 @@ export function initBuyerDashboard(config, options) {
       bar.hidden = false; intro.hidden = false; nav.hidden = true;
       document.body.classList.remove("buyer-pending"); document.body.classList.add("buyer-active");
       renderView();
-      workspace=mountBuyerWorkspace({user,db,demandIds:rows.map(d=>d.id),demand,showBrowse:()=>$("buyerAll").click(),showPlanet:()=>$("buyerPlanet").click(),
+      workspace=mountBuyerWorkspace({user,db,demandIds:rows.map(d=>d.id),demand,getListings,getOverview,showBrowse:()=>$("buyerAll").click(),showPlanet:()=>$("buyerPlanet").click(),
         showSaved:()=>{$("buyerAll").click();document.dispatchEvent(new CustomEvent("buyer-saved-filter",{detail:true}));},
         signOut:()=>$("buyerSignOut").click(),resetPassword:()=>sendPasswordResetEmail(auth,user.email)});
-      workspace.select(new URLSearchParams(location.search).get("view")==="chat"?"chat":planet?"planet":"browse");
+      workspace.select(new URLSearchParams(location.search).get("view")==="chat"?"chat":planet?"planet":"overview");
       rememberDashboard(user.uid,"buyer");
     } catch (error) {
       if (current !== generation) return;

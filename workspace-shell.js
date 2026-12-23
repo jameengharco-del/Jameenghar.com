@@ -19,6 +19,7 @@ export function createWorkspace({label,items,onSelect}){
  const nav=document.createElement("nav");nav.className="workspace-nav";nav.setAttribute("aria-label",label);
  const buttons=new Map();
  for(const item of items){
+  if(item.group){const group=document.createElement("div");group.className="workspace-nav-group";group.textContent=item.group;nav.append(group);}
   const b=document.createElement(item.href?"a":"button");if(item.href){b.href=item.href;}else{b.type="button";b.onclick=()=>{select(item.id);onSelect(item.id);};}
   b.append(workspaceIcon(item.icon),document.createTextNode(item.label));nav.append(b);if(!item.href)buttons.set(item.id,b);
  }

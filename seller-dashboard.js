@@ -6,6 +6,7 @@ import {mountSellerAlertPreferences} from "./seller-alert-preferences.js?v=2";
 import {collection,doc,getDoc,getDocs,query,where,orderBy,limit,startAfter,onSnapshot,setDoc,updateDoc,deleteDoc,writeBatch,serverTimestamp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
 import {createDemandMap} from "./demand-map.js?v=seven-1";
 import {matchBuyerListing} from "./smart-match-core.js";
+import {filterProperties} from "./dashboard-tools.js?v=1";
 
 const paths={
  file:'<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h6M9 16h6"/>',
@@ -27,10 +28,10 @@ function node(tag,cls,text){const n=document.createElement(tag);if(cls)n.classNa
 function button(label,fn,cls="outline"){const b=node("button",cls,label);b.type="button";b.onclick=fn;return b;}
 function safeImage(url){try{const u=new URL(url);return u.protocol==="https:"&&u.hostname==="ik.imagekit.io"?u.href:"";}catch{return "";}}
 const groups=[
- ["Overview",[["leads","Leads Universe","leads"],["workspace","My Working Planet","planet"]]],
- ["Properties",[["properties","My Properties","home"],["drafts","My Drafts","file"],["post","Post Property","plus"]]],
- ["Activity",[["chat","Conversations","message"],["buyerForm","Share buying requirement","target"],["enquiries","Enquiries","message"],["matches","Smart Matches","target"],["visits","Site Visits","calendar"]]],
- ["Insights",[["analytics","Analytics","chart"],["videos","Social Videos","video"],["settings","Settings","settings"]]]
+ ["Market",[["leads","Leads Universe","leads"],["savedLeads","Saved Leads","file"],["matches","Property Matches","target"]]],
+ ["My business",[["workspace","My Working Planet","planet"],["properties","My Properties","home"],["drafts","My Drafts","file"],["post","Post Property","plus"]]],
+ ["Client activity",[["chat","Conversations","message"],["enquiries","Enquiries","message"],["visits","Site Visits","calendar"],["buyerForm","Share Buying Requirement","target"]]],
+ ["Reports & settings",[["analytics","Business Summary","chart"],["videos","Social Videos","video"],["settings","Settings & Alerts","settings"]]]
 ];
 const titles=Object.fromEntries(groups.flatMap(([,rows])=>rows.map(([id,label])=>[id,label])));
 function money(v){return "₹"+Number(v||0).toLocaleString("en-IN");}
@@ -43,7 +44,14 @@ function propertyListing(p){return {kind:p.propertyType,purpose:p.transactionTyp
 function matchFor(d,p){return p.status==="active"?matchBuyerListing(d,propertyListing(p)):null;}
 export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProfile=true}={}){
  const $=id=>document.getElementById(id), root=$("sellerView"), shell=$("dashboard"), form=$("sellerForm"), mount=$("sellerPostMount");
- const state={view:"leads",leads:[],properties:[],items:[],social:{},selected:null,filter:"",purpose:"All",type:"All",period:"recent",loading:true,errors:{},matchLead:null};
+ const state={view:"leads",leads:[],properties:[],items:[],social:{},selected:null,filter:"",purpose:"All",type:"All",period:"all",loading:true,errors:{},matchLead:null};
+ const savedKey="jgh-seller-saved-leads:"+user.uid;
+ let savedLeads=new Set();try{savedLeads=new Set(JSON.parse(localStorage.getItem(savedKey)||"[]").filter(x=>typeof x==="string"));}catch{}
+ function toggleSavedLead(id){
+  if(savedLeads.has(id))savedLeads.delete(id);else savedLeads.add(id);
+  try{localStorage.setItem(savedKey,JSON.stringify([...savedLeads]));}catch{}
+  if(state.view==="savedLeads"||state.view==="leads")render();
+ }
  let stopChat=null,chatId=new URLSearchParams(location.search).get("conversation");
  let map=null,alive=true,stopLeads=null,stopItems=null,formOpen=false;
  let alertPrefs=null,seenInitialLeads=false;
@@ -58,7 +66,7 @@ export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProf
  const escape=e=>{if(e.key==="Escape")menu(false);};document.addEventListener("keydown",escape);
  for(const [label,rows] of groups){
   const group=node("div","side-group");group.append(node("div","side-group-label",label));
-  for(const [id,name,ic] of rows){const b=button("",()=>go(id),"side-link");b.dataset.view=id;b.innerHTML=icon(ic);b.append(node("span","",name));group.append(b);}
+  for(const [id,name,ic] of rows){const b=button("",()=>{if(id==="matches")state.matchLead=null;go(id);},"side-link");b.dataset.view=id;b.innerHTML=icon(ic);b.append(node("span","",name));group.append(b);}
   nav.append(group);
  }
  const alertButton=button("",()=>go("leads"),"top-alert");alertButton.id="sellerAlerts";alertButton.setAttribute("aria-label","View latest leads");alertButton.innerHTML=icon("bell");
@@ -72,6 +80,7 @@ export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProf
   if(view==="buyerForm"){location.assign("/?startBuyer=1");return;}
   if(!titles[view])view="leads";
   stopChat?.();stopChat=null;
+  if(view!==state.view&&["leads","savedLeads"].includes(view)){state.filter="";state.purpose="All";state.type="All";}
   state.view=view;formOpen=view==="post";menu(false);clearMap();
   postButton.hidden=view==="leads";
   for(const b of nav.querySelectorAll("[data-view]")){if(b.dataset.view===view)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");}
@@ -109,8 +118,8 @@ export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProf
   }catch{if(alive&&generation===leadGeneration)state.errors.more=true;}
   finally{loadingMore=false;if(alive&&state.view==="leads")render();}
  }
- function renderLeads(){
-  head(root,"Market overview","Leads Universe","Active verified buyer and rental requirements, with the time each was received.");
+ function renderLeads(savedOnly=false){
+  head(root,"Market overview",savedOnly?"Saved Leads":"Leads Universe",savedOnly?"Requirements you saved for follow-up on this browser.":"Browse verified buyer requirements, filter the market and start a private conversation.");
   if(!hasSellerProfile){
    const intro=node("section","panel onboarding-panel");
    intro.append(node("h3","","Welcome to your Seller Dashboard"),node("p","muted","Your workspace is ready. Submit your first property to activate access to verified buyer requirements."));
@@ -118,7 +127,19 @@ export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProf
    return;
   }
   root.append(alertDetails);
-  metric(root,[["New in 24h",countNew(),"leads"],["Potential matches",matches().length,"target"],["My properties",state.properties.length,"home"]]);
+  if(!savedOnly){
+   const summary=node("div","seller-quick-summary");
+   for(const [label,value,view,description] of [
+    ["New in 24h",countNew(),"leads","Review recent requirements"],
+    ["Saved leads",savedLeads.size,"savedLeads","Return to your shortlist"],
+    ["Property matches",matches().length,"matches","Compare with your listings"],
+    ["My properties",state.properties.length,"properties","Track listing status"]
+   ]){
+    const b=button("",()=>{if(label==="New in 24h"){state.period="recent";state.filter="";}go(view);},"seller-summary-card");
+    b.append(node("strong","",String(value)),node("span","",label),node("small","",description));summary.append(b);
+   }
+   root.append(summary);
+  }
   const layout=node("div","lead-layout"),left=node("section","panel"),right=node("aside","panel map-panel");
   const title=node("div","section-line");title.append(node("h3","","Latest requirements"));left.append(title);
   if(user.uid==="P46WrdzpVWVHVC4t6vqIOYcZfxC3"){
@@ -146,22 +167,24 @@ export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProf
   const type=node("select");type.setAttribute("aria-label","Property type");for(const v of ["All","Flat","House","Plot","Villa","Commercial","Other"]){const o=node("option","",v);o.value=v;if(v==="All")o.textContent="All types";type.append(o);}type.value=state.type;
   const period=node("select");period.setAttribute("aria-label","Lead period");
   for(const [v,label] of [["recent","Last 24 hours"],["all","All active leads"]]){const o=node("option","",label);o.value=v;period.append(o);}period.value=state.period;
-  filters.append(period,search,purpose,type);left.append(filters);
+  filters.append(period,search,purpose,type);if(savedOnly)period.hidden=true;left.append(filters);
   const list=node("div","lead-list"),paging=node("div","card-actions");left.append(list,paging);layout.append(left,right);root.append(layout);
   function select(d){state.selected=d.id;for(const c of list.children)c.classList.toggle("selected",c.dataset.id===d.id);drawMap(right,d);}
+  let savedRecords=[],savedLoading=savedOnly;
   function fill(){
    list.replaceChildren();paging.replaceChildren();const q=state.filter.toLowerCase().trim();
-   if(hasMoreLeads&&state.period==="all"){const more=button(loadingMore?"Loading…":"Load more active leads",loadOlderLeads);more.disabled=loadingMore;paging.append(more);}
+   if(!savedOnly&&hasMoreLeads&&state.period==="all"){const more=button(loadingMore?"Loading…":"Load more active leads",loadOlderLeads);more.disabled=loadingMore;paging.append(more);}
    if(state.errors.more)paging.append(node("p","hint","Could not load older leads. Please retry."));
-   const rows=state.leads.filter(d=>d.status==="open"&&(state.period==="all"||(d.createdAt?.toMillis?.()||0)>=Date.now()-86400000)&&(state.purpose==="All"||d.purpose===state.purpose)&&(state.type==="All"||d.propertyType===state.type)&&(!q||(d.locationLabel+" "+d.propertyType+" "+d.purpose).toLowerCase().includes(q)));
-   if(state.errors.leads){empty(list,"Could not load leads. Please refresh.");drawMap(right,null);return;}
-   if(!rows.length){empty(list,state.loading?"Loading verified requirements…":"No requirements match these filters.");drawMap(right,null);return;}
+   const rows=(savedOnly?savedRecords:state.leads).filter(d=>d.status==="open"&&(savedOnly||state.period==="all"||(d.createdAt?.toMillis?.()||0)>=Date.now()-86400000)&&(state.purpose==="All"||d.purpose===state.purpose)&&(state.type==="All"||d.propertyType===state.type)&&(!q||(d.locationLabel+" "+d.propertyType+" "+d.purpose).toLowerCase().includes(q)));
+   if(savedLoading){empty(list,"Loading saved leads…");return;}
+   if(!savedOnly&&state.errors.leads){empty(list,"Could not load leads. Please refresh.");drawMap(right,null);return;}
+   if(!rows.length){empty(list,savedOnly?"No saved active leads yet. Save a lead from Leads Universe.":state.loading?"Loading verified requirements…":"No requirements match these filters.");drawMap(right,null);return;}
    const chosen=rows.find(d=>d.id===state.selected)||rows[0];state.selected=chosen.id;
    for(const d of rows){
     const card=node("article","lead-card"+(d.id===chosen.id?" selected":""));card.dataset.id=d.id;
     const ic=node("div","tile-icon");ic.innerHTML=icon("pin");const body=node("div");
     body.append(node("h3","",d.purpose+" · "+d.propertyType),node("p","",d.size+" "+d.sizeUnit+" · "+money(d.budget)),node("p","",d.locationLabel));
-    const badges=node("div","card-actions");badges.append(badge("Email verified"),button("View map",()=>select(d)),button("Check matches",()=>{state.matchLead=d.id;go("matches");}),button("Message buyer",async()=>{
+    const badges=node("div","card-actions");badges.append(badge("Email verified"),button(savedLeads.has(d.id)?"Remove from saved":"Save lead",()=>toggleSavedLead(d.id)),button("View map",()=>select(d)),button("Check matches",()=>{state.matchLead=d.id;go("matches");}),button("Message buyer",async()=>{
      const b=card.querySelector("[data-chat-start]");if(b)b.disabled=true;
      try{chatId=await openConversation(db,user,d);go("chat");}catch{alert("Could not open the conversation. Please retry.");}finally{if(b)b.disabled=false;}
     }));
@@ -172,6 +195,10 @@ export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProf
    drawMap(right,chosen);
   }
   period.onchange=()=>{state.period=period.value;fill();};search.oninput=()=>{state.filter=search.value;fill();};purpose.onchange=()=>{state.purpose=purpose.value;fill();};type.onchange=()=>{state.type=type.value;fill();};fill();
+  if(savedOnly)Promise.all([...savedLeads].map(async id=>{try{const s=await getDoc(doc(db,"sellerDemandCards",id));return s.exists()?{id:s.id,...s.data()}:null;}catch{return null;}})).then(rows=>{
+   if(!alive||state.view!=="savedLeads"||!list.isConnected)return;
+   savedRecords=rows.filter(Boolean);savedLoading=false;fill();
+  });
  }
  function propertyCards(container,properties){
   if(!properties.length){empty(container,"No property submissions yet.");return;}
@@ -209,8 +236,20 @@ export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProf
    const d=snap.data();panel.append(node("h3","",d.title||"Unfinished property"),node("p","muted",(d.locality||"Location not entered")+" · "+dateText(d.updatedAt)),button("Resume draft",()=>go("post"),"primary-post"));
   }catch{if(alive&&state.view==="drafts")panel.textContent="Could not load your private draft. Please retry.";}
  }
- function renderProperties(){head(root,"Property workspace","My Properties","Track your own property submissions and their review status.");
-  const bar=node("div","card-actions");bar.append(button("Post Property",()=>go("post"),""),button("Refresh properties",()=>loadProperties()));root.append(bar);propertyCards(root,state.properties);}
+ function renderProperties(){head(root,"Property workspace","My Properties","Review your listings, check their status and open your private location.");
+  const bar=node("div","card-actions");bar.append(button("Post Property",()=>go("post"),""),button("Refresh properties",()=>loadProperties()));root.append(bar);
+  const filters=node("div","property-filters"),search=node("input"),status=node("select"),list=node("div");
+  search.type="search";search.placeholder="Search title or locality";search.setAttribute("aria-label","Search my properties");status.setAttribute("aria-label","Listing status");
+  for(const [v,label] of [["all","All statuses"],["active","Published"],["pending","Pending review"],["rejected","Rejected"]]){
+   const o=node("option","",label);o.value=v;status.append(o);
+  }
+  function fill(){list.replaceChildren();
+   const rows=filterProperties(state.properties,search.value,status.value);
+   if(state.errors.properties)empty(list,"Properties could not be loaded. Try refreshing.");
+   else propertyCards(list,rows);
+  }
+  filters.append(search,status);root.append(filters,list);search.oninput=status.onchange=fill;fill();
+ }
  function renderMatches(){
   head(root,"Matching","Smart Matches","Indicative matches based on type, budget and approximate locality.");
   if(state.matchLead){const line=node("div","notice","Showing matches for one selected requirement. ");line.append(button("Show all",()=>{state.matchLead=null;render();}));root.append(line);}
@@ -241,7 +280,15 @@ export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProf
    const card=node("article","task-card");card.append(badge(x.status),node("h3","",state.properties.find(p=>p.id===x.propertyId)?.title||"Property"),node("p","",visit?x.scheduledFor:dateText(x.createdAt)));
    if(x.note)card.append(node("p","",x.note));const a=node("div","card-actions");
    if(!["completed","cancelled"].includes(x.status))a.append(button("Mark complete",async()=>{try{await updateDoc(doc(db,"sellerWorkspaces",user.uid,"items",x.id),{status:"completed",updatedAt:serverTimestamp()});}catch{alert("Update failed.");}}));
-   a.append(button("Remove",async()=>{if(!confirm("Remove this private entry?"))return;try{await deleteDoc(doc(db,"sellerWorkspaces",user.uid,"items",x.id));}catch{alert("Removal failed.");}},"danger"));card.append(a);list.append(card);
+   const editor=node("form","inline-form followup-editor");editor.hidden=true;
+   const label=node("label","","Private note"),edit=node("textarea");edit.maxLength=500;edit.value=x.note||"";label.append(edit);editor.append(label);
+   let when=null;if(visit){const l=node("label","","Visit date and time");when=node("input");when.type="datetime-local";when.required=true;when.value=x.scheduledFor||"";l.append(when);editor.append(l);}
+   const saveEdit=node("button","","Save changes"),cancelEdit=button("Cancel",()=>{editor.hidden=true;});saveEdit.type="submit";editor.append(saveEdit,cancelEdit);
+   editor.onsubmit=async e=>{e.preventDefault();saveEdit.disabled=true;try{
+    await updateDoc(doc(db,"sellerWorkspaces",user.uid,"items",x.id),{note:edit.value.trim(),scheduledFor:when?when.value:"",updatedAt:serverTimestamp()});editor.hidden=true;
+   }catch{alert("Could not update this entry.");}finally{saveEdit.disabled=false;}};
+   a.append(button("Edit details",()=>{editor.hidden=!editor.hidden;if(!editor.hidden)edit.focus();}));
+   a.append(button("Remove",async()=>{if(!confirm("Remove this private entry?"))return;try{await deleteDoc(doc(db,"sellerWorkspaces",user.uid,"items",x.id));}catch{alert("Removal failed.");}},"danger"));card.append(a,editor);list.append(card);
   }
  }
  function renderAnalytics(){
@@ -270,7 +317,7 @@ export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProf
   if(!alive||state.view==="post")return;
   clearMap();root.replaceChildren();
   if(state.view==="chat"){stopChat?.();stopChat=mountMarketChat(root,db,user,"seller",{initialId:chatId});chatId=null;}
-  else if(state.view==="leads")renderLeads();else if(state.view==="workspace")renderWorkspace();else if(state.view==="properties")renderProperties();else if(state.view==="drafts")renderDrafts();
+  else if(state.view==="leads"||state.view==="savedLeads")renderLeads(state.view==="savedLeads");else if(state.view==="workspace")renderWorkspace();else if(state.view==="properties")renderProperties();else if(state.view==="drafts")renderDrafts();
   else if(state.view==="matches")renderMatches();else if(state.view==="enquiries"||state.view==="visits")renderTracker(state.view==="visits"?"visit":"enquiry");
   else if(state.view==="analytics")renderAnalytics();else if(state.view==="videos")renderVideos();else if(state.view==="settings")renderSettings();
  }
