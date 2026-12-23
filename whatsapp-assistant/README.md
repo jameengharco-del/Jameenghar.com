@@ -1,6 +1,6 @@
 # JameenGhar guided support
 
-The website widget runs entirely in the browser. It recognizes common English, Hindi and Hinglish topics using local rules. It has no paid AI API, does not send chat text to a server and does not run a generative language model.
+The website widget runs entirely in the browser. It recognizes common English, Hindi and Hinglish topics using local rules and a small locally trained Naive Bayes intent classifier. It has no paid AI API, does not send chat text to a server and does not run a generative language model.
 
 - Buyer guidance opens the existing requirement form or Buyer Dashboard.
 - Seller guidance opens the Seller Dashboard or a basic listing preparer. The preparer stores only basic details in sessionStorage for up to 30 minutes on the same browser tab. After sign-in the seller can choose to apply them to empty or unchanged inputs. Photos, private proof, passwords and exact pins stay in the secure form. No listing is published by the assistant.
