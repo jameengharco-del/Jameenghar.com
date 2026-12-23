@@ -1,12 +1,12 @@
 import {mountPasswordControls} from "./password-controls.js?v=buyer-1";
 
-export function mountDashboardLoginControls(auth, sendPasswordResetEmail) {
+export function mountDashboardLoginControls(auth, sendPasswordResetEmail, {compact = false} = {}) {
   const email = document.getElementById("loginEmail");
   const reset = document.getElementById("forgotPassword");
   const status = document.getElementById("passwordResetMessage");
   for (const id of ["loginPassword", "regPassword"]) {
     const input = document.getElementById(id);
-    if (input) mountPasswordControls(input);
+    if (input) mountPasswordControls(input, {compact});
   }
   if (!email || !reset || !status) return;
   reset.addEventListener("click", async () => {
