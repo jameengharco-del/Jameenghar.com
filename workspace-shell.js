@@ -1,3 +1,4 @@
+import {addWorkspacePromos} from "./construction-promo.js?v=1";
 const paths={
  overview:'<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/>',
  home:'<path d="m3 10 9-7 9 7v11h-7v-7h-4v7H3z"/>',
@@ -33,5 +34,5 @@ export function createWorkspace({label,items,onSelect}){
  function close(){shell.classList.remove("menu-open");menu.setAttribute("aria-expanded","false");}
  menu.onclick=()=>{const open=shell.classList.toggle("menu-open");menu.setAttribute("aria-expanded",String(open));};scrim.onclick=close;
  function select(id){for(const [k,b] of buttons){if(k===id)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");}close();}
- shell.append(side,scrim,content);select(items[0].id);return {shell,side,content,top,actions,select};
+ addWorkspacePromos(side,content);shell.append(side,scrim,content);select(items[0].id);return {shell,side,content,top,actions,select};
 }

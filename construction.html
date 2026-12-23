@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JameenGhar Construction · Materials Marketplace</title>
+<meta name="description" content="Explore construction materials from JameenGhar merchants and request quotes.">
+<link rel="stylesheet" href="./construction.css?v=1">
+<script type="module" src="./construction.js?v=1"></script></head>
+<body class="jc-page">
+<header class="jc-header"><div class="jc-wrap jc-nav"><a class="jc-brand" href="/?website=1"><img src="./jameenghar-logo.png" alt="JameenGhar.com"></a><div class="jc-division">Construction <small>Materials Marketplace</small></div><nav><a href="/?website=1">Real Estate</a><a href="#catalogue">Materials</a><button id="workspaceBtn" type="button">Merchant workspace</button></nav></div></header>
+<main class="jc-wrap">
+<section class="jc-hero"><span class="jc-kicker">JAMEENGHAR CONSTRUCTION</span><h1>Construction materials, <em>near your site.</em></h1><p>Explore local merchants and request a quote for the materials you need.</p>
+<form id="search" class="jc-search"><label>Product or merchant<input name="query" type="search" placeholder="Cement, tiles, steel…"></label><label>City or area<input name="city" type="search" placeholder="Jaipur, Sanganer…"></label><button>Search</button></form></section>
+<section class="jc-khata-callout"><div><span class="jc-kicker">JAMEENGHAR OWN PRODUCT</span><h2>Site Khata Book</h2><p>Track material purchases, labour payments and pending balances by site.</p></div><a href="/construction-khata.html">Open Khata Book →</a></section>
+<section><h2>Material categories</h2><div id="categories" class="jc-categories"></div></section>
+<section id="catalogue"><div class="jc-section-head"><h2>Merchant catalogue</h2><button id="clear" type="button">Clear filters</button></div><p id="catalogueStatus" role="status">Loading published materials…</p><div id="products" class="jc-products"></div></section>
+<section id="workspace" hidden><div class="jc-section-head"><h2>Construction workspace</h2><button type="button" id="closeWorkspace">Close</button></div><p id="accountStatus"></p><div id="workspaceBody"></div></section>
+</main>
+<footer class="jc-wrap"><a href="/?website=1">← JameenGhar Real Estate</a><p>Quotes are enquiries. Delivery and online payments are not available here.</p></footer>
+</body></html>
