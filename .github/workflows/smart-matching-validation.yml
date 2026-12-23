@@ -115,3 +115,9 @@ jobs:
           node --check private-core-backup.js
           node --check backup-crypto.js
           node --test scripts/test-launch-safety.mjs
+
+      - name: Test Owner record previews and details
+        run: |
+          node --check owner-record-browser.js
+          node --check owner-control-center.js
+          node --test scripts/test-owner-record-browser.mjs
