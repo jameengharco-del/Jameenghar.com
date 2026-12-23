@@ -1,6 +1,6 @@
-import {recordOwnerActivity} from "./owner-activity-log.js?v=1";
+import {recordOwnerActivity,appendOwnerActivity} from "./owner-activity-log.js?v=2";
 import {mountChatAlerts} from "./chat-alerts.js?v=sound-1";
-import {openConversation,mountMarketChat} from "./market-chat.js?v=owner-activity-1";
+import {openConversation,mountMarketChat} from "./market-chat.js?v=owner-review-2";
 import {sellerDemandCard} from "./seller-demand-card-data.js";
 import {dimensionText} from "./property-dimensions.js?v=1";
 import {mountSellerAlertPreferences} from "./seller-alert-preferences.js?v=2";
@@ -278,8 +278,8 @@ export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProf
   const save=node("button","","Save "+(visit?"visit":"enquiry"));save.type="submit";f.append(save);
   f.onsubmit=async e=>{e.preventDefault();save.disabled=true;try{
    const ref=doc(collection(db,"sellerWorkspaces",user.uid,"items"));
-   await setDoc(ref,{kind,propertyId:select.value,note:note.value.trim(),scheduledFor:date?date.value:"",status:visit?"scheduled":"new",createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
-   recordOwnerActivity(db,user,"seller",visit?"create_visit":"create_enquiry",ref.id);
+   const batch=writeBatch(db);batch.set(ref,{kind,propertyId:select.value,note:note.value.trim(),scheduledFor:date?date.value:"",status:visit?"scheduled":"new",createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+   appendOwnerActivity(batch,db,user,"seller",visit?"create_visit":"create_enquiry",ref.id);await batch.commit();
    note.value="";if(date)date.value="";formOpen=false;render();
   }catch{alert("Could not save. Please try again.");}finally{save.disabled=false;}};
   f.oninput=()=>{formOpen=true;};
@@ -289,16 +289,16 @@ export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProf
   for(const x of items){
    const card=node("article","task-card");card.append(badge(x.status),node("h3","",state.properties.find(p=>p.id===x.propertyId)?.title||"Property"),node("p","",visit?x.scheduledFor:dateText(x.createdAt)));
    if(x.note)card.append(node("p","",x.note));const a=node("div","card-actions");
-   if(!["completed","cancelled"].includes(x.status))a.append(button("Mark complete",async()=>{try{await updateDoc(doc(db,"sellerWorkspaces",user.uid,"items",x.id),{status:"completed",updatedAt:serverTimestamp()});recordOwnerActivity(db,user,"seller",visit?"complete_visit":"complete_enquiry",x.id);}catch{alert("Update failed.");}}));
+   if(!["completed","cancelled"].includes(x.status))a.append(button("Mark complete",async()=>{try{const batch=writeBatch(db);batch.update(doc(db,"sellerWorkspaces",user.uid,"items",x.id),{status:"completed",updatedAt:serverTimestamp()});appendOwnerActivity(batch,db,user,"seller",visit?"complete_visit":"complete_enquiry",x.id);await batch.commit();}catch{alert("Update failed.");}}));
    const editor=node("form","inline-form followup-editor");editor.hidden=true;
    const label=node("label","","Private note"),edit=node("textarea");edit.maxLength=500;edit.value=x.note||"";label.append(edit);editor.append(label);
    let when=null;if(visit){const l=node("label","","Visit date and time");when=node("input");when.type="datetime-local";when.required=true;when.value=x.scheduledFor||"";l.append(when);editor.append(l);}
    const saveEdit=node("button","","Save changes"),cancelEdit=button("Cancel",()=>{editor.hidden=true;});saveEdit.type="submit";editor.append(saveEdit,cancelEdit);
    editor.onsubmit=async e=>{e.preventDefault();saveEdit.disabled=true;try{
-    await updateDoc(doc(db,"sellerWorkspaces",user.uid,"items",x.id),{note:edit.value.trim(),scheduledFor:when?when.value:"",updatedAt:serverTimestamp()});recordOwnerActivity(db,user,"seller",visit?"update_visit":"update_enquiry",x.id);editor.hidden=true;
+    const batch=writeBatch(db);batch.update(doc(db,"sellerWorkspaces",user.uid,"items",x.id),{note:edit.value.trim(),scheduledFor:when?when.value:"",updatedAt:serverTimestamp()});appendOwnerActivity(batch,db,user,"seller",visit?"update_visit":"update_enquiry",x.id);await batch.commit();editor.hidden=true;
    }catch{alert("Could not update this entry.");}finally{saveEdit.disabled=false;}};
    a.append(button("Edit details",()=>{editor.hidden=!editor.hidden;if(!editor.hidden)edit.focus();}));
-   a.append(button("Remove",async()=>{if(!confirm("Remove this private entry?"))return;try{await deleteDoc(doc(db,"sellerWorkspaces",user.uid,"items",x.id));recordOwnerActivity(db,user,"seller",visit?"remove_visit":"remove_enquiry",x.id);}catch{alert("Removal failed.");}},"danger"));card.append(a,editor);list.append(card);
+   a.append(button("Remove",async()=>{if(!confirm("Remove this private entry?"))return;try{const batch=writeBatch(db);batch.delete(doc(db,"sellerWorkspaces",user.uid,"items",x.id));appendOwnerActivity(batch,db,user,"seller",visit?"remove_visit":"remove_enquiry",x.id);await batch.commit();}catch{alert("Removal failed.");}},"danger"));card.append(a,editor);list.append(card);
   }
  }
  function renderAnalytics(){
@@ -359,6 +359,7 @@ export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProf
  go(["chat","post"].includes(requestedView)?requestedView:"leads");if(hasSellerProfile)loadProperties();else state.loading=false;
  return ()=>{alive=false;stopAlerts();stopChat?.();clearMap();stopLeads?.();stopItems?.();document.removeEventListener("keydown",escape);actions.before(chip);actions.remove();};
 }
+
 
 
 

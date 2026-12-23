@@ -1,0 +1,4 @@
+.owner-smart-nav{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 22px;padding:12px;background:#fff7ed;border:1px solid #fed7aa;border-radius:14px}
+.owner-smart-nav a{padding:8px 12px;border-radius:9px;color:#713f12;text-decoration:none;font-weight:650;background:white;border:1px solid #fed7aa}
+.owner-smart-nav a[aria-current=page]{background:#c2410c;border-color:#c2410c;color:white}
+[data-owner-pane][hidden]{display:none!important}

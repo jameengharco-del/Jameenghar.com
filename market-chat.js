@@ -1,6 +1,6 @@
-import {recordOwnerActivity} from "./owner-activity-log.js?v=1";
+import {recordOwnerActivity,appendOwnerActivity} from "./owner-activity-log.js?v=2";
 import {markChatRead,notifyChatRecipient} from "./chat-alerts.js?v=sound-1";
-import {collection,doc,getDoc,setDoc,addDoc,query,where,orderBy,limit,onSnapshot,serverTimestamp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
+import {collection,doc,getDoc,setDoc,writeBatch,query,where,orderBy,limit,onSnapshot,serverTimestamp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
 import {sharesContact} from "./contact-guard.js";
 function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
 export async function openConversation(db,user,lead){
@@ -53,8 +53,9 @@ export function mountMarketChat(root,db,user,side,{initialId=null,demandIds=[]}=
      await setDoc(doc(db,"communicationBlocks",user.uid),{reason:"contact_sharing_attempt",createdAt:serverTimestamp()});
      blocked=true;input.value="";status.textContent="Your messaging is paused because the message contained contact details. Contact JameenGhar support for review.";return;
     }
-    const message=await addDoc(collection(db,"marketConversations",id,"messages"),{senderUid:user.uid,text,createdAt:serverTimestamp()});
-    recordOwnerActivity(db,user,side,"send_message",id);
+    const message=doc(collection(db,"marketConversations",id,"messages")),batch=writeBatch(db);
+    batch.set(message,{senderUid:user.uid,text,createdAt:serverTimestamp()});
+    appendOwnerActivity(batch,db,user,side,"send_message",id);await batch.commit();
     void notifyChatRecipient(user,id,message.id);
     input.value="";status.textContent="";
    }catch{status.textContent="Message could not be sent. This conversation may be unavailable.";}
@@ -63,4 +64,5 @@ export function mountMarketChat(root,db,user,side,{initialId=null,demandIds=[]}=
  }
  return ()=>{alive=false;streams.forEach(stop=>stop());stopBlock();stopMessages?.();};
 }
+
 

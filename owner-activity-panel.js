@@ -1,105 +1,141 @@
 import {collection,doc,getDoc,getDocs,query,where,orderBy,limit,startAfter,onSnapshot} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
-import {ACTIVITY_LABELS} from "./owner-activity-types.js";
+import {SOURCES,CATEGORY,millis,formatTime,safeText,todayIST,normalizeActivity,filterActivity,csvForActivity} from "./owner-activity-data.js?v=2";
 
-const SOURCES=[
- ["ownerActivity","createdAt"],["marketDemands","createdAt"],["marketplaceProperties","updatedAt"],
- ["sellerListingDrafts","updatedAt"],["sellerIdentity","updatedAt"],["marketConversations","createdAt"],["socialPublishing","updatedAt"],["sellerBuyerEvents","createdAt"]
-];
-const PAGE=25;
+const PAGE=25,DISPLAY=50;
 function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
-function date(t){return t?.toDate?.().toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Kolkata"})+" IST";}
-function millis(t){return t?.toMillis?.()||0;}
-function safeText(v){return String(v||"").replace(/https?:\/\/\S+|[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|(?:\+?\d[ \t().-]*){7,}/g,"[hidden]").slice(0,180);}
-function normalize(source,id,d){
- const base={key:source+"/"+id,id,time:source==="sellerListingDrafts"||source==="sellerIdentity"||source==="marketplaceProperties"||source==="socialPublishing"?d.updatedAt||d.createdAt:d.createdAt,side:"seller",actor:d.actorUid||d.creatorUid||d.createdBy||"",name:d.creatorName||d.sellerName||d.displayName||"",target:"",category:"Records",detail:""};
- switch(source){
-  case "ownerActivity":return {...base,side:d.side,title:ACTIVITY_LABELS[d.action]||"Dashboard activity",target:d.targetId||"",category:"Dashboard activity",detail:d.action==="open_section"?d.targetId:"Client activity signal"};
-  case "marketDemands":return {...base,side:d.source==="crm"?"crm":"buyer",title:"Requirement created",target:id,category:"Requirements",detail:[d.purpose,d.propertyType,d.locationLabel].filter(Boolean).join(" · ")};
-  case "marketplaceProperties":return {...base,title:"Property · "+(d.status||"submitted"),target:id,category:"Listings",detail:d.title||"",privateId:d.proofDocumentId||""};
-  case "sellerListingDrafts":return {...base,actor:id,title:"Unpublished listing draft",target:id,category:"Drafts",detail:[d.title,d.locality].filter(Boolean).join(" · ")};
-  case "sellerIdentity":return {...base,actor:id,title:"Seller role updated",target:id,category:"Accounts",detail:d.role==="broker"?"Property broker":"Property owner"};
-  case "marketConversations":return {...base,actor:d.sellerUid,title:"Conversation opened",target:id,category:"Conversations",detail:"Requirement · "+(d.demandId||"")};
-  case "socialPublishing":return {...base,title:"Social delivery · "+(d.status||d.productionStatus||"pending"),target:d.propertyId||id,category:"Publishing",detail:d.propertyTitle||""};
-  case "sellerBuyerEvents":return {...base,actor:d.sellerUid,side:"seller",title:"Seller buying requirement",target:d.demandId||id,category:"Requirements",detail:"Seller also submitted a buyer requirement"};
- }
+function btn(text,fn,cls="oa-button"){const b=el("button",text,cls);b.type="button";b.onclick=fn;return b;}
+function select(options,label){const s=el("select");s.setAttribute("aria-label",label);for(const [v,t] of options){const o=el("option",t);o.value=v;s.append(o);}return s;}
+function style(){if(document.querySelector("link[data-owner-activity-style]"))return;const c=el("link");c.rel="stylesheet";c.href="./owner-activity.css?v=2";c.dataset.ownerActivityStyle="1";document.head.append(c);}
+export function watchOwnerActivity(db,onChange){
+ let last=0;try{last=Number(localStorage.getItem("jgh-owner-activity-seen")||0);}catch{}
+ const stop=onSnapshot(query(collection(db,"ownerActivity"),orderBy("createdAt","desc"),limit(1)),snap=>{
+  onChange(!!snap.docs[0]&&millis(snap.docs[0].data().createdAt)>last);
+ },()=>onChange(false));
+ return {stop,seen(){last=Date.now();try{localStorage.setItem("jgh-owner-activity-seen",String(last));}catch{}onChange(false);}};
 }
 export function mountOwnerActivity(root,db){
- if(!document.querySelector("link[data-owner-activity-style]")){
-  const css=el("link");css.rel="stylesheet";css.href="./owner-activity.css?v=1";css.dataset.ownerActivityStyle="1";document.head.append(css);
- }
- let alive=true,rows=new Map(),live=new Map(),older=new Map(),cursors=new Map(),more=new Map(),errors=new Set(),names=new Map(),privateNames=new Map(),stops=[],pendingNames=new Set(),renderTimer;
+ style();let alive=true,generation=0,stops=[],live=new Map(),older=new Map(),cursors=new Map(),more=new Map(),errors=new Set(),names=new Map(),privateCache=new Map(),resolving=new Set(),nameQueue=[],workers=0,display=DISPLAY,actorFilter="",timer,dialog;
  root.replaceChildren();root.classList.add("owner-activity");
- const title=el("h2","Buyer & Seller Activity"),intro=el("p","Review recorded actions and current records in one place. Private messages, contact details and exact pins are excluded. Earlier device-only actions may be unavailable.");
- const stats=el("div",undefined,"oa-stats"),controls=el("div",undefined,"oa-controls"),search=el("input"),side=el("select"),category=el("select"),status=el("p"),list=el("div",undefined,"oa-list"),load=el("button","Load older activity");
- search.type="search";search.placeholder="Search name, activity or record";search.setAttribute("aria-label","Search loaded activity");
- side.setAttribute("aria-label","Filter account type");category.setAttribute("aria-label","Filter activity type");
- for(const [v,t] of [["all","All accounts"],["buyer","Buyers"],["seller","Sellers"],["crm","CRM"]]){const o=el("option",t);o.value=v;side.append(o);}
- for(const [v,t] of [["all","All activity"],...["Dashboard activity","Requirements","Listings","Drafts","Accounts","Conversations","Publishing"].map(x=>[x,x])]){const o=el("option",t);o.value=v;category.append(o);}
- controls.append(search,side,category);status.setAttribute("role","status");load.type="button";load.className="oa-load";
- root.append(title,intro,stats,controls,status,list,load);
- function schedule(){if(!alive)return;clearTimeout(renderTimer);renderTimer=setTimeout(render,80);}
- async function resolveName(row){
-  if(row.name&&row.actor)names.set(row.actor,row.name);
-  if(row.privateId&&!row.actor&&privateNames.has(row.privateId)){const d=privateNames.get(row.privateId);row.actor=d.actor;row.name=d.name;}
-  if(row.privateId&&!row.actor&&!pendingNames.has("p:"+row.privateId)){
-   pendingNames.add("p:"+row.privateId);
-   try{const s=await getDoc(doc(db,"marketplacePrivate",row.privateId));if(s.exists()){const d=s.data();row.actor=d.createdBy||"";row.name=d.createdByName||"";privateNames.set(row.privateId,{actor:row.actor,name:row.name});if(row.actor&&row.name)names.set(row.actor,row.name);schedule();}}catch{}
-  }
-  const uid=row.actor;if(!uid||names.has(uid)||pendingNames.has(uid))return;
-  pendingNames.add(uid);
-  try{const [seller,profile]=await Promise.allSettled([getDoc(doc(db,"sellerIdentity",uid)),getDoc(doc(db,"users",uid))]);
-   const a=seller.status==="fulfilled"&&seller.value.exists()?seller.value.data():{},b=profile.status==="fulfilled"&&profile.value.exists()?profile.value.data():{};
-   let name=a.displayName||b.name||"";
+ const heading=el("div",undefined,"oa-heading"),headingText=el("div"),title=el("h2","Buyer & Seller Activity"),intro=el("p","Recorded actions and current business records. Private message text, contact details and exact pins are excluded.");
+ headingText.append(title,intro);heading.append(headingText);
+ const stats=el("div",undefined,"oa-stats"),controls=el("div",undefined,"oa-controls"),search=el("input"),side=select([["all","All accounts"],["buyer","Buyers"],["seller","Sellers"],["crm","CRM"]],"Account type"),
+  category=select([["all","All activity"],...CATEGORY.map(x=>[x,x])],"Activity category"),statusFilter=select([["all","All statuses"]],"Status"),
+  period=select([["all","All dates"],["today","Today"],["7","Last 7 days"],["30","Last 30 days"],["custom","Custom dates"]],"Date range"),
+  from=el("input"),to=el("input"),dates=el("div",undefined,"oa-dates"),status=el("p"),account=el("div",undefined,"oa-account"),list=el("div",undefined,"oa-list"),footer=el("div",undefined,"oa-footer");
+ search.type="search";search.placeholder="Search loaded activity";search.setAttribute("aria-label","Search loaded activity");
+ for(const [input,label] of [[from,"From date"],[to,"To date"]]){input.type="date";input.setAttribute("aria-label",label);}
+ dates.append(from,to);dates.hidden=true;status.setAttribute("role","status");
+ const reset=btn("Clear filters",()=>{search.value="";side.value=category.value=statusFilter.value=period.value="all";from.value=to.value="";actorFilter="";changed();}),
+  refresh=btn("Refresh",()=>restart()),exportButton=btn("Export filtered CSV",()=>exportRows());
+ heading.append(refresh,exportButton);controls.append(search,side,category,statusFilter,period,dates,reset);
+ const showMore=btn("Show more results",()=>{display+=DISPLAY;render();}),loadOlder=btn("Load older records",load);
+ footer.append(showMore,loadOlder);root.append(heading,stats,controls,account,status,list,footer);
+ function allRows(){return [...new Map([...older.values(),...live.values()].flatMap(m=>[...m])).values()].sort((a,b)=>millis(b.time)-millis(a.time));}
+ function range(){
+  const today=todayIST();if(period.value==="all")return ["",""];
+  if(period.value==="custom")return [from.value,to.value];
+  const days=period.value==="today"?0:Number(period.value)-1;
+  const d=new Date(Date.parse(today+"T00:00:00+05:30")-days*86400000);return [todayIST(d.getTime()),today];
+ }
+ function filtered(){const [low,high]=range();return filterActivity(allRows(),{side:side.value,category:category.value,status:statusFilter.value,from:low,to:high,search:search.value,actor:actorFilter},names);}
+ function changed(){display=DISPLAY;dates.hidden=period.value!=="custom";render();}
+ function schedule(){if(alive){clearTimeout(timer);timer=setTimeout(render,80);}}
+ function nameOf(r){return safeText(r.name||names.get(r.actor)||(r.actor?"Account · "+r.actor.slice(0,8):"Account unavailable"));}
+ function queueName(r){
+  if(r.name&&r.actor){names.set(r.actor,r.name);return;}
+  if((!r.actor&&!r.privateId&&!r.propertyId)||resolving.has(r.key))return;
+  if(r.actor&&names.has(r.actor))return;
+  resolving.add(r.key);nameQueue.push(r);pump();
+ }
+ function pump(){while(alive&&workers<6&&nameQueue.length){const r=nameQueue.shift();workers++;void resolve(r).finally(()=>{workers--;pump();});}}
+ async function resolve(r){
+  try{
+   let privateId=r.privateId;
+   if(!privateId&&r.propertyId){const p=await getDoc(doc(db,"marketplaceProperties",r.propertyId));privateId=p.exists()?p.data().proofDocumentId:"";}
+   if(privateId&&!r.actor){
+    if(!privateCache.has(privateId)){const p=await getDoc(doc(db,"marketplacePrivate",privateId));const d=p.exists()?p.data():{};privateCache.set(privateId,{actor:d.createdBy||"",name:d.createdByName||""});}
+    const p=privateCache.get(privateId);r.actor=p.actor;r.name=p.name;
+   }
+   if(r.name&&r.actor){names.set(r.actor,r.name);schedule();return;}
+   if(!r.actor||names.has(r.actor))return;
+   const uid=r.actor,[a,b]=await Promise.allSettled([getDoc(doc(db,"sellerIdentity",uid)),getDoc(doc(db,"users",uid))]);
+   let name=(a.status==="fulfilled"&&a.value.exists()?a.value.data().displayName:"")||(b.status==="fulfilled"&&b.value.exists()?b.value.data().name:"");
    if(!name){try{const q=await getDocs(query(collection(db,"marketDemands"),where("creatorUid","==",uid),limit(1)));name=q.docs[0]?.data().creatorName||"";}catch{}}
    names.set(uid,name);schedule();
-  }catch{names.set(uid,"");}
+  }catch{} 
  }
- function rebuild(){
-  rows=new Map([...older.values(),...live.values()].flatMap(m=>[...m]).map(([k,v])=>[k,v]));
-  for(const r of rows.values()){if(r.name&&r.actor)names.set(r.actor,r.name);}
-  schedule();
+ function detail(r){
+  dialog?.remove();dialog=el("dialog",undefined,"oa-dialog");
+  const h=el("h3",r.title),p=el("p","Activity details"),body=el("div",undefined,"oa-detail");
+  for(const [label,value] of [["Account",nameOf(r)],["Account type",r.side],["Recorded at",formatTime(r.time)],["Category",r.category],["Status",r.status],["Source",r.sourceLabel],["Details",safeText(r.detail)],["Reference",r.target]]){
+   if(value){const row=el("p");row.append(el("strong",label+" · "),document.createTextNode(String(value)));body.append(row);}
+  }
+  const actions=el("div",undefined,"oa-footer");
+  if(r.actor)actions.append(btn("View account activity",()=>{actorFilter=r.actor;dialog.close();changed();}));
+  actions.append(btn("Close",()=>dialog.close()));dialog.append(h,p,body,actions);root.append(dialog);
+  dialog.addEventListener("close",()=>{dialog?.remove();dialog=null;},{once:true});dialog.showModal();
  }
  function render(){
   if(!alive)return;
-  const all=[...rows.values()].sort((a,b)=>millis(b.time)-millis(a.time));
-  const q=search.value.trim().toLowerCase(),filtered=all.filter(r=>(side.value==="all"||r.side===side.value)&&(category.value==="all"||r.category===category.value)&&(!q||[r.name,names.get(r.actor),r.actor,r.title,r.detail,r.target].join(" ").toLowerCase().includes(q)));
-  stats.replaceChildren();
-  for(const [label,n] of [["Loaded activity",all.length],["Buyer records",all.filter(r=>r.side==="buyer").length],["Seller records",all.filter(r=>r.side==="seller").length]]){const box=el("div",undefined,"oa-stat");box.append(el("strong",String(n)),el("span",label));stats.append(box);}
-  status.textContent=(errors.size?"Some sources could not load: "+[...errors].join(", ")+". ":"")+"Showing "+filtered.length+" of "+all.length+" loaded records. Times are IST.";
-  list.replaceChildren();
-  if(!filtered.length)list.append(el("p","No matching activity in the loaded records."));
-  for(const r of filtered){
-   const card=el("article",undefined,"oa-card"),line=el("div",undefined,"oa-line"),person=r.name||names.get(r.actor)||(r.actor?"Account · "+r.actor.slice(0,8):"Account unavailable");
-   line.append(el("span",r.side==="buyer"?"Buyer":r.side==="crm"?"CRM":"Seller","oa-badge"),el("strong",r.title));
-   card.append(line,el("p",person+" · "+(millis(r.time)?date(r.time):"Time unavailable")));
-   if(r.detail)card.append(el("p",safeText(r.detail)));
-   if(r.target)card.append(el("small","Reference · "+r.target));
-   list.append(card);
+  const all=allRows(),rows=filtered(),now=Date.now(),recent=all.filter(r=>millis(r.time)>now-86400000).length;
+  stats.replaceChildren();for(const [label,n] of [["Loaded records",all.length],["Last 24h · loaded",recent],["Pending listings",all.filter(r=>r.category==="Listings"&&/pending/i.test(r.status)).length],["Conversations",all.filter(r=>r.category==="Conversations").length]]){
+   const box=el("div",undefined,"oa-stat");box.append(el("strong",String(n)),el("span",label));stats.append(box);
   }
-  // Resolve identities only for visible rows, avoiding a full account scan.
-  for(const r of filtered.slice(0,50))if(r.actor||r.privateId)void resolveName(r);
-  load.hidden=![...more.values()].some(Boolean);
+  const selected=statusFilter.value,options=[...new Set(all.map(r=>r.status).filter(Boolean))].sort();
+  const signature=options.join("|");if(statusFilter.dataset.options!==signature){statusFilter.replaceChildren();for(const [v,t] of [["all","All statuses"],...options.map(x=>[x,x])]){const o=el("option",t);o.value=v;statusFilter.append(o);}statusFilter.value=options.includes(selected)?selected:"all";statusFilter.dataset.options=signature;}
+  const visible=filtered();account.replaceChildren();account.hidden=!actorFilter;
+  if(actorFilter)account.append(el("span","Account filter active"),btn("Remove account filter",()=>{actorFilter="";changed();}));
+  status.textContent=(errors.size?"Some sources could not load. Use Refresh to retry. ":"")+"Showing "+Math.min(display,visible.length)+" of "+visible.length+" matching loaded records · IST. Older records may need loading.";
+  list.replaceChildren();if(!visible.length)list.append(el("p","No matching activity in loaded records."));
+  for(const r of visible.slice(0,display)){
+   const card=el("article",undefined,"oa-card"),line=el("div",undefined,"oa-line");
+   line.append(el("span",r.side==="buyer"?"Buyer":r.side==="crm"?"CRM":"Seller","oa-badge"),el("strong",r.title));
+   if(r.status)line.append(el("span",safeText(r.status),"oa-status"));
+   card.append(line,el("p",nameOf(r)+" · "+formatTime(r.time)));
+   if(r.detail)card.append(el("p",safeText(r.detail)));
+   card.append(btn("View details",()=>detail(r),"oa-detail-button"));list.append(card);
+  }
+  showMore.hidden=visible.length<=display;loadOlder.hidden=![...more.values()].some(Boolean);
+  for(const r of all)queueName(r);
  }
- for(const [source,field] of SOURCES){
-  const base=query(collection(db,source),orderBy(field,"desc"),limit(PAGE));
-  const stop=onSnapshot(base,snap=>{
-   const m=new Map();for(const s of snap.docs){const row=normalize(source,s.id,s.data());if(row)m.set(row.key,row);}
-   live.set(source,m);
-   if(!cursors.has(source)||!older.has(source)){cursors.set(source,snap.docs.at(-1)||null);more.set(source,snap.size===PAGE);}
-   errors.delete(source);rebuild();
-  },()=>{errors.add(source);more.set(source,false);schedule();});
-  stops.push(stop);
+ function subscribe(){
+  const g=++generation;
+  for(const [source,field] of SOURCES){
+   const stop=onSnapshot(query(collection(db,source),orderBy(field,"desc"),limit(PAGE)),snap=>{
+    if(!alive||g!==generation)return;
+    const m=new Map();for(const s of snap.docs){const r=normalizeActivity(source,s.id,s.data());if(r)m.set(r.key,r);}
+    const prev=live.get(source);
+    if(prev&&older.has(source)&&snap.size===PAGE){const archive=older.get(source),tail=millis(m.get(source+"/"+snap.docs.at(-1).id)?.time);
+     for(const [k,r] of prev)if(!m.has(k)&&millis(r.time)<=tail)archive.set(k,r);
+    }
+    live.set(source,m);
+    if(!older.has(source)){cursors.set(source,snap.docs.at(-1)||null);more.set(source,snap.size===PAGE);}
+    errors.delete(source);schedule();
+   },()=>{if(g===generation){errors.add(source);more.set(source,false);schedule();}});
+   stops.push(stop);
+  }
  }
- load.onclick=async()=>{
-  load.disabled=true;
+ function restart(){
+  generation++;stops.forEach(f=>f());stops=[];live.clear();older.clear();cursors.clear();more.clear();errors.clear();
+  nameQueue=[];resolving.clear();privateCache.clear();display=DISPLAY;status.textContent="Refreshing activity…";subscribe();
+ }
+ async function load(){
+  loadOlder.disabled=true;const g=generation;
   await Promise.all(SOURCES.map(async([source,field])=>{
    if(!more.get(source)||!cursors.get(source))return;
    try{const snap=await getDocs(query(collection(db,source),orderBy(field,"desc"),startAfter(cursors.get(source)),limit(PAGE)));
-    const m=older.get(source)||new Map();for(const s of snap.docs){const row=normalize(source,s.id,s.data());if(row)m.set(row.key,row);}
+    if(g!==generation||!alive)return;
+    const m=older.get(source)||new Map();for(const s of snap.docs){const r=normalizeActivity(source,s.id,s.data());if(r)m.set(r.key,r);}
     older.set(source,m);cursors.set(source,snap.docs.at(-1)||cursors.get(source));more.set(source,snap.size===PAGE);
    }catch{errors.add(source);}
-  }));load.disabled=false;rebuild();
- };
- search.oninput=side.onchange=category.onchange=render;
- return ()=>{alive=false;clearTimeout(renderTimer);stops.forEach(f=>f());root.replaceChildren();};
+  }));loadOlder.disabled=false;schedule();
+ }
+ function exportRows(){
+  const rows=filtered();if(!rows.length){status.textContent="No filtered records to export.";return;}
+  const blob=new Blob(["\uFEFF",csvForActivity(rows,names)],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=el("a");
+  a.href=url;a.download="jameenghar-activity-"+todayIST()+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ }
+ search.oninput=side.onchange=category.onchange=statusFilter.onchange=period.onchange=from.onchange=to.onchange=changed;
+ subscribe();
+ return ()=>{alive=false;generation++;clearTimeout(timer);stops.forEach(f=>f());dialog?.remove();root.replaceChildren();};
 }
