@@ -4,7 +4,7 @@ import {createWorkspace} from "./workspace-shell.js?v=1";
 import {mountSellerOwnerOperations} from "./seller-owner-operations.js?v=4";
 import {mountOwnerControlCenter} from "./owner-control-center.js?v=3";
 import {mountNotificationDiagnostics} from "./notification-diagnostics.js?v=1";
-import {mountLaunchReadiness} from "./owner-launch-readiness.js?v=1";
+import {mountLaunchReadiness} from "./owner-launch-readiness.js?v=2";
 let stopLaunch=null,mounted=false,stopOperations=null,stopActivity=null,stopTimeline=null,stopControl=null,ownerWatch=null,resumeAdmin=null;
 export function stopAdminOperations(){
  stopOperations?.();stopOperations=null;stopActivity?.();stopActivity=null;stopTimeline?.();stopTimeline=null;

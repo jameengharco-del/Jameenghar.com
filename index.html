@@ -331,7 +331,7 @@
   </div>
 </div>
 <script type="module">
-import {isPublicListing} from "./launch-safety.js?v=1";
+import {isPublicListing} from "./launch-safety.js?v=2";
 import {mountListingReports,mountListingDetails,decorateListingCards} from "./listing-report.js?v=1";
 import {showPropertyAreaMap} from "./property-area-map.js?v=1";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
@@ -429,7 +429,7 @@ async function loadPublishedProperties(){
    remoteListings=snap.docs.filter(d=>isPublicListing(d.data())).map(d=>{const x=d.data();const rawPurpose=String(x.purpose||x.transactionType||"Buy").toLowerCase();const purpose=(rawPurpose.includes("rent")||rawPurpose.includes("lease"))?"Rent":"Buy";const rawKind=String(x.propertyType||x.kind||x.category||"Other");const kindMap={plot:"Plot / Land",land:"Plot / Land",residential:"Apartment / Flat",flat:"Apartment / Flat",apartment:"Apartment / Flat",house:"Independent House",villa:"Villa",commercial:"Commercial"};const kind=kindMap[rawKind.toLowerCase()]||rawKind;const locality=x.locality||x.city||x.propertyLocation||"Jaipur";return {id:d.id,photoUrls:Array.isArray(x.photoUrls)?x.photoUrls:[],videoUrl:x.videoUrl||"",approxLat:x.approxLat,approxLng:x.approxLng,purpose,kind,locality:x.locality||"",city:x.city||"",price:Number(x.price||0),dimensions:x.plotLength&&x.plotWidth&&["ft","m"].includes(x.dimensionUnit)?x.plotLength+" × "+x.plotWidth+" "+x.dimensionUnit:"",title:x.title||kind+" in "+locality,location:[x.locality,x.city].filter(Boolean).join(", ")||locality,beds:x.beds||"—",area:x.areaGaj?x.areaGaj+" gaj":(x.area||"Details on request"),tag:"Verified listing"};});
    if(linkedPropertyId){
     const linked=remoteListings.find(p=>p.id===linkedPropertyId);
-    if(linked){mode=linked.purpose;document.querySelectorAll("[data-mode]").forEach(b=>b.classList.toggle("active",b.dataset.mode===mode));}
+    if(linked){document.title=linked.title+" | JameenGhar";mode=linked.purpose;document.querySelectorAll("[data-mode]").forEach(b=>b.classList.toggle("active",b.dataset.mode===mode));}
    }
  }catch(error){listingsFailed=true;console.error("Published property load failed:",error);}
  listingsLoaded=true; renderListings(); document.dispatchEvent(new Event("buyer-listings-ready"));

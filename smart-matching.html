@@ -103,7 +103,7 @@ import {mountSellerOwnerOperations} from "./seller-owner-operations.js?v=4";
 import {publicAreaFromExact} from "./property-location.js?v=1";
 import {mountDashboardLoginControls} from "./dashboard-login-controls.js?v=seller-1";
 import {scorePair} from "./smart-match-core.js";
-import {isDemoListing,similarListings} from "./launch-safety.js?v=1";
+import {isDemoListing,similarListings,priceReviewHint} from "./launch-safety.js?v=2";
 import {mountOwnerTabs} from "./owner-smart-tabs.js?v=1";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
 import {sendPasswordResetEmail} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
@@ -708,6 +708,8 @@ async function loadOwnerQueue(){
    const approve=document.createElement("button");approve.textContent="Approve & Activate";if(isDemoListing(p)){approve.disabled=true;approve.textContent="Demo · cannot publish";}
    const matches=similarListings({...p,id:snap.id},props.docs.map(x=>({id:x.id,data:x.data()})));
    if(matches.length){const warning=document.createElement("p");warning.className="notice";warning.textContent="Possible duplicate: "+matches.length+" similar listing(s). Compare the source records before approval.";card.append(warning);}
+   const priceHint=priceReviewHint({...p,id:snap.id},props.docs.map(x=>({id:x.id,data:x.data()})));
+   if(priceHint){const warning=document.createElement("p");warning.className="notice";warning.textContent="Price review recommended: "+priceHint.direction+" the median of "+priceHint.comparables+" comparable active listings. Confirm the asking price with the seller.";card.append(warning);}
    const reject=document.createElement("button");reject.textContent="Reject";reject.style.background="#a12b22";
    const consent=document.createElement("label"),consentCheck=document.createElement("input");
    consentCheck.type="checkbox";consentCheck.style.width="auto";

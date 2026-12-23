@@ -1,5 +1,5 @@
 import {collection,query,where,orderBy,documentId,limit,startAfter,getDocs,doc,runTransaction,serverTimestamp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
-import {isDemoListing,isPublicListing} from "./launch-safety.js?v=1";
+import {isDemoListing,isPublicListing} from "./launch-safety.js?v=2";
 import {encryptCoreBackup,CORE_COLLECTIONS} from "./private-core-backup.js?v=1";
 const checks=[
  ["buyer","Buyer registration, email verification, password reset and matching tested"],
@@ -33,6 +33,7 @@ export function mountLaunchReadiness(root,db,auth){
    if(!alive)return;records=found;const real=found.filter(r=>isPublicListing(r.data)),demo=found.filter(r=>isDemoListing(r.data));
    counts.replaceChildren(el("p","Reviewed public listings found · "+real.length),el("p","Flagged published demo listings · "+demo.length),
     el("p","Published listings without verified status · "+found.filter(r=>!isDemoListing(r.data)&&!isPublicListing(r.data)).length));
+   if(demo.length){const list=el("ul");for(const r of demo.slice(0,30))list.append(el("li",String(r.data.title||"Untitled")+" · "+r.id));counts.append(el("p","Flagged titles for review"),list);}
    hide.disabled=!demo.length;status.textContent=complete?"Listing scan complete.":"Scan reached 2,000 records. Additional records need review.";
   }catch{if(alive)status.textContent="Could not check listings. Check Owner access and retry.";}
   finally{refresh.disabled=false;}
@@ -58,6 +59,22 @@ export function mountLaunchReadiness(root,db,auth){
   input.onchange=()=>{saved[id]=input.checked;try{localStorage.setItem(key,JSON.stringify(saved));}catch{}};
   line.append(input,document.createTextNode(" "+label));manual.append(line);
  }
+ const ops=el("section"),opsStatus=el("p");opsStatus.setAttribute("role","status");
+ ops.append(el("h3","Operational review"),el("p","Review stored social workflow failures and blocked jobs. Notification delivery needs a device test."));
+ const refreshOps=button("Check stored workflow alerts",async()=>{
+  refreshOps.disabled=true;opsStatus.textContent="Checking stored alerts…";
+  try{
+   const qs=[["status","failed"],["status","blocked"],["autoWorkflowStatus","blocked"]];
+   const results=await Promise.all(qs.map(([field,value])=>getDocs(query(collection(db,"socialPublishing"),where(field,"==",value),limit(50)))));
+   const ids=new Set(results.flatMap(s=>s.docs.map(d=>d.id)));
+   opsStatus.textContent=ids.size+" unique failed or blocked social jobs found in the first 50 per status. Review Social Publishing for details.";
+  }catch{opsStatus.textContent="Could not check stored alerts. Verify Owner access and retry.";}
+  finally{refreshOps.disabled=false;}
+ });
+ ops.append(refreshOps,opsStatus);
+ for(const [label,hash] of [["Open Social Publishing","#publishing"],["Open notification delivery tests","#notifications"]]){
+  const a=el("a",label);a.href=hash;a.style.marginRight="12px";ops.append(a);
+ }root.append(ops);
  const links=el("p");for(const [label,url] of [["Privacy","/privacy.html"],["Terms","/terms.html"],["Support","/contact.html"]]){
   const a=el("a",label);a.href=url;a.style.marginRight="12px";links.append(a);
  }root.append(links);
