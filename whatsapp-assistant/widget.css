@@ -1,0 +1,29 @@
+#jgh-assistant{font-family:inherit;color:#173e31}
+#jgh-assistant *{box-sizing:border-box}
+#jgh-assistant button,#jgh-assistant a{font:inherit;cursor:pointer}
+#jgh-assistant .jgh-launch{position:fixed;bottom:20px;left:20px;z-index:800;background:#174b36;color:white;border:1px solid #e18b32;border-radius:30px;padding:11px 17px;box-shadow:0 4px 18px #163b3033;font-weight:650}
+#jgh-assistant .jgh-dialog{position:fixed;inset:auto 18px 18px auto;margin:0;width:min(410px,calc(100vw - 28px));max-height:calc(100dvh - 36px);overflow:auto;border:1px solid #c8d9ce;border-radius:20px;padding:20px;background:#fffdf8;color:#173e31;box-shadow:0 12px 45px #123b3338}
+#jgh-assistant .jgh-dialog::backdrop{background:#10261d66}
+#jgh-assistant header{display:flex;align-items:center;justify-content:space-between;background:none;position:static;padding:0;box-shadow:none}
+#jgh-assistant header small{font-size:10px;letter-spacing:.14em;color:#9d4c0c;font-weight:bold}
+#jgh-assistant h2{font-size:23px;margin:3px 0;color:#174b36}
+#jgh-assistant .jgh-close{border:0;background:#e7efe8;border-radius:50%;width:34px;height:34px;font-size:23px}
+#jgh-assistant .jgh-sub,#jgh-assistant .jgh-privacy{font-size:13px;line-height:1.45;color:#486054;margin:9px 0}
+#jgh-assistant .jgh-messages{max-height:180px;overflow:auto;display:flex;flex-direction:column;gap:8px}
+#jgh-assistant .jgh-bubble{margin:0;padding:10px 12px;border-radius:12px;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+#jgh-assistant .assistant{background:#e9f1e9}
+#jgh-assistant .user{background:#fce9d4;align-self:flex-end}
+#jgh-assistant .jgh-topics{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}
+#jgh-assistant .jgh-topics button,#jgh-assistant .jgh-topics a{border:1px solid #b7cbbd;background:white;color:#174b36;border-radius:18px;padding:7px 10px;font-size:13px;text-decoration:none}
+#jgh-assistant .jgh-form{display:flex;gap:8px}
+#jgh-assistant input{min-width:0;flex:1;border:1px solid #a8bdae;padding:9px;border-radius:10px;font:inherit;background:white;color:#173e31}
+#jgh-assistant .jgh-form button{background:#174b36;color:white;border:0;border-radius:10px;padding:9px 14px}
+#jgh-assistant .jgh-wa{color:#174b36;font-weight:650;font-size:14px}
+#jgh-assistant .jgh-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#jgh-assistant :focus-visible{outline:3px solid #d98125;outline-offset:2px}
+@media(max-width:600px){#jgh-assistant .jgh-launch{bottom:12px;left:12px;font-size:13px}#jgh-assistant .jgh-dialog{inset:auto 12px 12px}}
+#jgh-assistant .jgh-wizard{width:100%;display:grid;gap:8px;padding:10px 0}
+#jgh-assistant .jgh-wizard p{font-size:13px;margin:0}
+#jgh-assistant .jgh-wizard label{display:grid;gap:3px;font-size:13px;font-weight:600}
+#jgh-assistant .jgh-wizard input,#jgh-assistant .jgh-wizard select{width:100%;padding:8px;border:1px solid #a8bdae;border-radius:8px;background:white;color:#173e31;font:inherit}
+#jgh-assistant .jgh-wizard button{background:#174b36;color:white!important;border:0!important;border-radius:9px!important;padding:10px!important}
