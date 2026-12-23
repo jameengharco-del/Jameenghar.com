@@ -37,7 +37,7 @@
 <div class="side-foot">JameenGhar · Real Estate</div></aside>
 <div class="jg-content"><header class="jg-top"><div class="top-title"><button class="menu-toggle" id="sellerMenu" type="button" aria-label="Open navigation" aria-expanded="false">☰</button> Seller Dashboard</div>
 <div class="account-chip"><span class="avatar" id="sellerAvatar">S</span><span class="account-name">Verified seller</span></div></header>
-<div class="jg-page"><div id="sellerView"></div><div id="sellerPostMount" hidden><div class="page-head"><div><div class="eyebrow">Property workspace</div><h1>Post Property</h1><p>Complete the property details and private authorization document.</p></div></div></div></div></div></section>
+<div class="jg-page"><div id="sellerView"></div><div id="sellerPostMount" hidden><div class="page-head"><div><div class="eyebrow">Property workspace</div><h1>Post Property</h1><p>Complete the property details. Authorization document photo is optional.</p></div></div></div></div></div></section>
 <form id="sellerForm" novalidate hidden>
 <button id="backToSeller" class="secondary" type="button" hidden>Back to My Working Planet</button>
 <div class="field full"><label><input id="saveListingDraft" type="checkbox" style="width:auto"> Save my unfinished listing in My Drafts and Owner Dashboard</label><p class="hint">If selected, your name and entered details, including the private pin and optional mobile, are saved privately in My Drafts and the Owner Dashboard under Unpublished Listings. Photos, video and proof must be added again.</p><label><input id="draftReminders" type="checkbox" disabled style="width:auto"> Allow JameenGhar to send listing reminders</label><p id="draftStatus" class="hint" role="status"></p></div>
@@ -67,15 +67,16 @@
 <div class="field full"><label>1. Property Front View Photo *</label><input id="propertyFrontPhoto" type="file" accept="image/jpeg,image/png,image/webp" required><span class="hint">One clear exterior/front-view photo. JPG / PNG / WebP, maximum 5 MB before processing. Visible to buyers after Owner approval.</span></div>
 <div class="field full"><label>2. Property Interior Photo *</label><input id="propertyInteriorPhoto" type="file" accept="image/jpeg,image/png,image/webp" required><span class="hint">One clear interior photo. JPG / PNG / WebP, maximum 5 MB before processing. Visible to buyers after Owner approval.</span></div>
 <div class="field full"><label>Property Video — 1 compulsory, maximum 60 seconds *</label><input id="propertyVideo" type="file" accept="video/mp4,video/webm,video/quicktime" required><span class="hint">MP4 / WebM / MOV. Maximum 60 seconds and 10 MB. Keep camera steady and show the property clearly.</span></div>
-<div class="field full"><label>Property Proof Document Photo — compulsory *</label><input id="proofDocument" type="file" accept="image/jpeg,image/png,image/webp" required><p class="privacy-highlight">One clear photo/scan of ownership, allotment/possession proof or valid broker authorization/mandate. JPG / PNG / WebP, maximum 8 MB. Your document is uploaded privately and is never shown publicly.</p></div>
-<div class="full notice">Owner approval is mandatory. Property will not be published or matched until proof-document verification. The document is private and must never be shared with buyers or other brokers.</div>
+<div class="field full"><label>Property Authorization Document Photo — optional</label><input id="proofDocument" type="file" accept="image/jpeg,image/png,image/webp"><p class="privacy-highlight">If available, add an ownership or broker authorization photo (JPG / PNG / WebP, maximum 8 MB). You can submit without it. Any document stays private.</p></div>
+<div class="full notice">Owner review is required before publication. A document is optional. Any uploaded document stays private.</div>
 <div class="full"><button type="submit">Submit Property for Owner Verification</button></div>
 </form>
 <p id="sellerInboxNotice" class="privacy-highlight" hidden role="status"></p>
 <p id="status" role="status" aria-live="polite"></p></main>
-<script type="module" src="./seller-onboarding.js?v=assist-1"></script><link rel="stylesheet" href="./whatsapp-assistant/widget.css?v=1">
+<script type="module" src="./seller-onboarding.js?v=optional-proof-1"></script><link rel="stylesheet" href="./whatsapp-assistant/widget.css?v=1">
 <script type="module" src="./whatsapp-assistant/widget.js?v=1"></script>
 </body></html>
+
 
 
 
