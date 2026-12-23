@@ -1,7 +1,7 @@
 import {offerListingHandoff} from "./whatsapp-assistant/listing-handoff.js";
 import {parseGoogleMapsPin} from "./property-location.js?v=2";
 import {rememberDashboard} from "./dashboard-return.js?v=1";
-import {mountSellerGuidance} from "./seller-form-guidance.js?v=1";
+import {mountSellerGuidance} from "./seller-form-guidance.js?v=optional-proof-1";
 import {createDemandMap} from "./demand-map.js?v=location-2";
 import {attachLocalitySearch} from "./locality-search.js?v=seller-1";
 import {readDimensions,mountDimensionHelp} from "./property-dimensions.js?v=1";
@@ -256,8 +256,8 @@ $("sellerForm").onsubmit=async e=>{
   const form=e.currentTarget,d=Object.fromEntries(new FormData(form)),front=$("propertyFrontPhoto").files[0],interior=$("propertyInteriorPhoto").files[0],video=$("propertyVideo").files[0],proof=$("proofDocument").files[0];
   const dimensions=readDimensions(d);
   if(!currentUser?.emailVerified)throw new Error("Sign in with a verified Buyer account.");
-  if(!front||!interior||!video||!proof)throw new Error("Add both photos, one video and the private proof.");
-  if(front.size>5*1024*1024||interior.size>5*1024*1024||video.size>10*1024*1024||proof.size>8*1024*1024)throw new Error("One of the files exceeds the size limit.");
+  if(!front||!interior||!video)throw new Error("Add both property photos and one video.");
+  if(front.size>5*1024*1024||interior.size>5*1024*1024||video.size>10*1024*1024||proof&&proof.size>8*1024*1024)throw new Error("One of the files exceeds the size limit.");
   if(findContactLeak([d.title,d.city,d.locality,d.facing,d.roadWidth,front.name,interior.name,video.name].join(" ")))throw new Error("Remove contact details from public text and filenames.");
   const duration=await new Promise((resolve,reject)=>{
    const el=document.createElement("video"),url=URL.createObjectURL(video);el.preload="metadata";
@@ -276,20 +276,22 @@ $("sellerForm").onsubmit=async e=>{
    if(!result.url)throw new Error("Photo upload failed.");photos.push(result.url);
   }
   const uploadedVideo=await upload("/seller-media",video,"/smart-matching/properties/videos");
-  say("Uploading private proof…");
-  const uploadedProof=await upload("/seller-proof",proof);
-  if(!uploadedVideo.url||!uploadedProof.fileId||uploadedProof.isPrivateFile!==true)throw new Error("Private proof protection could not be confirmed.");
+  let uploadedProof=null;
+  if(proof){say("Uploading private proof…");uploadedProof=await upload("/seller-proof",proof);
+   if(!uploadedProof.fileId||uploadedProof.isPrivateFile!==true)throw new Error("Private proof protection could not be confirmed.");}
+  if(!uploadedVideo.url)throw new Error("Video upload failed.");
   const propertyRef=doc(collection(db,"marketplaceProperties")),proofRef=doc(collection(db,"marketplacePrivate")),batch=writeBatch(db);
-  batch.set(proofRef,{recordType:"seller_property",recordId:propertyRef.id,declaredListerType:d.listerType,createdBy:currentUser.uid,createdByName:d.sellerName.trim(),contactEmail:currentUser.email,mapPin:d.mapPin.trim(),proofFileId:uploadedProof.fileId,proofFilePath:uploadedProof.filePath,proofFileSize:uploadedProof.fileSize,proofMimeType:uploadedProof.fileType,proofStatus:"pending",createdAt:serverTimestamp()});
+  batch.set(proofRef,{recordType:"seller_property",recordId:propertyRef.id,declaredListerType:d.listerType,createdBy:currentUser.uid,createdByName:d.sellerName.trim(),contactEmail:currentUser.email,mapPin:d.mapPin.trim(),...(uploadedProof?{proofFileId:uploadedProof.fileId,proofFilePath:uploadedProof.filePath,proofFileSize:uploadedProof.fileSize,proofMimeType:uploadedProof.fileType}:{}),proofStatus:"pending",createdAt:serverTimestamp()});
   batch.set(propertyRef,{...dimensions,title:d.title.trim(),transactionType:d.transactionType,propertyType:d.propertyType,city:d.city.trim(),locality:d.locality.trim(),approxArea:d.locality.trim()+", "+d.city.trim(),askingPrice:Number(d.askingPrice),area:Number(d.area),areaUnit:d.areaUnit,facing:d.facing.trim(),roadWidth:d.roadWidth.trim(),photoUrls:photos,photoTypes:["front","interior"],videoUrl:uploadedVideo.url,videoDurationSeconds:Math.round(duration*10)/10,videoFileSize:uploadedVideo.fileSize,photoCount:2,proofStatus:"pending",proofDocumentId:proofRef.id,status:"pending_verification",createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
   batch.set(doc(db,"sellerApplications",propertyRef.id),{sellerUid:currentUser.uid,propertyId:propertyRef.id,createdAt:serverTimestamp()});
   batch.set(doc(db,"sellerIdentity",currentUser.uid),{role:d.listerType,displayName:d.sellerName.trim(),email:currentUser.email,updatedAt:serverTimestamp()},{merge:true});
   if(!profileExists)batch.set(doc(db,"sellerProfiles",currentUser.uid),{firstPropertyId:propertyRef.id,createdAt:serverTimestamp()});
   await batch.commit();await listingDraft?.complete().catch(()=>{});form.reset();sellerMap?.clearSelection();await loadDashboard(currentUser);
-  say("Property submitted. Owner verification is required before publication.");
+  say("Property submitted for Owner review. A document photo is optional.");
  }catch(error){say(error.message||"Submission failed. Please try again.");}
  finally{button.disabled=false;}
 };
+
 
 
 
