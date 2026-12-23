@@ -46,7 +46,7 @@ export function mountBuyerWorkspace({user,db,demandIds,demand,getListings,getOve
    ["Compare list",compare.length+" / 3","Compare up to three properties","compare"],
    ["Recently viewed",recent.length,"Return to properties you opened","recent"]
   ]){
-   const b=el("button","");b.type="button";b.className="buyer-summary-card";b.append(el("strong",String(value)),el("span",label),el("small",desc));b.onclick=()=>go(target);overview.append(b);
+   const b=el("button","");b.type="button";b.className="buyer-summary-card";b.append(el("strong",String(value)),el("span",label),el("small",desc));b.setAttribute("aria-label",label+" · "+value+" · Open matching view");b.onclick=()=>go(target);overview.append(b);
   }
  }
  function showListing(id){go("browse");document.dispatchEvent(new CustomEvent("buyer-focus-listing",{detail:id}));}
@@ -54,16 +54,16 @@ export function mountBuyerWorkspace({user,db,demandIds,demand,getListings,getOve
  function removeCompare(id){compare=compare.filter(x=>x!==id);recordOwnerActivity(db,user,"buyer","remove_compared_property",id);persist(compareKey,compare);publishCompare();if(currentView==="compare")renderCollection("compare");renderOverview();}
  function renderCollection(type){
   panels.replaceChildren();
-  const c=card(type==="compare"?"Compare Properties":"Recently Viewed",type==="compare"?"Compare up to three published properties saved on this browser.":"Properties whose details or location you opened on this browser.");
-  const ids=type==="compare"?compare:recent, listings=new Map(getListings().map(p=>[p.id,p]));
-  if(!ids.length)c.append(el("p",type==="compare"?"Choose Compare on a property card to add it here.":"Open a property location or enquiry to see it here."));
+  const c=card(type==="compare"?"Compare Properties":type==="saved"?"Saved Properties":"Recently Viewed",type==="compare"?"Compare up to three published properties saved on this browser.":type==="saved"?"Your saved shortlist on this browser.":"Properties whose details or location you opened on this browser.");
+  const ids=type==="compare"?compare:type==="saved"?[...saved]:recent, listings=new Map(getListings().map(p=>[p.id,p]));
+  if(!ids.length)c.append(el("p",type==="compare"?"Choose Compare on a property card to add it here.":type==="saved"?"Save a property to add it here.":"Open a property location or enquiry to see it here."));
   const grid=el("div","");grid.className="buyer-collection-grid";c.append(grid);
   for(const id of ids){
-   const p=listings.get(id);if(!p)continue;
+   const p=listings.get(id);if(!p){const unavailable=el("article","Property no longer available");unavailable.className="buyer-collection-card";if(type==="compare"||type==="saved"){const r=el("button","Remove");r.className="workspace-action";r.onclick=()=>type==="compare"?removeCompare(id):toggle(id);unavailable.append(r);}grid.append(unavailable);continue;}
    const item=el("article","");item.className="buyer-collection-card";
    item.append(el("h3",p.title),el("p",p.location),el("p",p.purpose+" · "+p.kind),el("p","₹"+Number(p.price).toLocaleString("en-IN")),el("p",p.area||"Area not specified"));
    const b=el("button","View in listings");b.className="workspace-action";b.onclick=()=>showListing(id);item.append(b);
-   if(type==="compare"){const r=el("button","Remove");r.className="workspace-action";r.onclick=()=>removeCompare(id);item.append(r);}
+   if(type==="compare"||type==="saved"){const r=el("button","Remove");r.className="workspace-action";r.onclick=()=>type==="compare"?removeCompare(id):toggle(id);item.append(r);}
    grid.append(item);
   }
   panels.append(c);
@@ -73,12 +73,11 @@ export function mountBuyerWorkspace({user,db,demandIds,demand,getListings,getOve
  function select(view){
   currentView=view;notice.hidden=true;recordOwnerActivity(db,user,"buyer","open_section",view);
   stopChat?.();stopChat=null;
-  const extra=["requirement","account","chat","compare","recent"].includes(view);main.hidden=extra;welcome.hidden=view!=="overview";overview.hidden=view!=="overview";panels.hidden=!extra;panels.replaceChildren();
+  const extra=["requirement","account","chat","compare","recent","saved"].includes(view);main.hidden=extra;welcome.hidden=view!=="overview";overview.hidden=view!=="overview";panels.hidden=!extra;panels.replaceChildren();
   if(view==="overview"){showBrowse();renderOverview();}
   if(view==="browse")showBrowse();
   if(view==="planet")showPlanet();
-  if(view==="saved")showSaved(saved);
-  if(view==="compare"||view==="recent")renderCollection(view);
+  if(view==="compare"||view==="recent"||view==="saved")renderCollection(view);
   if(view==="chat"){stopChat=mountMarketChat(panels,db,user,"buyer",{demandIds,initialId:chatId});chatId=null;}
   if(view==="requirement"){
    const c=card("My Requirement","Your verified property search preferences.");
@@ -96,7 +95,7 @@ export function mountBuyerWorkspace({user,db,demandIds,demand,getListings,getOve
  }
  function toggle(id){const removing=saved.has(id);if(removing)saved.delete(id);else saved.add(id);recordOwnerActivity(db,user,"buyer",removing?"remove_saved_property":"save_property",id);
   try{localStorage.setItem(key,JSON.stringify([...saved]));}catch{}
-  document.dispatchEvent(new CustomEvent("buyer-saved-update",{detail:[...saved]}));renderOverview();
+  document.dispatchEvent(new CustomEvent("buyer-saved-update",{detail:[...saved]}));renderOverview();if(currentView==="saved")renderCollection("saved");
  }
  const handler=e=>toggle(e.detail);document.addEventListener("buyer-save-property",handler);
  const onViewed=e=>{recordOwnerActivity(db,user,"buyer","view_property",e.detail);recent=recordRecent(recent,e.detail);persist(historyKey,recent);renderOverview();};
@@ -105,7 +104,7 @@ export function mountBuyerWorkspace({user,db,demandIds,demand,getListings,getOve
   if(result.full){notice.textContent="Compare up to three properties. Remove one from Compare Properties to add another.";notice.hidden=false;return;}
   compare=result.ids;recordOwnerActivity(db,user,"buyer",compare.includes(id)?"compare_property":"remove_compared_property",id);persist(compareKey,compare);publishCompare();renderOverview();
  };
- const update=()=>{renderOverview();if(currentView==="recent"||currentView==="compare")renderCollection(currentView);};
+ const update=()=>{renderOverview();if(currentView==="recent"||currentView==="compare"||currentView==="saved")renderCollection(currentView);};
  document.addEventListener("buyer-property-viewed",onViewed);document.addEventListener("buyer-compare-property",onCompare);document.addEventListener("buyer-overview-update",update);
  document.dispatchEvent(new CustomEvent("buyer-saved-update",{detail:[...saved]}));
  publishCompare();

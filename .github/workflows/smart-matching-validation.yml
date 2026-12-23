@@ -99,3 +99,10 @@ jobs:
         run: |
           node --check report-drilldown.js
           node --test scripts/test-report-drilldown.mjs
+
+      - name: Validate dashboard count navigation
+        run: |
+          node --check count-navigation.js
+          node --check seller-dashboard.js
+          node --check buyer-workspace.js
+          node --test scripts/test-count-navigation.mjs

@@ -1,8 +1,8 @@
-import {mountOwnerActivity,watchOwnerActivity} from "./owner-activity-panel.js?v=2";
+import {mountOwnerActivity,watchOwnerActivity} from "./owner-activity-panel.js?v=3";
 import {mountSellerBuyerActivity} from "./seller-buyer-activity.js?v=2";
 import {createWorkspace} from "./workspace-shell.js?v=1";
 import {mountSellerOwnerOperations} from "./seller-owner-operations.js?v=4";
-import {mountOwnerControlCenter} from "./owner-control-center.js?v=1";
+import {mountOwnerControlCenter} from "./owner-control-center.js?v=2";
 import {mountNotificationDiagnostics} from "./notification-diagnostics.js?v=1";
 let mounted=false,stopOperations=null,stopActivity=null,stopTimeline=null,stopControl=null,ownerWatch=null,resumeAdmin=null;
 export function stopAdminOperations(){
