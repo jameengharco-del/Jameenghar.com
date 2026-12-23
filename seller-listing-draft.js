@@ -43,14 +43,16 @@ export function startSellerListingDraft(db,user,form){
  }
  form.addEventListener("input",change);form.addEventListener("change",change);
  consent.addEventListener("change",toggle);reminders.addEventListener("change",change);
- load();
+ const loaded=load();
  const stopNotice=onSnapshot(query(collection(db,"sellerInbox",user.uid,"items"),orderBy("createdAt","desc"),limit(10)),snap=>{
   const box=document.getElementById("sellerInboxNotice");if(!box)return;
   const reminder=snap.docs.find(s=>s.data().type==="resume_listing");
   box.hidden=!reminder;if(reminder)box.textContent="JameenGhar reminder: Your saved property draft is ready to continue. Open Post Property to resume.";
  },()=>{});
  return {
+  ready:loaded,
   async complete(){paused=true;clearTimeout(timer);await queue.catch(()=>{});if(exists){await deleteDoc(ref);exists=false;}consent.checked=false;reminders.checked=false;reminders.disabled=true;paused=false;tell("");},
   stop(){stopped=true;clearTimeout(timer);form.removeEventListener("input",change);form.removeEventListener("change",change);consent.removeEventListener("change",toggle);reminders.removeEventListener("change",change);stopNotice();}
  };
 }
+

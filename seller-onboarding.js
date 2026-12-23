@@ -1,10 +1,11 @@
+import {offerListingHandoff} from "./whatsapp-assistant/listing-handoff.js";
 import {parseGoogleMapsPin} from "./property-location.js?v=2";
 import {rememberDashboard} from "./dashboard-return.js?v=1";
 import {mountSellerGuidance} from "./seller-form-guidance.js?v=1";
 import {createDemandMap} from "./demand-map.js?v=location-2";
 import {attachLocalitySearch} from "./locality-search.js?v=seller-1";
 import {readDimensions,mountDimensionHelp} from "./property-dimensions.js?v=1";
-import {startSellerListingDraft} from "./seller-listing-draft.js?v=1";
+import {startSellerListingDraft} from "./seller-listing-draft.js?v=assist-1";
 import {initSellerDashboard} from "./seller-dashboard.js?v=workspace-1";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendEmailVerification,reload,signOut,sendPasswordResetEmail} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
@@ -99,6 +100,7 @@ async function loadDashboard(user){
  }
  if(stopWorkspace){stopWorkspace();stopWorkspace=null;}
  listingDraft?.stop();listingDraft=startSellerListingDraft(db,user,$("sellerForm"));
+ const activeDraft=listingDraft;activeDraft.ready.then(()=>{if(listingDraft===activeDraft)offerListingHandoff($("sellerForm"));});
  $("sellerIntro").hidden=false;
  $("dashboard").hidden=false;
  $("sellerMain").classList.add("workspace-open");
@@ -288,6 +290,7 @@ $("sellerForm").onsubmit=async e=>{
  }catch(error){say(error.message||"Submission failed. Please try again.");}
  finally{button.disabled=false;}
 };
+
 
 
 
