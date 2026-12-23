@@ -1,3 +1,4 @@
+import {recordOwnerActivity} from "./owner-activity-log.js?v=1";
 import {markChatRead,notifyChatRecipient} from "./chat-alerts.js?v=sound-1";
 import {collection,doc,getDoc,setDoc,addDoc,query,where,orderBy,limit,onSnapshot,serverTimestamp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
 import {sharesContact} from "./contact-guard.js";
@@ -35,7 +36,7 @@ export function mountMarketChat(root,db,user,side,{initialId=null,demandIds=[]}=
   for(const t of threads){const b=el("button","Requirement · "+t.demandId.slice(0,6),"chat-thread");b.type="button";b.setAttribute("aria-pressed",String(selected===t.id));b.onclick=()=>open(t.id);list.append(b);}
  }
  function open(id){
-  selected=id;stopMessages?.();renderList();pane.replaceChildren();
+  selected=id;recordOwnerActivity(db,user,side,"open_conversation",id);stopMessages?.();renderList();pane.replaceChildren();
   const feed=el("div",undefined,"chat-feed");feed.setAttribute("aria-live","polite");
   const form=el("form",undefined,"chat-compose"),input=el("textarea");input.maxLength=1000;input.rows=3;input.placeholder="Write about the property requirement";input.setAttribute("aria-label","Message");
   const send=el("button","Send securely");send.type="submit";form.append(input,send);pane.append(feed,form);
@@ -53,6 +54,7 @@ export function mountMarketChat(root,db,user,side,{initialId=null,demandIds=[]}=
      blocked=true;input.value="";status.textContent="Your messaging is paused because the message contained contact details. Contact JameenGhar support for review.";return;
     }
     const message=await addDoc(collection(db,"marketConversations",id,"messages"),{senderUid:user.uid,text,createdAt:serverTimestamp()});
+    recordOwnerActivity(db,user,side,"send_message",id);
     void notifyChatRecipient(user,id,message.id);
     input.value="";status.textContent="";
    }catch{status.textContent="Message could not be sent. This conversation may be unavailable.";}
@@ -61,3 +63,4 @@ export function mountMarketChat(root,db,user,side,{initialId=null,demandIds=[]}=
  }
  return ()=>{alive=false;streams.forEach(stop=>stop());stopBlock();stopMessages?.();};
 }
+

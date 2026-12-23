@@ -323,8 +323,27 @@ service cloud.firestore {
       allow delete: if isAdmin();
       allow list, update: if false;
     }
+    // Owner activity contains fixed action labels and opaque IDs only.
+    // Client signals are informational and never authorize access or publishing.
+    match /ownerActivity/{eventId} {
+      allow read: if isAdmin();
+      allow create: if isSignedIn() && request.auth.token.email_verified == true
+        && request.resource.data.keys().hasOnly(["actorUid","side","action","targetId","createdAt"])
+        && request.resource.data.keys().hasAll(["actorUid","side","action","targetId","createdAt"])
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && ((request.resource.data.side == "buyer" && request.resource.data.action in ["open_section","view_property","save_property","remove_saved_property","compare_property","remove_compared_property","open_conversation","send_message"])
+          || (request.resource.data.side == "seller" && request.resource.data.action in ["open_section","view_lead","save_lead","remove_saved_lead","check_match","open_conversation","send_message","draft_saved","submit_property","create_enquiry","create_visit","update_enquiry","update_visit","complete_enquiry","complete_visit","remove_enquiry","remove_visit"]))
+        && request.resource.data.targetId is string
+        && ((request.resource.data.action == "open_section" && request.resource.data.targetId in ["overview","browse","planet","saved","compare","recent","requirement","chat","account","leads","savedLeads","matches","workspace","properties","drafts","post","enquiries","visits","buyerForm","analytics","videos","settings"])
+          || (request.resource.data.action != "open_section"
+            && (request.resource.data.targetId == "" || request.resource.data.targetId.matches("^[A-Za-z0-9_-]{20,150}$"))));
+      allow update, delete: if false;
+    }
+
     match /marketConversations/{id} {
-      allow read: if chatParticipant(resource.data);
+      // Conversation metadata is visible to the Owner. Message bodies remain participant-only.
+      allow read: if isAdmin() || chatParticipant(resource.data);
       allow create: if hasSellerWorkspaceAccess()
         && request.resource.data.keys().hasOnly(["demandId","sellerUid","createdAt"])
         && request.resource.data.sellerUid == request.auth.uid
@@ -1280,6 +1299,7 @@ service cloud.firestore {
     }
   }
 }
+
 
 
 
