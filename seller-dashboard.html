@@ -40,7 +40,7 @@
 <div class="jg-page"><div id="sellerView"></div><div id="sellerPostMount" hidden><div class="page-head"><div><div class="eyebrow">Property workspace</div><h1>Post Property</h1><p>Complete the property details. Authorization document photo is optional.</p></div></div></div></div></div></section>
 <form id="sellerForm" novalidate hidden>
 <button id="backToSeller" class="secondary" type="button" hidden>Back to My Working Planet</button>
-<div class="field full"><label><input id="saveListingDraft" type="checkbox" style="width:auto"> Save my unfinished listing in My Drafts and Owner Dashboard</label><p class="hint">If selected, your name and entered details, including the private pin and optional mobile, are saved privately in My Drafts and the Owner Dashboard under Unpublished Listings. Photos, video and proof must be added again.</p><label><input id="draftReminders" type="checkbox" disabled style="width:auto"> Allow JameenGhar to send listing reminders</label><p id="draftStatus" class="hint" role="status"></p></div>
+<div class="field full"><p class="hint">Your unfinished details and private pin are saved automatically in My Drafts and the Owner Dashboard. Listing reminders are enabled by default and can be turned off in My Drafts. Photos, video and documents must be added again.</p><p id="draftStatus" class="hint" role="status"></p></div>
 <label>Your full name *</label><input name="sellerName" required minlength="2" maxlength="100" autocomplete="name">
 <label>Mobile for draft follow-up (optional)</label><input name="contactMobile" type="tel" inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10" autocomplete="tel-national">
 <label>Listing as *</label><select name="listerType" required><option value="">Select</option><option value="owner">Property owner</option><option value="broker">Authorized broker</option></select>
@@ -73,9 +73,10 @@
 </form>
 <p id="sellerInboxNotice" class="privacy-highlight" hidden role="status"></p>
 <p id="status" role="status" aria-live="polite"></p></main>
-<script type="module" src="./seller-onboarding.js?v=optional-proof-1"></script><link rel="stylesheet" href="./whatsapp-assistant/widget.css?v=1">
+<script type="module" src="./seller-onboarding.js?v=auto-draft-1"></script><link rel="stylesheet" href="./whatsapp-assistant/widget.css?v=1">
 <script type="module" src="./whatsapp-assistant/widget.js?v=1"></script>
 </body></html>
+
 
 
 
