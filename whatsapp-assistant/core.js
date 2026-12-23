@@ -1,3 +1,4 @@
+import {predictIntent} from "./intent-model.js";
 export const SITE = "https://jameenghar.com";
 export const WHATSAPP = "919783813961";
 export const destinations = Object.freeze({
@@ -27,24 +28,23 @@ export const routes = Object.freeze({
 });
 export function classify(input) {
   const s=String(input||"").trim().toLowerCase().slice(0,1000);
-  if (Object.hasOwn(answers,s)) return s;
-  if (/^(hi|hello|hey|namaste|namaskar|menu|help|start|hlo|0|0\s*)[! .]*$/.test(s) || !s) return "menu";
-  if (/^(1)$/.test(s))return "buy";
-  if (/^(2)$/.test(s))return "sell";
-  if (/^(3)$/.test(s))return "buyer";
-  if (/^(4)$/.test(s))return "seller";
-  if (/^(5)$/.test(s))return "update";
-  if (/^(6)$/.test(s))return "support";
+  if(Object.hasOwn(answers,s))return s;
+  if (/^(hi|hello|hey|namaste|namaskar|menu|help|start|hlo|0)[! .]*$/.test(s)||!s)return "menu";
+  const number={"1":"buy","2":"sell","3":"buyer","4":"seller","5":"update","6":"support"}[s];
+  if(number)return number;
   if (/password|passcode|pasword|login|log in|forgot|reset|पासवर्ड/.test(s))return "password";
   if (/privacy|private|document|proof|location leak|otp|निजी/.test(s))return "privacy";
-  if (/update|edit|change|my listing|my property|draft|बदल/.test(s))return "update";
+  if (/buyer dashboard|buyer account|buyer deshboard/.test(s))return "buyer";
+  if (/seller dashboard|seller account|seller deshboard|broker dashboard/.test(s))return "seller";
+  if (/update|edit|change.*(listing|price|property)|my listing|draft|बदल/.test(s))return "update";
   if (/visit|appointment|site tour|विजिट/.test(s))return "visit";
-  if (/post|sell|sale my|list my|listing|bech|बेच|पोस्ट/.test(s))return "sell";
-  if (/find.*property|buy|rent|need|chahiye|chaiye|kharid|खरीद|किराय|budget|plot|flat|house/.test(s))return "buy";
-  if (/buyer|customer dashboard/.test(s))return "buyer";
-  if (/seller|broker|owner dashboard/.test(s))return "seller";
+  if (/support|human|agent|contact|problem|madad|सहायता/.test(s))return "support";
+  if (/post|sell|list my|bech|बेच|पोस्ट/.test(s))return "sell";
+  if (/buy|rent|chahiye|chaiye|kharid|खरीद|किराय/.test(s))return "buy";
+  const predicted=predictIntent(s);if(predicted)return predicted;
+  if (/buyer/.test(s))return "buyer";
+  if (/seller|broker/.test(s))return "seller";
   if (/browse|search|property|properties|makaan|मकान/.test(s))return "browse";
-  if (/support|human|agent|contact|problem|help|madad|सहायता/.test(s))return "support";
   return "menu";
 }
 const hinglish = Object.freeze({
