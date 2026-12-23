@@ -234,6 +234,12 @@ export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProf
   try{const snap=await getDoc(doc(db,"sellerListingDrafts",user.uid));if(!alive||state.view!=="drafts")return;
    panel.replaceChildren();if(!snap.exists()){panel.append(node("p","muted","No saved drafts yet."),button("Post Property",()=>go("post"),"primary-post"));return;}
    const d=snap.data();panel.append(node("h3","",d.title||"Unfinished property"),node("p","muted",(d.locality||"Location not entered")+" · "+dateText(d.updatedAt)),button("Resume draft",()=>go("post"),"primary-post"));
+   const label=node("label","muted","Listing reminders "),toggle=document.createElement("input"),message=node("p","muted","");
+   toggle.type="checkbox";toggle.checked=d.remindersEnabled===true;label.append(toggle);panel.append(label,message);
+   toggle.addEventListener("change",async()=>{const enabled=toggle.checked;toggle.disabled=true;
+    try{await updateDoc(doc(db,"sellerListingDrafts",user.uid),{remindersEnabled:enabled,updatedAt:serverTimestamp()});message.textContent=enabled?"Reminders enabled.":"Reminders disabled.";}
+    catch{toggle.checked=!enabled;message.textContent="Could not update reminders. Please retry.";}finally{toggle.disabled=false;}
+   });
   }catch{if(alive&&state.view==="drafts")panel.textContent="Could not load your private draft. Please retry.";}
  }
  function renderProperties(){head(root,"Property workspace","My Properties","Review your listings, check their status and open your private location.");
@@ -348,6 +354,7 @@ export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProf
  go(["chat","post"].includes(requestedView)?requestedView:"leads");if(hasSellerProfile)loadProperties();else state.loading=false;
  return ()=>{alive=false;stopAlerts();stopChat?.();clearMap();stopLeads?.();stopItems?.();document.removeEventListener("keydown",escape);actions.before(chip);actions.remove();};
 }
+
 
 
 
