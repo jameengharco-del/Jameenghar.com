@@ -1,5 +1,5 @@
 import {collection,query,where,orderBy,limit,onSnapshot} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
-import {openCountList} from "./count-navigation.js?v=1";
+import {openOwnerRecordBrowser} from "./owner-record-browser.js?v=1";
 function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
 function action(label,fn){const b=el("button",label,"oc-action");b.type="button";b.onclick=fn;return b;}
 function link(label,href){const a=el("a",label,"oc-action");a.href=href;return a;}
@@ -37,7 +37,7 @@ export function mountOwnerControlCenter(root,db,kind,go){
    dest==="publishing"&&kind==="publishing"?link("Open delivery workspace","/smart-matching.html#owner-publishing"):action("View "+label+" records",()=>number.onclick?.()));
   grid.append(card);
   const base=collection(db,collectionName),q=condition?query(base,where(...condition),limit(50)):query(base,limit(50));
-  stops.push(onSnapshot(q,snap=>{number.textContent=snap.size===50?"50+":String(snap.size);note.textContent="Records currently loaded";number.type="button";number.disabled=false;number.setAttribute("aria-label","View "+label+" records · "+(snap.size===50?"50+":snap.size));number.onclick=()=>openCountList({title:label+" · loaded records",records:snap.docs,label:s=>s.data().title||s.data().sellerName||s.data().creatorName||label,detail:s=>s.data().status||"Saved record"});},
+  stops.push(onSnapshot(q,snap=>{number.textContent=snap.size===50?"50+":String(snap.size);note.textContent="Records currently loaded";number.type="button";number.disabled=false;number.setAttribute("aria-label","View "+label+" records · "+(snap.size===50?"50+":snap.size));number.onclick=()=>openOwnerRecordBrowser({title:label+" · loaded records",records:snap.docs,collectionName});},
    ()=>{number.disabled=true;number.textContent="—";note.textContent="Could not load. Reopen this tab to retry.";failed++;status.textContent="Some workspace counts are unavailable.";}));
  }
  if(kind==="overview"){
