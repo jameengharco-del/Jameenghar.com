@@ -50,6 +50,18 @@ try{
  const admin=env.authenticatedContext("P46WrdzpVWVHVC4t6vqIOYcZfxC3",{email_verified:true}).firestore();
  await assertSucceeds(getDocs(collection(admin,"sellerListingDrafts")));
  await assertSucceeds(getDocs(collection(admin,"sellerIdentity")));
+ const noProofId="bbcdefghijklmnopqrst",noProofRecord="bbcdefghijklmnopqrstu";
+ const {proofFileId,proofFilePath,proofFileSize,proofMimeType,...withoutProof}=proof;
+ const noProofBatch=writeBatch(db);
+ noProofBatch.set(doc(db,"marketplacePrivate",noProofRecord),{...withoutProof,recordId:noProofId});
+ noProofBatch.set(doc(db,"marketplaceProperties",noProofId),{...property,proofDocumentId:noProofRecord});
+ noProofBatch.set(doc(db,"sellerApplications",noProofId),{sellerUid:"buyer-a",propertyId:noProofId,createdAt:serverTimestamp()});
+ await assertSucceeds(noProofBatch.commit());
+ await assertFails(getDoc(doc(other,"marketplacePrivate",noProofRecord)));
+ await assertFails(updateDoc(doc(db,"marketplaceProperties",noProofId),{status:"active"}));
+ await assertFails(setDoc(doc(db,"marketplacePrivate","partialproof"),{...withoutProof,proofFileId:"file"}));
+ await assertFails(setDoc(doc(db,"marketplacePrivate","invalidproof"),{...proof,proofMimeType:"text/plain"}));
  console.log("PASS seller onboarding, private proof, ownership and approval boundaries");
 }finally{await env.cleanup();}
+
 

@@ -36,7 +36,7 @@ export function startSellerListingDraft(db,user,form){
    if(exists){const d=snap.data();for(const k of fields){const el=form.elements[k];if(el&&typeof d[k]==="string")el.value=d[k];}
     consent.checked=true;reminders.disabled=false;reminders.checked=d.remindersEnabled===true;
     if(parseGoogleMapsPin(d.mapPin||"")){const a=document.getElementById("openGooglePin");a.href=d.mapPin;a.hidden=false;}
-    tell("Private draft restored. Add photos, video and proof again before submitting.");
+    tell("Private draft restored. Add property photos and video before submitting. Document proof is optional.");
    }
   }catch{tell("Private draft could not be loaded.");}
   ready=true;
@@ -55,4 +55,5 @@ export function startSellerListingDraft(db,user,form){
   stop(){stopped=true;clearTimeout(timer);form.removeEventListener("input",change);form.removeEventListener("change",change);consent.removeEventListener("change",toggle);reminders.removeEventListener("change",change);stopNotice();}
  };
 }
+
 

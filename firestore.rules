@@ -1065,6 +1065,17 @@ service cloud.firestore {
     }
 
     // Owner-only private data. CRM may create only the three documented record types.
+    // A private seller record is always required for ownership and location.
+    // An authorization image may be omitted; partial or malformed file metadata is rejected.
+    function validOptionalSellerProof(d) {
+      let fields = ["proofFileId", "proofFilePath", "proofFileSize", "proofMimeType"];
+      return !d.keys().hasAny(fields) || (d.keys().hasAll(fields)
+        && d.proofFileId is string && d.proofFileId.size() > 0
+        && d.proofFilePath is string && d.proofFilePath.matches("^/private/property-proofs/.+")
+        && d.proofFileSize is number && d.proofFileSize > 0 && d.proofFileSize <= 8 * 1024 * 1024
+        && d.proofMimeType in ["image/jpeg", "image/png", "image/webp"]);
+    }
+
     function validMarketplacePrivateCreate(recordId) {
       return request.resource.data.createdBy == request.auth.uid
         && (
@@ -1093,24 +1104,15 @@ service cloud.firestore {
               "proofFileSize", "proofMimeType", "proofStatus", "createdAt"
             ])
             && request.resource.data.keys().hasAll([
-              "recordType", "recordId", "declaredListerType", "createdBy", "createdByName",
-              "contactEmail", "mapPin", "proofFileId", "proofFilePath",
-              "proofFileSize", "proofMimeType", "proofStatus", "createdAt"
+              "recordType", "recordId", "createdBy", "createdByName",
+              "contactEmail", "mapPin", "proofStatus", "createdAt"
             ])
-            && request.resource.data.declaredListerType in ["owner", "broker"]
-            && request.resource.data.recordId is string
-            && request.resource.data.recordId.size() > 0
-            && request.resource.data.mapPin is string
-            && request.resource.data.mapPin.size() > 0
+            && (!request.resource.data.keys().hasAny(["declaredListerType"])
+              || request.resource.data.declaredListerType in ["owner", "broker"])
+            && request.resource.data.recordId is string && request.resource.data.recordId.size() > 0
+            && request.resource.data.mapPin is string && request.resource.data.mapPin.size() > 0
             && request.resource.data.mapPin.size() <= 2000
-            && request.resource.data.proofFileId is string
-            && request.resource.data.proofFileId.size() > 0
-            && request.resource.data.proofFilePath is string
-            && request.resource.data.proofFilePath.matches("^/private/property-proofs/.+")
-            && request.resource.data.proofFileSize is number
-            && request.resource.data.proofFileSize > 0
-            && request.resource.data.proofFileSize <= 8 * 1024 * 1024
-            && request.resource.data.proofMimeType in ["image/jpeg", "image/png", "image/webp"]
+            && validOptionalSellerProof(request.resource.data)
             && request.resource.data.proofStatus == "pending"
             && request.resource.data.createdAt == request.time
           )
@@ -1173,6 +1175,7 @@ service cloud.firestore {
         || ((isApprovedCRM() || isApprovedPropertyUploader())
           && validMarketplacePrivateCreate(recordId))
         || (hasSellerUploadPermit() && request.resource.data.recordType == "seller_property"
+          && request.resource.data.declaredListerType in ["owner", "broker"]
           && request.resource.data.contactEmail == request.auth.token.email
           && request.resource.data.createdByName is string
           && request.resource.data.createdByName.size() >= 2
@@ -1277,6 +1280,7 @@ service cloud.firestore {
     }
   }
 }
+
 
 
 

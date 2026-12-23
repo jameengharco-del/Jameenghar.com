@@ -14,7 +14,8 @@ const fields = [
  ["propertyFrontPhoto","Add a clear front-view photo, up to 5 MB."],
  ["propertyInteriorPhoto","Add a clear interior photo, up to 5 MB."],
  ["propertyVideo","Add a video up to 60 seconds and 10 MB."],
- ["proofDocument","Add an ownership or authorization photo, up to 8 MB."]
+ ["proofDocument","Optional document must be JPG, PNG or WebP, up to 8 MB."]
+
 ];
 const fileLimits={propertyFrontPhoto:5,propertyInteriorPhoto:5,propertyVideo:10,proofDocument:8};
 export function mountSellerGuidance(form,{onMapFocus=()=>{}}={}) {
@@ -40,7 +41,7 @@ export function mountSellerGuidance(form,{onMapFocus=()=>{}}={}) {
    if(["title","city","locality"].includes(key))invalid ||= /@|https?:\/\/|[0-9]{10}/i.test(el.value);
    if(["askingPrice","area"].includes(key))invalid ||= !Number.isFinite(Number(el.value))||Number(el.value)<=0;
    if(fileLimits[key]){
-    const file=el.files?.[0];invalid=!file||file.size>fileLimits[key]*1024*1024;
+    const file=el.files?.[0];invalid=(!file&&key!=="proofDocument")||!!file&&file.size>fileLimits[key]*1024*1024;
     if(file&&file.type)invalid ||= !(key==="propertyVideo"?["video/mp4","video/webm","video/quicktime"]:["image/jpeg","image/png","image/webp"]).includes(file.type);
    }
    if(invalid)out.push([key,help]);
@@ -81,3 +82,4 @@ export function mountSellerGuidance(form,{onMapFocus=()=>{}}={}) {
  form.addEventListener("reset",()=>{attempted=false;paint([]);});
  return {validate,showIssue};
 }
+
