@@ -1,0 +1,6 @@
+.report-number{border:1px solid #f4c59e;border-radius:8px;background:#fff7ed;color:#9a3412;padding:5px 11px;font:inherit;font-weight:750;cursor:pointer;min-width:34px}
+.report-number:hover,.report-number:focus-visible{background:#ffedd5;outline-color:#c2410c}
+.report-drilldown{width:min(620px,92vw);max-height:80vh;overflow:auto;border:1px solid #d8e3d9;border-radius:16px;padding:22px;color:#24392e;background:white}
+.report-drilldown::backdrop{background:#17251cb0}.report-drilldown h2,.report-drilldown h3{color:#064d2b}
+.report-drill-row{display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid #e2e8df;padding:12px 0}
+.report-drill-row p{margin:4px 0}.report-drill-row small{display:block;color:#526258}.report-drilldown button{cursor:pointer}

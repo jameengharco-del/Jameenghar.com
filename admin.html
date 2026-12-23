@@ -7,6 +7,7 @@
 <title>JameenGhar Dashboard | Real Estate Management</title>
 <link rel="stylesheet" href="./workspace-shell.css?v=1">
 <link rel="stylesheet" href="./owner-control.css?v=1">
+<link rel="stylesheet" href="./report-drilldown.css?v=1">
 
 <style>
 :root{
@@ -558,6 +559,7 @@ header{justify-content:center;text-align:center}
 
 <script type="module">
 
+import {createReportIndex,openReportDrilldown,REPORT_METRICS} from "./report-drilldown.js?v=1";
 import {mountAdminWorkspace,stopAdminOperations} from "./admin-workspace.js?v=owner-control-4";
 import {syncSellerDemandCards} from "./seller-demand-sync.js";
 import {mountDashboardLoginControls} from "./dashboard-login-controls.js?v=seller-1";
@@ -1383,7 +1385,7 @@ return;
 filtered.forEach(lead=>{
 
 const box=document.createElement("div");
-box.className="leadbox";
+box.className="leadbox";box.dataset.leadId=lead.id;box.tabIndex=-1;
 
 const title=document.createElement("h3");
 title.textContent=lead.customerName||"Name not provided";
@@ -1704,6 +1706,12 @@ return new Date(now.getFullYear(),now.getMonth(),1);
 return null;
 }
 
+function openLeadFromReport(id){
+ $("leadSearch").value="";renderLeads();
+ const reveal=()=>{const box=[...$("leadsList").querySelectorAll("[data-lead-id]")].find(e=>e.dataset.leadId===id);if(box){box.scrollIntoView({behavior:"smooth",block:"center"});box.focus({preventScroll:true});}};
+ if(location.hash!=="#leads"){window.addEventListener("hashchange",()=>requestAnimationFrame(reveal),{once:true});location.hash="leads";}
+ else requestAnimationFrame(reveal);
+}
 async function loadPerformanceReports(){
 const root=$("performanceReportContent");
 if(!root)return;
@@ -1711,14 +1719,14 @@ root.textContent="Preparing performance report...";
 try{
 const period=$("reportPeriod").value||"month";
 const start=reportPeriodStart(period);
-const rows=new Map();
+const rows=new Map(),reportIndex=createReportIndex();
 approvedAgents.forEach(agent=>{
 rows.set(agent.id,{id:agent.id,name:agent.name,assigned:0,followups:0,siteVisits:0,negotiations:0,won:0,lost:0});
 });
 let totalAssigned=0,totalWon=0;
 allLeads.forEach(lead=>{
 const row=rows.get(lead.assignedTo);
-if(row){row.assigned++;totalAssigned++;}
+if(row){row.assigned++;totalAssigned++;reportIndex.add("assigned",row.id,lead.id);}
 });
 
 // Read each lead's activity history once. The Owner setting decides how pipeline stages are attributed.
@@ -1736,7 +1744,7 @@ const inPeriod=!start||(eventDate&&eventDate>=start);
 if(type==="follow-up"){
 if(inPeriod){
 const actorRow=rows.get(actorId);
-if(actorRow)actorRow.followups++;
+if(actorRow){actorRow.followups++;reportIndex.add("followups",actorId,lead.id,eventDate?eventDate.toLocaleString("en-IN",{timeZone:"Asia/Kolkata"}):"Date unavailable");}
 }
 hasFollowupActivity=true;
 if(preserveTransferHistory&&actorId){
@@ -1768,28 +1776,29 @@ for(const [stage,consultantIds] of leadStageCredits.entries()){
 consultantIds.forEach(id=>{
 const row=rows.get(id);
 if(!row)return;
-if(stage==="site-visit")row.siteVisits++;
-if(stage==="negotiation")row.negotiations++;
-if(stage==="closed-won")row.won++;
-if(stage==="closed-lost")row.lost++;
+const metric={"site-visit":"siteVisits",negotiation:"negotiations","closed-won":"won","closed-lost":"lost"}[stage];
+if(metric){row[metric]++;reportIndex.add(metric,id,lead.id);}
 });
 }
 }else{
 // OFF: attribute the current pipeline stage only to the currently assigned consultant.
 const currentRow=rows.get(lead.assignedTo);
 if(currentRow){
-if(currentStage==="site-visit")currentRow.siteVisits++;
-if(currentStage==="negotiation")currentRow.negotiations++;
-if(currentStage==="closed-won")currentRow.won++;
-if(currentStage==="closed-lost")currentRow.lost++;
+const metric={"site-visit":"siteVisits",negotiation:"negotiations","closed-won":"won","closed-lost":"lost"}[currentStage];
+if(metric){currentRow[metric]++;reportIndex.add(metric,currentRow.id,lead.id);}
 }
 }
 });
 await Promise.all(activityJobs);
 totalWon=Array.from(rows.values()).reduce((sum,row)=>sum+row.won,0);
-$("reportAssigned").textContent=totalAssigned;
-$("reportWon").textContent=totalWon;
-$("reportConversion").textContent=totalAssigned?Math.round((totalWon/totalAssigned)*100)+"%":"0%";
+const show=(metric,id="",name="All consultants")=>openReportDrilldown({index:reportIndex,metric,consultant:id,name,leads:allLeads,period:$("reportPeriod").selectedOptions[0]?.textContent||period,openLead:openLeadFromReport});
+function numberButton(value,metric,id="",name="All consultants"){
+ const b=document.createElement("button");b.type="button";b.className="report-number";b.textContent=String(value);
+ b.setAttribute("aria-label",name+" · "+REPORT_METRICS[metric]+" · "+value+" · Open leads");b.onclick=()=>show(metric,id,name);return b;
+}
+$("reportAssigned").replaceChildren(numberButton(totalAssigned,"assigned"));
+$("reportWon").replaceChildren(numberButton(totalWon,"won"));
+$("reportConversion").replaceChildren(numberButton(totalAssigned?Math.round(totalWon/totalAssigned*100)+"%":"0%","conversion"));
 const activeRows=Array.from(rows.values()).sort((a,b)=>a.name.localeCompare(b.name));
 if(!activeRows.length){root.className="report-empty";root.textContent="No approved consultants found.";return;}
 const wrap=document.createElement("div");wrap.className="performance-table-wrap";
@@ -1800,7 +1809,11 @@ thead.appendChild(header);const tbody=document.createElement("tbody");
 activeRows.forEach(row=>{
 const tr=document.createElement("tr");
 const conversion=row.assigned?Math.round(row.won/row.assigned*100)+"%":"0%";
-[row.name,row.assigned,row.followups,row.siteVisits,row.negotiations,row.won,row.lost,conversion].forEach((value,index)=>{const td=document.createElement("td");td.textContent=String(value);if(index>0)td.className="num";tr.appendChild(td);});
+[row.name,row.assigned,row.followups,row.siteVisits,row.negotiations,row.won,row.lost,conversion].forEach((value,index)=>{
+ const td=document.createElement("td"),metric=["","assigned","followups","siteVisits","negotiations","won","lost","conversion"][index];
+ if(metric){td.className="num";td.append(numberButton(value,metric,row.id,row.name));}else td.textContent=String(value);
+ tr.appendChild(td);
+});
 tbody.appendChild(tr);
 });
 table.append(thead,tbody);wrap.appendChild(table);root.className="";root.innerHTML="";root.appendChild(wrap);
