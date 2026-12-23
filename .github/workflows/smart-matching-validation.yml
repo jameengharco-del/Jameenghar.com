@@ -94,3 +94,8 @@ jobs:
           node --check seller-owner-operations.js
           node --check seller-buyer-activity.js
           node --test scripts/test-owner-activity-review.mjs scripts/test-owner-activity-panel.mjs
+
+      - name: Test performance report drilldowns
+        run: |
+          node --check report-drilldown.js
+          node --test scripts/test-report-drilldown.mjs
