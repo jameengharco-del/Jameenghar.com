@@ -13,7 +13,7 @@ export function mountSellerOwnerOperations(db,container){
   drafts.hidden=active!=="drafts";roles.hidden=active!=="roles";more.hidden=active!=="drafts"||!last;
   draftButton.setAttribute("aria-pressed",String(active==="drafts"));roleButton.setAttribute("aria-pressed",String(active==="roles"));
   drafts.replaceChildren();roles.replaceChildren();
-  for(const s of draftRows.filter(s=>matches(s.data()))){
+  for(const s of draftRows.filter(s=>matches(s.data())).sort((a,b)=>(a.data().sellerName||"").localeCompare(b.data().sellerName||"","en-IN",{sensitivity:"base"})||(b.data().updatedAt?.toMillis?.()||0)-(a.data().updatedAt?.toMillis?.()||0))){
    const d=s.data(),card=make("details","");card.className="notice";
    card.append(make("summary","Unpublished by "+(d.sellerName||"Name not entered")+" · "+showDate(d.updatedAt)));
    card.append(make("p","Mobile: "+(d.contactMobile||"Not provided")+" · "+(d.listerType||"Role not selected")));

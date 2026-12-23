@@ -23,7 +23,7 @@ export function mountAdminWorkspace(db,auth){
   {id:"leads",label:"Lead Management",icon:"leads"},
   {id:"accounts",label:"Account Approvals",icon:"user"},
   {id:"listings",label:"Listings & Review",icon:"file",group:"Operations"},
-  {id:"drafts",label:"Drafts & Seller Roles",icon:"file"},
+  {id:"drafts",label:"Unpublished Listings & Roles",icon:"file"},
   {id:"matching",label:"Matching & Deals",icon:"target"},
   {id:"publishing",label:"Social Publishing",icon:"link"},
   {id:"sellerBuyer",label:"Seller Buyer Activity",icon:"leads"},

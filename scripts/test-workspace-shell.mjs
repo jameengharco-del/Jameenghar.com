@@ -13,7 +13,7 @@ test("buyer and owner navigation retain existing access boundaries",()=>{
  for(const v of ["My Planet","My Requirement","Saved Properties","Account Settings"])assert.ok(buyer.includes(v));
  for(const v of ["Lead Management","Account Approvals","Performance Reports","Unpublished Listings"])assert.ok(admin.includes(v));
  assert.ok(page.includes("if(user.uid===OWNER_UID)"));
- assert.ok(page.includes("mountAdminWorkspace(db)"));
+ assert.ok(page.includes("mountAdminWorkspace(db,auth)"));
  assert.ok(!buyer.includes("marketplacePrivate"));
 });
 
@@ -28,3 +28,4 @@ test("private drafts remain accessible from seller and owner workspaces",()=>{
  assert.ok(draft.includes("remindersEnabled:true"));
  assert.ok(seller.includes("Listing reminders"));
 });
+
