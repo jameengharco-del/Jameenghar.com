@@ -22,5 +22,9 @@ test("private drafts remain accessible from seller and owner workspaces",()=>{
  assert.ok(seller.includes("My Drafts")&&seller.includes("Resume draft"));
  assert.ok(seller.includes('doc(db,"sellerListingDrafts",user.uid)'));
  assert.ok(owner.includes("Unpublished by ")&&owner.includes("localeCompare"));
- assert.ok(form.includes("My Drafts and Owner Dashboard"));
+ assert.ok(form.includes("My Drafts and the Owner Dashboard"));
+ assert.ok(!form.includes('id="saveListingDraft"')&&!form.includes('id="draftReminders"'));
+ const draft=read("seller-listing-draft.js");
+ assert.ok(draft.includes("remindersEnabled:true"));
+ assert.ok(seller.includes("Listing reminders"));
 });
