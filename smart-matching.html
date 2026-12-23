@@ -19,6 +19,7 @@ input,select,textarea{width:100%;padding:12px;border:1px solid #d2d9d1;border-ra
 .dimension-details{border:1px solid #dce5dc;border-radius:12px;padding:12px;background:#f7faf6}.dimension-details summary{font-weight:700;color:#064d2b;cursor:pointer}.dimension-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:10px;margin:12px 0}.dimension-grid label{display:grid;gap:5px}
 </style>
 <link rel="stylesheet" href="./owner-smart-tabs.css?v=1">
+<link rel="stylesheet" href="./owner-control.css?v=1">
 </head>
 <body>
 <header><a href="index.html"><img src="jameenghar-logo.png" alt="JameenGhar"></a><div class="tag">REAL ESTATE SMART MATCHING</div><button type="button" id="smartLogout" class="hidden" style="background:var(--g)">Logout</button></header>
@@ -98,7 +99,7 @@ input,select,textarea{width:100%;padding:12px;border:1px solid #d2d9d1;border-ra
 </main>
 <script type="module">
 import {readDimensions,dimensionText,mountDimensionHelp} from "./property-dimensions.js?v=1";
-import {mountSellerOwnerOperations} from "./seller-owner-operations.js?v=1";
+import {mountSellerOwnerOperations} from "./seller-owner-operations.js?v=4";
 import {publicAreaFromExact} from "./property-location.js?v=1";
 import {mountDashboardLoginControls} from "./dashboard-login-controls.js?v=seller-1";
 import {scorePair} from "./smart-match-core.js";
