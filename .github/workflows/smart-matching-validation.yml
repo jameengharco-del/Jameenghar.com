@@ -84,3 +84,13 @@ jobs:
           node --check owner-activity-panel.js
           node --test scripts/test-owner-activity-types.mjs
           firebase emulators:exec --only firestore --project demo-jameenghar "node scripts/test-owner-activity-rules.mjs"
+
+
+      - name: Test Owner control center and activity review
+        run: |
+          node --check admin-workspace.js
+          node --check owner-control-center.js
+          node --check owner-smart-tabs.js
+          node --check seller-owner-operations.js
+          node --check seller-buyer-activity.js
+          node --test scripts/test-owner-activity-review.mjs scripts/test-owner-activity-panel.mjs

@@ -1,6 +1,6 @@
-import {recordOwnerActivity} from "./owner-activity-log.js?v=1";
+import {recordOwnerActivity} from "./owner-activity-log.js?v=2";
 import {mountChatAlerts} from "./chat-alerts.js?v=sound-1";
-import {mountMarketChat} from "./market-chat.js?v=owner-activity-1";
+import {mountMarketChat} from "./market-chat.js?v=owner-review-2";
 import {createWorkspace} from "./workspace-shell.js?v=workspace-1";
 import {toggleCompare,recordRecent} from "./dashboard-tools.js?v=1";
 export function mountBuyerWorkspace({user,db,demandIds,demand,getListings,getOverview,showBrowse,showPlanet,showSaved,signOut,resetPassword}){
@@ -112,5 +112,6 @@ export function mountBuyerWorkspace({user,db,demandIds,demand,getListings,getOve
  panels.hidden=true;
  return {select(view){go(view);},destroy(){stopAlerts();stopChat?.();document.removeEventListener("buyer-save-property",handler);document.removeEventListener("buyer-property-viewed",onViewed);document.removeEventListener("buyer-compare-property",onCompare);document.removeEventListener("buyer-overview-update",update);welcome.remove();overview.remove();notice.remove();anchor.replaceWith(main);ws.shell.remove();document.body.classList.remove("buyer-workspace-on");}};
 }
+
 
 

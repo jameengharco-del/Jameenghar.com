@@ -1,4 +1,4 @@
-import {recordOwnerActivity} from "./owner-activity-log.js?v=1";
+import {recordOwnerActivity} from "./owner-activity-log.js?v=2";
 import {parseGoogleMapsPin} from "./property-location.js?v=2";
 import {doc,getDoc,setDoc,deleteDoc,onSnapshot,serverTimestamp,collection,query,orderBy,limit} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
 
@@ -49,6 +49,7 @@ export function startSellerListingDraft(db,user,form){
   stop(){stopped=true;clearTimeout(timer);form.removeEventListener("input",change);form.removeEventListener("change",change);stopNotice();}
  };
 }
+
 
 
 

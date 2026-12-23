@@ -1,44 +1,68 @@
-import {mountOwnerActivity} from "./owner-activity-panel.js?v=1";
-import {mountSellerBuyerActivity} from "./seller-buyer-activity.js?v=1";
+import {mountOwnerActivity,watchOwnerActivity} from "./owner-activity-panel.js?v=2";
+import {mountSellerBuyerActivity} from "./seller-buyer-activity.js?v=2";
 import {createWorkspace} from "./workspace-shell.js?v=1";
-let mounted=false,stopOperations=null,stopActivity=null,stopTimeline=null;
 import {mountSellerOwnerOperations} from "./seller-owner-operations.js?v=3";
-export function stopAdminOperations(){stopOperations?.();stopOperations=null;stopActivity?.();stopActivity=null;stopTimeline?.();stopTimeline=null;}
-export function mountAdminWorkspace(db){
- document.body.classList.add("admin-workspace-on");if(mounted)return;mounted=true;
- const root=document.getElementById("ownerCard"),nodes=[...root.children];
- const index=el=>nodes.indexOf(el);
- const accounts=nodes.findIndex(n=>n.tagName==="H3"&&n.textContent.includes("Dashboard & Owner Account"));
- const follow=nodes.findIndex(n=>n.tagName==="HR"),reports=index(document.getElementById("performanceReports"));
- const toolbar=index(document.getElementById("leadSearch").parentElement);
- const logout=document.getElementById("ownerLogout");
- if([accounts,follow,reports,toolbar].some(x=>x<0))return;
- const panels={};
- const ws=createWorkspace({label:"Admin Dashboard",items:[
-  {id:"overview",label:"Overview",icon:"overview"},{id:"activity",label:"Buyer & Seller Activity",icon:"leads"},{id:"leads",label:"Lead Management",icon:"leads"},
-  {id:"accounts",label:"Account Approvals",icon:"user"},{id:"reports",label:"Performance Reports",icon:"chart"},
-  {id:"matching",label:"Smart Matching",icon:"target",href:"/smart-matching.html"},
-  {id:"drafts",label:"Unpublished Listings & Seller Roles",icon:"file"},{id:"sellerBuyer",label:"Seller Buyer Activity",icon:"leads"},
-  {id:"stays",label:"Stays Management",icon:"home",href:"/daybnb-admin.html"},
-  {id:"website",label:"JameenGhar Website",icon:"link",href:"/"}
- ],onSelect(id){for(const [k,p] of Object.entries(panels))p.hidden=k!==id;
-  if(id!=="activity"&&stopTimeline){stopTimeline();stopTimeline=null;}
-  if(id==="activity"&&!stopTimeline)stopTimeline=mountOwnerActivity(panels.activity,db);
-  if(id==="drafts"&&!stopOperations)stopOperations=mountSellerOwnerOperations(db,panels.drafts);
- }});
- for(const id of ["overview","activity","accounts","leads","reports","drafts","sellerBuyer"]){const p=document.createElement("section");p.className="workspace-view admin-view";p.hidden=id!=="overview";panels[id]=p;ws.content.append(p);}
- const append=(id,arr)=>arr.filter(n=>n!==logout).forEach(n=>panels[id].append(n));
- append("overview",nodes.slice(0,accounts));append("accounts",nodes.slice(accounts,follow));
- append("overview",nodes.slice(follow,reports));append("reports",nodes.slice(reports,toolbar));append("leads",nodes.slice(toolbar));
- stopActivity=mountSellerBuyerActivity(panels.sellerBuyer,db,count=>{
-  const btn=[...ws.side.querySelectorAll("button")].find(b=>b.textContent.startsWith("Seller Buyer Activity"));
-  if(btn){btn.title=count+" seller buyer submissions";let badge=btn.querySelector(".activity-count");
-   if(!badge){badge=document.createElement("span");badge.className="activity-count";btn.append(badge);}
-   badge.textContent=String(count);badge.hidden=!count;
-  }
-  ws.actions.dataset.sellerBuyerCount=String(count);
- });
- ws.actions.append(logout);root.append(ws.shell);
+import {mountOwnerControlCenter} from "./owner-control-center.js?v=1";
+import {mountNotificationDiagnostics} from "./notification-diagnostics.js?v=1";
+let mounted=false,stopOperations=null,stopActivity=null,stopTimeline=null,stopControl=null,ownerWatch=null,resumeAdmin=null;
+export function stopAdminOperations(){
+ stopOperations?.();stopOperations=null;stopActivity?.();stopActivity=null;stopTimeline?.();stopTimeline=null;
+ stopControl?.();stopControl=null;ownerWatch?.stop();ownerWatch=null;
 }
-
-
+export function mountAdminWorkspace(db,auth){
+ document.body.classList.add("admin-workspace-on");if(mounted){resumeAdmin?.();return;}mounted=true;
+ const root=document.getElementById("ownerCard"),nodes=[...root.children];
+ const accounts=nodes.findIndex(n=>n.tagName==="H3"&&n.textContent.includes("Dashboard & Owner Account"));
+ const follow=nodes.findIndex(n=>n.tagName==="HR"),reports=nodes.indexOf(document.getElementById("performanceReports"));
+ const toolbar=nodes.indexOf(document.getElementById("leadSearch").parentElement),logout=document.getElementById("ownerLogout");
+ if([accounts,follow,reports,toolbar].some(x=>x<0))return;
+ const panels={};let current="overview";
+ const ws=createWorkspace({label:"Owner Dashboard",items:[
+  {id:"overview",label:"Command Center",icon:"overview",group:"Workspace"},
+  {id:"activity",label:"Buyer & Seller Activity",icon:"leads"},
+  {id:"leads",label:"Lead Management",icon:"leads"},
+  {id:"accounts",label:"Account Approvals",icon:"user"},
+  {id:"listings",label:"Listings & Review",icon:"file",group:"Operations"},
+  {id:"drafts",label:"Unpublished Listings & Roles",icon:"file"},
+  {id:"matching",label:"Matching & Deals",icon:"target"},
+  {id:"publishing",label:"Social Publishing",icon:"link"},
+  {id:"sellerBuyer",label:"Seller Buyer Activity",icon:"leads"},
+  {id:"reports",label:"Performance Reports",icon:"chart",group:"Management"},
+  {id:"notifications",label:"Notifications",icon:"link"},
+  {id:"stays",label:"Stays Management",icon:"home"},
+  {id:"website",label:"JameenGhar Website",icon:"link",href:"/"}
+ ],onSelect:id=>go(id)});
+ function go(id){if(!panels[id])return;ws.select(id);navigate(id);history.replaceState(null,"","#"+id);}
+ function navigate(id){
+  current=id;for(const [k,p] of Object.entries(panels))p.hidden=k!==id;
+  stopControl?.();stopControl=null;
+  if(id!=="activity"&&stopTimeline){stopTimeline();stopTimeline=null;}
+  if(id==="activity"){ownerWatch?.seen();if(!stopTimeline)stopTimeline=mountOwnerActivity(panels.activity,db);}
+  if(id==="drafts"&&!stopOperations)stopOperations=mountSellerOwnerOperations(db,panels.drafts);
+  if(["overview","listings","matching","publishing","stays"].includes(id))stopControl=mountOwnerControlCenter(panels[id],db,id,go);
+  if(id==="notifications")mountNotificationDiagnostics(auth,db,panels.notifications);
+ }
+ for(const id of ["overview","activity","accounts","leads","reports","drafts","sellerBuyer","listings","matching","publishing","notifications","stays"]){
+  const p=document.createElement("section");p.className="workspace-view admin-view";p.hidden=id!=="overview";panels[id]=p;ws.content.append(p);
+ }
+ const append=(id,arr)=>arr.filter(n=>n!==logout).forEach(n=>panels[id].append(n));
+ const legacy=document.createElement("div");legacy.hidden=true;legacy.append(...nodes.slice(0,accounts));ws.content.append(legacy);
+ append("accounts",nodes.slice(accounts,follow));append("leads",nodes.slice(follow,reports));append("reports",nodes.slice(reports,toolbar));append("leads",nodes.slice(toolbar));
+ const sync=document.getElementById("syncSellerDemands"),syncStatus=document.getElementById("sellerDemandSyncStatus");
+ if(sync){const block=document.createElement("div");block.className="oc-card";const h=document.createElement("h2");h.textContent="Lead synchronization";block.append(h,sync);if(syncStatus)block.append(syncStatus);panels.leads.prepend(block);}
+ function startSubscriptions(){
+  stopActivity=mountSellerBuyerActivity(panels.sellerBuyer,db,count=>{
+   const btn=[...ws.side.querySelectorAll("button")].find(b=>b.textContent.startsWith("Seller Buyer Activity"));
+   if(btn){let badge=btn.querySelector(".activity-count");if(!badge){badge=document.createElement("span");badge.className="activity-count";btn.append(badge);}badge.textContent=String(count);badge.hidden=!count;}
+  });
+  ownerWatch=watchOwnerActivity(db,unseen=>{
+   const b=[...ws.side.querySelectorAll("button")].find(x=>x.textContent.startsWith("Buyer & Seller Activity"));if(!b)return;
+   let badge=b.querySelector(".oa-new");if(!badge){badge=document.createElement("span");badge.className="activity-count oa-new";b.append(badge);}
+   badge.textContent="New";badge.hidden=!unseen||current==="activity";
+  });
+  navigate(current);
+ }
+ const initial=location.hash.slice(1);if(panels[initial]){current=initial;ws.select(initial);}
+ window.addEventListener("hashchange",()=>{const id=location.hash.slice(1);if(panels[id]&&id!==current)go(id);});
+ resumeAdmin=()=>{stopAdminOperations();startSubscriptions();};ws.actions.append(logout);root.append(ws.shell);startSubscriptions();
+}

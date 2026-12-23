@@ -1,4 +1,4 @@
-import {recordOwnerActivity} from "./owner-activity-log.js?v=1";
+import {appendOwnerActivity} from "./owner-activity-log.js?v=2";
 import {offerListingHandoff} from "./whatsapp-assistant/listing-handoff.js";
 import {parseGoogleMapsPin} from "./property-location.js?v=2";
 import {rememberDashboard} from "./dashboard-return.js?v=1";
@@ -6,8 +6,8 @@ import {mountSellerGuidance} from "./seller-form-guidance.js?v=optional-proof-1"
 import {createDemandMap} from "./demand-map.js?v=location-2";
 import {attachLocalitySearch} from "./locality-search.js?v=seller-1";
 import {readDimensions,mountDimensionHelp} from "./property-dimensions.js?v=1";
-import {startSellerListingDraft} from "./seller-listing-draft.js?v=owner-activity-1";
-import {initSellerDashboard} from "./seller-dashboard.js?v=owner-activity-1";
+import {startSellerListingDraft} from "./seller-listing-draft.js?v=owner-review-2";
+import {initSellerDashboard} from "./seller-dashboard.js?v=owner-review-2";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendEmailVerification,reload,signOut,sendPasswordResetEmail} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
 import {getFirestore,doc,collection,getDoc,getDocs,query,where,setDoc,writeBatch,serverTimestamp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
@@ -287,11 +287,12 @@ $("sellerForm").onsubmit=async e=>{
   batch.set(doc(db,"sellerApplications",propertyRef.id),{sellerUid:currentUser.uid,propertyId:propertyRef.id,createdAt:serverTimestamp()});
   batch.set(doc(db,"sellerIdentity",currentUser.uid),{role:d.listerType,displayName:d.sellerName.trim(),email:currentUser.email,updatedAt:serverTimestamp()},{merge:true});
   if(!profileExists)batch.set(doc(db,"sellerProfiles",currentUser.uid),{firstPropertyId:propertyRef.id,createdAt:serverTimestamp()});
-  await batch.commit();recordOwnerActivity(db,currentUser,"seller","submit_property",propertyRef.id);await listingDraft?.complete().catch(()=>{});form.reset();sellerMap?.clearSelection();await loadDashboard(currentUser);
+  appendOwnerActivity(batch,db,currentUser,"seller","submit_property",propertyRef.id);await batch.commit();await listingDraft?.complete().catch(()=>{});form.reset();sellerMap?.clearSelection();await loadDashboard(currentUser);
   say("Property submitted for Owner review. A document photo is optional.");
  }catch(error){say(error.message||"Submission failed. Please try again.");}
  finally{button.disabled=false;}
 };
+
 
 
 
