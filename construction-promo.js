@@ -34,9 +34,11 @@ function featuredProducts() {
     const [app,db]=await Promise.all([
       import('https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js'),
       import('https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js')]);
-    const instance=app.getApps().length?app.getApp():app.initializeApp({
+    // Keep public catalogue reads independent of the dashboard's default Firebase app.
+    const name='jgh-public-promos';
+    const instance=app.getApps().find(item=>item.name===name)??app.initializeApp({
       apiKey:'AIzaSyCLqBPwR6LfBHRe-pplNaRvztujCEOy2l8',authDomain:'jameenghar-ffdfd.firebaseapp.com',
-      projectId:'jameenghar-ffdfd',appId:'1:554797022939:web:5abc3fd7e68ea6aeca56fe'});
+      projectId:'jameenghar-ffdfd',appId:'1:554797022939:web:5abc3fd7e68ea6aeca56fe'},name);
     const result=await db.getDocs(db.query(db.collection(db.getFirestore(instance),'constructionProducts'),db.where('status','==','published'),db.limit(3)));
     return result.docs.map(d=>({...d.data(),id:d.id}));
   })();
