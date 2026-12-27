@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="base-uri 'self'; object-src 'none'; script-src 'self' https://www.gstatic.com https://apis.google.com 'sha256-EHuol6BTtWktEqoNQ6ZkMw/QfA+GdVN9nM/W+cF2Zlo=' 'sha256-pj6FwUKw+l7hZTZsRNCA8urmKwnmPFyLj62JgAalJL8=' 'sha256-siMNwmsyoYkBJx7tvJO5nehExOvpvS3TgkPrV509Jxw='; worker-src 'self' blob: https://cdn.jsdelivr.net; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="base-uri 'self'; object-src 'none'; script-src 'self' https://www.gstatic.com https://apis.google.com 'sha256-EHuol6BTtWktEqoNQ6ZkMw/QfA+GdVN9nM/W+cF2Zlo=' 'sha256-pj6FwUKw+l7hZTZsRNCA8urmKwnmPFyLj62JgAalJL8=' 'sha256-HrIgx4Dym9oYwR2ohGyaiCaqzRwOn+dh2ZW+qrSY5m4='; worker-src 'self' blob: https://cdn.jsdelivr.net; upgrade-insecure-requests">
 <link rel="stylesheet" href="/site-care.css"><script type="module" src="/site-care.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Explore reviewed property listings for buying and renting in Jaipur with JameenGhar. Search by locality, type and budget.">
@@ -151,7 +151,7 @@
     <div class="wrap">
       <div class="section-head"><div><h2>Explore properties</h2><p>Explore reviewed listings by location, property type and budget.</p></div><button class="btn btn-outline" id="postSection">＋ List your property</button></div>
       <div class="chips" id="filterChips"><button class="chip active" data-filter="All">All properties</button><button class="chip" data-filter="Apartment / Flat">Apartments</button><button class="chip" data-filter="Independent House">Independent houses</button><button class="chip" data-filter="Plot / Land">Plots & land</button><button class="chip" data-filter="Commercial">Commercial</button></div>
-      <div class="cards" id="propertyCards" aria-label="Property listings" role="region"></div>
+      <div class="cards" id="propertyCards" aria-label="Property listings" role="region"><div class="empty">Loading reviewed properties…</div></div>
     </div>
   </section>
   <section style="background:var(--cream)">
@@ -364,7 +364,7 @@ const firebaseConfig = {
   appId: "1:554797022939:web:5abc3fd7e68ea6aeca56fe",
   measurementId: "G-RQJWG3PBY9"
 };
-const app = initializeApp(firebaseConfig);
+const app = initializeApp(firebaseConfig, "jg-public-listings");
 const db = getFirestore(app);
 let remoteListings = [];
 const buyerMode = new URLSearchParams(location.search).get("buyer") === "1";
