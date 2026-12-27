@@ -1,6 +1,7 @@
 import {collection,query,where,orderBy,documentId,limit,startAfter,getDocs,doc,runTransaction,serverTimestamp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
 import {isDemoListing,isPublicListing} from "./launch-safety.js?v=2";
 import {encryptCoreBackup,CORE_COLLECTIONS} from "./private-core-backup.js?v=1";
+import {decryptBackup} from "./backup-crypto.js?v=1";
 const checks=[
  ["buyer","Buyer registration, email verification, password reset and matching tested"],
  ["seller","Seller submission and Owner review tested with a genuine listing"],
@@ -83,6 +84,57 @@ export function mountLaunchReadiness(root,db,auth){
  for(const [input,label] of [[pass,"Backup passphrase"],[confirmPass,"Confirm passphrase"]]){
   input.type="password";input.autocomplete="new-password";input.minLength=12;input.placeholder=label;input.setAttribute("aria-label",label);backup.append(input);
  }
+ const session=el("p"),verifyStatus=el("p"),inputFile=el("input");
+ inputFile.type="file";inputFile.accept=".jghbackup";inputFile.setAttribute("aria-label","Choose encrypted backup to check");
+ const verifyButton=button("Test recovery locally",async()=>{
+  const file=inputFile.files?.[0],secret=pass.value;
+  if(!file||file.size>64000000||secret.length<12){verifyStatus.textContent="Choose a backup up to 64 MB and enter its passphrase.";return}
+  verifyButton.disabled=true;
+  try{
+   const payload=await decryptBackup(JSON.parse(await file.text()),secret);
+   const rows=checkCore(payload);
+   verifyStatus.textContent="Decryption verified. "+rows+" records across "+CORE_COLLECTIONS.length+" collections. No database changes.";
+  }catch{verifyStatus.textContent="Verification failed. Check the passphrase and file."}
+  finally{verifyButton.disabled=false;pass.value=confirmPass.value=""}
+ });
+ let timer=null,sessionKey="",directory=null,running=false;
+ function halt(){
+  clearInterval(timer);timer=null;sessionKey="";directory=null;
+  stop.disabled=true;start.disabled=false;session.textContent="Scheduled backup off.";
+ }
+ async function saveCopy(){
+  if(running||!directory)return;
+  const target=directory,secret=sessionKey,owner=auth.currentUser?.uid;
+  running=true;
+  try{
+   if(!alive||!owner)throw Error();
+   const file=await encryptCoreBackup(db,owner,secret);
+   const bytes=JSON.stringify(file);
+   if(bytes.length>64000000||!alive||directory!==target||auth.currentUser?.uid!==owner)throw Error();
+   checkCore(await decryptBackup(file,secret));
+   if(!alive||directory!==target||auth.currentUser?.uid!==owner)throw Error();
+   const handle=await target.getFileHandle("jameenghar-core-"+new Date().toISOString().slice(0,10)+"-"+crypto.randomUUID()+".jghbackup",{create:true});
+   const stream=await handle.createWritable();
+   await stream.write(bytes);await stream.close();
+   if(await (await handle.getFile()).text()!==bytes)throw Error();
+   if(target===directory)session.textContent="Verified copy saved "+new Date().toLocaleString()+". Next attempt in 24 hours while this panel stays open.";
+  }catch{if(target===directory){halt();session.textContent="Backup stopped. Check folder access, disk space, sign-in and available quota."}}
+  finally{running=false}
+ }
+ const start=button("Choose folder and start daily backups",async()=>{
+  const secret=pass.value;
+  if(secret.length<12||secret!==confirmPass.value){session.textContent="Enter matching passphrases of at least 12 characters.";return}
+  start.disabled=true;
+  try{
+   const folder=await window.showDirectoryPicker({mode:"readwrite"});
+   if(!alive)return;
+   directory=folder;sessionKey=secret;pass.value=confirmPass.value="";
+   stop.disabled=false;session.textContent="Creating a verified copy…";
+   timer=setInterval(saveCopy,86400000);await saveCopy();
+  }catch{halt()}
+ });
+ const stop=button("Stop daily backups",halt);stop.disabled=true;
+ if(window.showDirectoryPicker)backup.append(el("p","Optional daily export starts now and runs only while this Owner panel stays open. Choose a private folder with enough space. Uses Firestore reads. Passphrase held in memory only."),start,stop,session);
  const exportButton=button("Download encrypted core backup",async()=>{
   if(pass.value.length<12||pass.value!==confirmPass.value){backupStatus.textContent="Enter matching passphrases of at least 12 characters.";return;}
   exportButton.disabled=true;backupStatus.textContent="Reading core collections and encrypting locally…";
@@ -95,6 +147,18 @@ export function mountLaunchReadiness(root,db,auth){
   }catch(e){backupStatus.textContent="Backup stopped. No complete backup was produced. "+(e.message||"");}
   finally{pass.value=confirmPass.value="";exportButton.disabled=false;}
  });
- backupStatus.setAttribute("role","status");backup.append(exportButton,backupStatus);root.append(backup);
- void scan();return ()=>{alive=false;};
+ backupStatus.setAttribute("role","status");backup.append(exportButton,backupStatus,el("h4","Check a saved backup without uploading it"),inputFile,verifyButton,verifyStatus);root.append(backup);
+ void scan();return ()=>{alive=false;halt();};
+}
+
+function checkCore(payload){
+ if(payload?.version!==1||!payload.collections)throw Error("Unexpected backup");
+ let count=0;
+ for(const name of CORE_COLLECTIONS){
+  const rows=payload.collections[name];
+  if(!Array.isArray(rows)||rows.length>1000||new Set(rows.map(r=>r.id)).size!==rows.length||
+   rows.some(r=>typeof r.id!=="string"||!r.id||r.id.includes("/")||!r.data||typeof r.data!=="object"||Array.isArray(r.data)))throw Error("Invalid data");
+  count+=rows.length;
+ }
+ return count;
 }
