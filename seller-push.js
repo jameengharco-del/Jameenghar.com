@@ -1,3 +1,4 @@
+import {sendAlert} from "./alert-outbox.js";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
 import {getMessaging,getToken,deleteToken,onMessage,isSupported} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-messaging.js";
 import {doc,setDoc,deleteDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
@@ -28,7 +29,4 @@ export async function disableSellerPush(db,uid){
  const {messaging,id}=client;await deleteDoc(doc(db,"sellerPush",uid,"devices",id));await deleteToken(messaging);client=null;
 }
 export function hasSellerPush(){return !!client;}
-export async function announceLead(user,id){
- if(!endpoint||!user||!id)return;
- try{const token=await user.getIdToken();await fetch(endpoint+"/new-lead",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({id}),keepalive:true,signal:AbortSignal.timeout(5000)});}catch{}
-}
+export async function announceLead(user,id){void sendAlert(user,"new-lead",{id})}

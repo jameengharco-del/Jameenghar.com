@@ -1,3 +1,4 @@
+import {sendAlert,resumeAlerts} from "./alert-outbox.js";
 import "./chat-sound-settings.js?v=1";
 import {collection,doc,query,where,orderBy,limit,onSnapshot,getDoc,setDoc,deleteDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
 import {initializeApp,getApps} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
@@ -9,13 +10,7 @@ export function markChatRead(id,time){
  if(!id||!Number.isFinite(time)||time<=0)return;
  document.dispatchEvent(new CustomEvent(readEvent,{detail:{id,time}}));
 }
-export async function notifyChatRecipient(user,threadId,messageId){
- try{
-  const token=await user.getIdToken();
-  await fetch(endpoint+"/chat-message",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
-   body:JSON.stringify({threadId,messageId}),keepalive:true,signal:AbortSignal.timeout(8000)});
- }catch{/* The message remains available in the conversation. */}
-}
+export async function notifyChatRecipient(user,threadId,messageId){return sendAlert(user,"chat-message",{threadId,messageId})}
 function element(tag,text){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;}
 function makeChime(){
  let context=null;
@@ -42,6 +37,7 @@ async function deviceId(token){
  return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
 }
 export function mountChatAlerts({db,user,side,demandIds=[],container,onOpen}){
+ void resumeAlerts(user);
  const key="jgh-chat-seen-"+user.uid+"-"+side,seen=getSeen(key),latest=new Map(),stops=[],streams=new Map();
  const button=element("button","Messages");button.type="button";button.className="chat-alert-button";
  button.setAttribute("aria-label","Message notifications");

@@ -1,3 +1,4 @@
+import {verifyMedia} from "./file-check.js";
 import {appendOwnerActivity} from "./owner-activity-log.js?v=2";
 import {offerListingHandoff} from "./whatsapp-assistant/listing-handoff.js";
 import {parseGoogleMapsPin} from "./property-location.js?v=2";
@@ -259,6 +260,8 @@ $("sellerForm").onsubmit=async e=>{
   if(!currentUser?.emailVerified)throw new Error("Sign in with a verified Buyer account.");
   if(!front||!interior||!video)throw new Error("Add both property photos and one video.");
   if(front.size>5*1024*1024||interior.size>5*1024*1024||video.size>10*1024*1024||proof&&proof.size>8*1024*1024)throw new Error("One of the files exceeds the size limit.");
+  if(!d.title?.trim()||!d.city?.trim()||!d.locality?.trim()||![d.askingPrice,d.area].every(v=>Number.isFinite(Number(v))&&Number(v)>0))throw Error("Enter a title, city, locality, positive price and area.");
+  await Promise.all([verifyMedia(front),verifyMedia(interior),verifyMedia(video,true),...(proof?[verifyMedia(proof)]:[])]);
   if(findContactLeak([d.title,d.city,d.locality,d.facing,d.roadWidth,front.name,interior.name,video.name].join(" ")))throw new Error("Remove contact details from public text and filenames.");
   const duration=await new Promise((resolve,reject)=>{
    const el=document.createElement("video"),url=URL.createObjectURL(video);el.preload="metadata";

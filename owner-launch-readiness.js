@@ -148,7 +148,28 @@ export function mountLaunchReadiness(root,db,auth){
   finally{pass.value=confirmPass.value="";exportButton.disabled=false;}
  });
  backupStatus.setAttribute("role","status");backup.append(exportButton,backupStatus,el("h4","Check a saved backup without uploading it"),inputFile,verifyButton,verifyStatus);root.append(backup);
- void scan();return ()=>{alive=false;halt();};
+ const health=el("p","Checking last website monitor result…");
+ health.setAttribute("role","status");
+ const report=el("a","View public availability history");
+ report.href="https://github.com/jameengharco-del/Jameenghar.com/actions/workflows/jgh-availability.yml";
+ report.target="_blank";report.rel="noopener noreferrer";
+ root.insertBefore(report,status);root.insertBefore(health,report);
+ async function refreshHealth(){
+  if(!alive||document.hidden)return;
+  try{
+   const res=await fetch("https://api.github.com/repos/jameengharco-del/Jameenghar.com/actions/workflows/jgh-availability.yml/runs?branch=main&status=completed&per_page=1",{credentials:"omit",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(8500)});
+   if(!res.ok)throw Error();
+   const run=(await res.json()).workflow_runs[0];
+   const checked=Date.parse(run.updated_at);
+   if(!Number.isFinite(checked))throw Error();
+   const warning=run.conclusion!=="success"?"Website check failed. Review the public pages.":Date.now()-checked>3*3600000?"Website monitoring is overdue.":"";
+   health.textContent=(warning||"Last public page check passed.")+" Checked "+new Date(checked).toLocaleString();
+   health.className=warning?"jg-care-alert":"";
+   health.setAttribute("role",warning?"alert":"status");
+  }catch{health.textContent="Monitor status unavailable. Check the linked history.";health.className="jg-care-alert"}
+ }
+ void refreshHealth();const monitor=setInterval(refreshHealth,900000);
+ void scan();return ()=>{alive=false;clearInterval(monitor);halt();};
 }
 
 function checkCore(payload){
@@ -162,3 +183,4 @@ function checkCore(payload){
  }
  return count;
 }
+

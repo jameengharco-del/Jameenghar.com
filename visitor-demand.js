@@ -1,3 +1,4 @@
+import {resumeAlerts} from "./alert-outbox.js";
 import {saveBuyerPassword} from "./buyer-password-setup.js?v=1";
 import {announceLead} from "./seller-push.js?v=2";
 import {sellerDemandCard} from "./seller-demand-card-data.js";
@@ -279,6 +280,7 @@ export function initVisitorDemand(config) {
   const resuming = params.get("demand") === "resume";
   let ready = false;
   onAuthStateChanged(auth, async user => {
+    if(user)void resumeAlerts(user);
     if (ready) return;
     ready = true;
     if (resuming) {

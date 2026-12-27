@@ -63,7 +63,7 @@ test('Firestore pages keep matching, filter unverified and ignore duplicate clic
  const html=read('index.html');
  const source=html.slice(html.indexOf('let loadingProperties='),html.indexOf('document.querySelectorAll("[data-mode]").forEach(b=>b.addEventListener'));
  const docs=Array.from({length:102},(_,i)=>({id:String(i),data:()=>({verified:i!==101,isPublished:true,title:'House '+i})}));
- let calls=0;const context={db:{},remoteListings:[],renderListings(){},collection(){},where(){},limit:n=>n,startAfter:d=>d,query:(...v)=>v,
+ let calls=0;const context={returnTo:null,db:{},remoteListings:[],renderListings(){},collection(){},where(){},limit:n=>n,startAfter:d=>d,query:(...v)=>v,
  getDocs:async q=>{calls++;assert.equal(q.at(-1),100);if(calls===2)assert.equal(q[2].id,'99');const page=calls===1?docs.slice(0,100):docs.slice(100);return {docs:page,size:page.length}},
  document:{dispatchEvent(){}},Event,linkedPropertyId:'',isPublicListing,console};
  await runInNewContext(source+';Promise.all([loadPublishedProperties(),loadPublishedProperties()])',context);

@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="base-uri 'self'; object-src 'none'; script-src 'self' https://www.gstatic.com https://apis.google.com 'sha256-EHuol6BTtWktEqoNQ6ZkMw/QfA+GdVN9nM/W+cF2Zlo=' 'sha256-pj6FwUKw+l7hZTZsRNCA8urmKwnmPFyLj62JgAalJL8=' 'sha256-siMNwmsyoYkBJx7tvJO5nehExOvpvS3TgkPrV509Jxw='; worker-src 'self' blob: https://cdn.jsdelivr.net; upgrade-insecure-requests">
+<link rel="stylesheet" href="/site-care.css"><script type="module" src="/site-care.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Explore reviewed property listings for buying and renting in Jaipur with JameenGhar. Search by locality, type and budget.">
   <title>JameenGhar.com — Buy | Sell | Rent</title>
@@ -149,7 +151,7 @@
     <div class="wrap">
       <div class="section-head"><div><h2>Explore properties</h2><p>Explore reviewed listings by location, property type and budget.</p></div><button class="btn btn-outline" id="postSection">＋ List your property</button></div>
       <div class="chips" id="filterChips"><button class="chip active" data-filter="All">All properties</button><button class="chip" data-filter="Apartment / Flat">Apartments</button><button class="chip" data-filter="Independent House">Independent houses</button><button class="chip" data-filter="Plot / Land">Plots & land</button><button class="chip" data-filter="Commercial">Commercial</button></div>
-      <div class="cards" id="propertyCards"></div>
+      <div class="cards" id="propertyCards" aria-label="Property listings" role="region"></div>
     </div>
   </section>
   <section style="background:var(--cream)">
@@ -418,7 +420,22 @@ function visibleListings(){
   &&(!buyerMode||buyerMatches===null||buyerMatches.has(p.id))&&(!buyerMode||!buyerSavedOnly||buyerSavedIds.has(p.id)))
   .sort((a,b)=>buyerMode&&buyerMatches!==null?(buyerMatches.get(b.id)?.score||0)-(buyerMatches.get(a.id)?.score||0):0);
 }
-let shownCount=12;
+let shownCount=12,returnTo=null;
+const scrollKey='jg-browse-v1:'+location.pathname;
+if(!buyerMode&&!location.hash&&!linkedPropertyId){
+ try{
+  const prior=JSON.parse(sessionStorage.getItem(scrollKey));
+  if(performance.getEntriesByType('navigation')[0]?.type==='back_forward'&&prior&&Date.now()-prior.time<1800000){
+   shownCount=Math.min(1200,Math.max(12,Number(prior.count)||12));returnTo=prior.y;
+   for(const key of ['kind','budget'])if([...$('#'+key).options].some(o=>o.value===prior[key]))$('#'+key).value=prior[key];
+   if(['Buy','Rent'].includes(prior.mode))setMode(prior.mode);
+  }
+ }catch{}
+}
+window.addEventListener('pagehide',()=>{
+ if(!buyerMode&&!linkedPropertyId)try{sessionStorage.setItem(scrollKey,JSON.stringify({time:Date.now(),y:scrollY,count:shownCount,mode,kind:$('#kind').value,budget:$('#budget').value}))}catch{}
+});
+
 function renderListings(){
  const grid=$("#propertyCards");
  grid.setAttribute("aria-busy",String(!listingsLoaded));
@@ -444,7 +461,7 @@ function renderListings(){
   };
   grid.append(more);
  }
- decorateListingCards($("#propertyCards"),cards);
+ try{decorateListingCards($("#propertyCards"),cards)}catch{console.warn("Property photos unavailable")}
  if(buyerMode)document.querySelectorAll("#propertyCards .property").forEach((card,i)=>{
   const p=cards[i],body=card.querySelector(".prop-body");card.dataset.propertyId=p.id;
   const b=document.createElement("button");b.type="button";b.className="btn btn-outline workspace-action";b.style.cssText="width:100%;margin-top:8px";b.textContent=buyerSavedIds.has(p.id)?"★ Saved":"☆ Save property";b.setAttribute("aria-pressed",String(buyerSavedIds.has(p.id)));b.onclick=()=>document.dispatchEvent(new CustomEvent("buyer-save-property",{detail:p.id}));body.append(b);
@@ -482,7 +499,8 @@ async function loadPublishedProperties(){
     if(linked){document.title=linked.title+" | JameenGhar";mode=linked.purpose;document.querySelectorAll("[data-mode]").forEach(b=>b.classList.toggle("active",b.dataset.mode===mode));}
    }
  }catch(error){listingsFailed=true;console.error("Published property load failed:",error);}
- loadingProperties=false;listingsLoaded=true; renderListings(); document.dispatchEvent(new Event("buyer-listings-ready"));
+ loadingProperties=false;listingsLoaded=true; renderListings();
+ if(Number.isFinite(returnTo)&&!listingsFailed){const y=returnTo;returnTo=null;requestAnimationFrame(()=>scrollTo({top:y,behavior:"instant"}))} document.dispatchEvent(new Event("buyer-listings-ready"));
 }
 document.querySelectorAll("[data-mode]").forEach(b=>b.addEventListener("click",()=>setMode(b.dataset.mode)));
 document.querySelectorAll("[data-mode-link]").forEach(a=>a.addEventListener("click",()=>{mode=a.dataset.modeLink;document.querySelectorAll("[data-mode]").forEach(b=>b.classList.toggle("active",b.dataset.mode===mode));renderListings()}));
