@@ -1,3 +1,4 @@
+import {providerRequest} from "./request.js";
 // Delivery is restricted to the other participant of an existing private conversation.
 function chatTarget(thread,demand,message,uid){
  if(!thread||!demand||!message||message.senderUid!==uid||typeof demand.creatorUid!=="string"||
@@ -8,7 +9,7 @@ function chatTarget(thread,demand,message,uid){
 }
 function chatPath(side){return side==="seller"?"/seller-dashboard.html?view=chat":"/?buyer=1&view=chat";}
 async function chatPush(device,side,t,tag){
- const r=await fetch("https://fcm.googleapis.com/v1/projects/"+PROJECT+"/messages:send",{
+ const r=await providerRequest("https://fcm.googleapis.com/v1/projects/"+PROJECT+"/messages:send",{
   method:"POST",headers:headers(t),body:JSON.stringify({message:{token:device.token,
    data:{side,tag},webpush:{headers:{Urgency:"high"}}}})});
  if(!r.ok)throw Error("push");
@@ -19,11 +20,11 @@ async function chatEmail(profile,side,env,diagnostic=false){
  const z=JSON.parse(env.ZOHO_CHAT_OAUTH_JSON);
  const region=["in","com","eu","com.au","jp","ca"].includes(z.region)?z.region:null;
  if(!region||!z.client_id||!z.client_secret||!z.refresh_token||!z.account_id||!z.from_address)throw Error("email configuration");
- const auth=await fetch("https://accounts.zoho."+region+"/oauth/v2/token",{method:"POST",
+ const auth=await providerRequest("https://accounts.zoho."+region+"/oauth/v2/token",{method:"POST",
   body:new URLSearchParams({grant_type:"refresh_token",client_id:z.client_id,client_secret:z.client_secret,refresh_token:z.refresh_token})});
  if(!auth.ok)throw Error("email authorization");
  const access=(await auth.json()).access_token;if(!access)throw Error("email authorization");
- const r=await fetch("https://mail.zoho."+region+"/api/accounts/"+encodeURIComponent(z.account_id)+"/messages",{
+ const r=await providerRequest("https://mail.zoho."+region+"/api/accounts/"+encodeURIComponent(z.account_id)+"/messages",{
   method:"POST",headers:{Authorization:"Zoho-oauthtoken "+access,"Content-Type":"application/json"},
   body:JSON.stringify({fromAddress:z.from_address,toAddress:profile.email,subject:diagnostic?"JameenGhar notification test":"New JameenGhar message",
    mailFormat:"plaintext",content:diagnostic?"This is your requested JameenGhar notification test.":"You have a new private message. Sign in to read it: https://jameenghar.com"+chatPath(side)})});

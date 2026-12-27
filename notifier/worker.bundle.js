@@ -104,6 +104,35 @@ function parseGoogleMapsPin(value) {
  }catch{return null;}
 }
 
+const providerFailures=new Map();
+// Only provider host, status and elapsed time. Never log URLs, bodies or tokens.
+async function providerRequest(url, options={}, timeout=10000){
+ const host=new URL(url).hostname;
+ const circuit=providerFailures.get(host);
+ if(circuit?.until>Date.now())throw Error("Provider temporarily unavailable");
+ const controller=new AbortController();
+ const start=Date.now();
+ const timer=setTimeout(()=>controller.abort(),timeout);
+ let status=0;
+ try{
+  const response=await fetch(url,{...options,signal:controller.signal});
+  status=response.status;
+  // Buffer small provider responses before clearing the deadline.
+  const bytes=response.body ? await response.arrayBuffer() : null;
+  return new Response(bytes,{status,headers:response.headers});
+ } catch(error){
+  status=0;throw error;
+ } finally {
+  clearTimeout(timer);
+  if(!status||status>=500||controller.signal.aborted){
+   const count=(providerFailures.get(host)?.count||0)+1;
+   providerFailures.set(host,{count,until:count>=5?Date.now()+15000:0});
+  }else providerFailures.delete(host);
+  console.info(JSON.stringify({event:"provider_request",host:new URL(url).hostname,
+   startedMs:start,status,timeout:controller.signal.aborted,elapsedMs:Date.now()-start}));
+ }
+}
+
 // Delivery is restricted to the other participant of an existing private conversation.
 function chatTarget(thread,demand,message,uid){
  if(!thread||!demand||!message||message.senderUid!==uid||typeof demand.creatorUid!=="string"||
@@ -114,7 +143,7 @@ function chatTarget(thread,demand,message,uid){
 }
 function chatPath(side){return side==="seller"?"/seller-dashboard.html?view=chat":"/?buyer=1&view=chat";}
 async function chatPush(device,side,t,tag){
- const r=await fetch("https://fcm.googleapis.com/v1/projects/"+PROJECT+"/messages:send",{
+ const r=await providerRequest("https://fcm.googleapis.com/v1/projects/"+PROJECT+"/messages:send",{
   method:"POST",headers:headers(t),body:JSON.stringify({message:{token:device.token,
    data:{side,tag},webpush:{headers:{Urgency:"high"}}}})});
  if(!r.ok)throw Error("push");
@@ -125,11 +154,11 @@ async function chatEmail(profile,side,env,diagnostic=false){
  const z=JSON.parse(env.ZOHO_CHAT_OAUTH_JSON);
  const region=["in","com","eu","com.au","jp","ca"].includes(z.region)?z.region:null;
  if(!region||!z.client_id||!z.client_secret||!z.refresh_token||!z.account_id||!z.from_address)throw Error("email configuration");
- const auth=await fetch("https://accounts.zoho."+region+"/oauth/v2/token",{method:"POST",
+ const auth=await providerRequest("https://accounts.zoho."+region+"/oauth/v2/token",{method:"POST",
   body:new URLSearchParams({grant_type:"refresh_token",client_id:z.client_id,client_secret:z.client_secret,refresh_token:z.refresh_token})});
  if(!auth.ok)throw Error("email authorization");
  const access=(await auth.json()).access_token;if(!access)throw Error("email authorization");
- const r=await fetch("https://mail.zoho."+region+"/api/accounts/"+encodeURIComponent(z.account_id)+"/messages",{
+ const r=await providerRequest("https://mail.zoho."+region+"/api/accounts/"+encodeURIComponent(z.account_id)+"/messages",{
   method:"POST",headers:{Authorization:"Zoho-oauthtoken "+access,"Content-Type":"application/json"},
   body:JSON.stringify({fromAddress:z.from_address,toAddress:profile.email,subject:diagnostic?"JameenGhar notification test":"New JameenGhar message",
    mailFormat:"plaintext",content:diagnostic?"This is your requested JameenGhar notification test.":"You have a new private message. Sign in to read it: https://jameenghar.com"+chatPath(side)})});
@@ -178,24 +207,24 @@ async function token(env){
  const der=Uint8Array.from(atob(sa.private_key.replace(/-----[^-]+-----|\s/g,"")),c=>c.charCodeAt(0));
  const key=await crypto.subtle.importKey("pkcs8",der,{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["sign"]);
  const sig=await crypto.subtle.sign("RSASSA-PKCS1-v1_5",key,enc.encode(head+"."+body));
- const r=await fetch("https://oauth2.googleapis.com/token",{method:"POST",body:new URLSearchParams({grant_type:"urn:ietf:params:oauth:grant-type:jwt-bearer",assertion:head+"."+body+"."+b64(sig)})});
+ const r=await providerRequest("https://oauth2.googleapis.com/token",{method:"POST",body:new URLSearchParams({grant_type:"urn:ietf:params:oauth:grant-type:jwt-bearer",assertion:head+"."+body+"."+b64(sig)})});
  if(!r.ok)throw Error("authorization");return (await r.json()).access_token;
 }
 function headers(t){return {Authorization:"Bearer "+t,"Content-Type":"application/json"};}
-async function read(path,t){const r=await fetch(base+"/"+path,{headers:headers(t)});if(r.status===404)return null;if(!r.ok)throw Error("read");const d=await r.json();return {id:d.name.split("/").at(-1),...unpack(d.fields||{})};}
+async function read(path,t){const r=await providerRequest(base+"/"+path,{headers:headers(t)});if(r.status===404)return null;if(!r.ok)throw Error("read");const d=await r.json();return {id:d.name.split("/").at(-1),...unpack(d.fields||{})};}
 async function list(path,t){
  const out=[];let page="";
- do{const r=await fetch(base+"/"+path+"?pageSize=100"+(page?"&pageToken="+encodeURIComponent(page):""),{headers:headers(t)});if(!r.ok)throw Error("list");const j=await r.json();
+ do{const r=await providerRequest(base+"/"+path+"?pageSize=100"+(page?"&pageToken="+encodeURIComponent(page):""),{headers:headers(t)});if(!r.ok)throw Error("list");const j=await r.json();
   for(const d of j.documents||[])out.push({id:d.name.split("/").at(-1),...unpack(d.fields||{})});page=j.nextPageToken||"";
  }while(page&&out.length<1000);
  if(page)throw Error("pagination limit");return out;
 }
 async function create(path,id,data,t){
- const r=await fetch(base+"/"+path+"?documentId="+encodeURIComponent(id),{method:"POST",headers:headers(t),body:JSON.stringify({fields:pack(data)})});
+ const r=await providerRequest(base+"/"+path+"?documentId="+encodeURIComponent(id),{method:"POST",headers:headers(t),body:JSON.stringify({fields:pack(data)})});
  if(r.status===409)return false;if(!r.ok)throw Error("write");return true;
 }
 async function send(device,title,body,t,tag){
- const r=await fetch("https://fcm.googleapis.com/v1/projects/"+PROJECT+"/messages:send",{method:"POST",headers:headers(t),body:JSON.stringify({message:{token:device.token,notification:{title,body},data:{url:"https://jameenghar.com/seller-dashboard.html",tag},webpush:{notification:{tag},fcm_options:{link:"https://jameenghar.com/seller-dashboard.html"}}}})});
+ const r=await providerRequest("https://fcm.googleapis.com/v1/projects/"+PROJECT+"/messages:send",{method:"POST",headers:headers(t),body:JSON.stringify({message:{token:device.token,notification:{title,body},data:{url:"https://jameenghar.com/seller-dashboard.html",tag},webpush:{notification:{tag},fcm_options:{link:"https://jameenghar.com/seller-dashboard.html"}}}})});
  return r.ok;
 }
 function ownerMatch(d,p,privatePin){
@@ -206,20 +235,55 @@ function ownerMatch(d,p,privatePin){
  if(point){demand.latCell=d.latCell;demand.lngCell=d.lngCell;}
  return !!matchBuyerListing(demand,listing,point) && !!point && Math.hypot((point.lat-d.latCell/100)*111,(point.lng-d.lngCell/100)*111*Math.cos(point.lat*Math.PI/180))<=2;
 }
+// Bounded, per-isolate throttling. No personal data in logs.
+const windows=new Map();
+function permitted(key,max,now=Date.now()){
+ const bucket=windows.get(key);
+ if(bucket&&now<bucket.end)return ++bucket.count<=max;
+ if(windows.size>=4096){
+  for(const [id,b] of windows)if(b.end<=now)windows.delete(id);
+  if(windows.size>=4096)return false;
+ }
+ windows.set(key,{count:1,end:now+60000});
+ return true;
+}
+async function batchRecords(kind,ids,t){
+ const prefix=base.slice(base.indexOf('projects/'))+'/'+kind+'/';
+ const unique=[...new Set(ids.filter(id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,150}$/.test(id)))];
+ const records=new Map();
+ for(let i=0;i<unique.length;i+=20){
+  const documents=unique.slice(i,i+20).map(id=>prefix+id);
+  const mask=kind==='marketplacePrivate'?['mapPin']:['status','proofDocumentId','propertyType','transactionType','askingPrice','area','areaUnit','locality','city'];
+  const res=await providerRequest(base+':batchGet',{method:'POST',headers:headers(t),body:JSON.stringify({documents,mask:{fieldPaths:mask}})});
+  if(!res.ok)throw Error('Batch lookup failed');
+  for(const {found} of await res.json()){
+   if(found&&documents.includes(found.name))records.set(found.name.slice(prefix.length),unpack(found.fields||{}));
+  }
+ }
+ return records;
+}
 async function notifyLead(uid,id,t){
  if(!/^[A-Za-z0-9]{20}$/.test(id))throw Error("invalid");
  const d=await read("marketDemands/"+id,t);
  if(!d||d.creatorUid!==uid||d.status!=="open"||d.verification!=="email"||!["Buy","Rent"].includes(d.purpose))throw Error("not authorized");
  const identities=await list("sellerIdentity",t),apps=await list("sellerApplications",t);
+ const owners=new Set(identities.filter(s=>s.alertsEnabled===true&&s.role==='owner').map(s=>s.id));
+ const bySeller=new Map();
+ for(const a of apps)if(owners.has(a.sellerUid)){
+  if(!bySeller.has(a.sellerUid))bySeller.set(a.sellerUid,[]);
+  bySeller.get(a.sellerUid).push(a.propertyId);
+ }
+ const properties=await batchRecords('marketplaceProperties',[...bySeller.values()].flat(),t);
+ const pins=await batchRecords('marketplacePrivate',[...properties.values()].filter(p=>p.status==='active').map(p=>p.proofDocumentId),t);
  let sent=0;
  for(const s of identities){
   if(s.alertsEnabled!==true)continue;
   let eligible=s.role==="broker";
   if(s.role==="owner"){
-   for(const a of apps.filter(a=>a.sellerUid===s.id)){
-    const p=await read("marketplaceProperties/"+a.propertyId,t);
+   for(const propertyId of bySeller.get(s.id)||[]){
+    const p=properties.get(propertyId);
     if(!p||p.status!=="active")continue;
-    const proof=await read("marketplacePrivate/"+p.proofDocumentId,t);
+    const proof=pins.get(p.proofDocumentId);
     if(ownerMatch(d,p,proof?.mapPin)){eligible=true;break;}
    }
   }
@@ -280,11 +344,14 @@ export default {
   if(url.pathname==="/chat-message"&&env.PUSH_ENABLED!=="true"&&env.CHAT_EMAIL_ENABLED!=="true")return response({error:"not configured"},503,origin);
   if(req.method!=="POST"||!["/new-lead","/chat-message","/notification-test"].includes(url.pathname))return response({error:"not found"},404,origin);
   try{
+   const ip=req.headers.get("CF-Connecting-IP");
+   if(ip&&!permitted("ip:"+ip,120))return response({error:"rate limited"},429,origin);
    const idToken=(req.headers.get("Authorization")||"").replace(/^Bearer /,"");
-   const identity=await fetch("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key="+encodeURIComponent(env.FIREBASE_API_KEY),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idToken})});
+   const identity=await providerRequest("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key="+encodeURIComponent(env.FIREBASE_API_KEY),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idToken})});
    const user=(await identity.json()).users?.[0];
    if(!identity.ok||!user?.localId||user.disabled)return response({error:"unauthorized"},401,origin);
    if(!user.emailVerified)return response({error:url.pathname==="/notification-test"?"Verified Firebase email required":"unauthorized"},401,origin);
+   if(!permitted("user:"+user.localId+":"+url.pathname,url.pathname==="/chat-message"?60:12))return response({error:"rate limited"},429,origin);
    const body=await req.json();
    if(url.pathname==="/notification-test"){const result=await runOwnerNotificationTest(user,env);return response(result.body,result.status,origin);}
    if(url.pathname==="/chat-message"){

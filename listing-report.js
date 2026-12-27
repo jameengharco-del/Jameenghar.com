@@ -31,7 +31,7 @@ export function mountListingDetails(container,getListings){
   const p=getListings().find(x=>x.id===b.dataset.listingDetail);if(!p)return;
   dialog.replaceChildren(el("h2",p.title),el("p",p.location),el("p",p.purpose+" · "+p.kind+" · ₹"+Number(p.price).toLocaleString("en-IN")),el("p",p.area));
   if(p.dimensions)dialog.append(el("p","Dimensions · "+p.dimensions));
-  for(const raw of p.photoUrls||[]){const url=publicMediaUrl(raw);if(!url)continue;const img=el("img");img.src=url;img.alt="Property photo";img.loading="lazy";img.className="listing-detail-media";dialog.append(img);}
+  for(const raw of p.photoUrls||[]){const url=publicMediaUrl(raw);if(!url)continue;const img=el("img");img.decoding="async";img.width=640;img.height=400;img.onerror=()=>img.remove();img.src=url;img.alt="Property photo";img.loading="lazy";img.className="listing-detail-media";dialog.append(img);}
   const videoUrl=publicMediaUrl(p.videoUrl);if(videoUrl){const v=el("video");v.src=videoUrl;v.controls=true;v.preload="metadata";v.className="listing-detail-media";dialog.append(v);}
   dialog.append(el("p","Location shown is approximate."));const close=el("button","Close");close.type="button";close.onclick=()=>dialog.close();dialog.append(close);dialog.showModal();
  });
@@ -40,6 +40,6 @@ export function mountListingDetails(container,getListings){
 export function decorateListingCards(container,cards){
  [...container.querySelectorAll(".property")].forEach((card,i)=>{
   const url=publicMediaUrl(cards[i]?.photoUrls?.[0]),visual=card.querySelector(".prop-visual");if(!url||!visual)return;
-  const img=document.createElement("img");img.src=url;img.alt="Property front view";img.loading="lazy";visual.classList.add("has-listing-photo");visual.prepend(img);
+  const img=document.createElement("img");img.width=640;img.height=400;img.decoding="async";img.onerror=()=>{img.remove();visual.classList.remove("has-listing-photo")};img.alt="Property front view";img.loading="lazy";visual.classList.add("has-listing-photo");img.src=url;visual.prepend(img);
  });
 }

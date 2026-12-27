@@ -62,7 +62,7 @@ export function rankLocalities(rows, query) {
   return matches.sort((a,b) => a.score-b.score || a.row[0].localeCompare(b.row[0])).slice(0, 8);
 }
 async function loadShard(letter) {
-  if (!cache.has(letter)) cache.set(letter, fetch(new URL(`./localities/${letter}.json`, import.meta.url))
+  if (!cache.has(letter)) cache.set(letter, fetch(new URL(`./localities/${letter}.json`, import.meta.url),{signal:AbortSignal.timeout(10000)})
     .then(r => { if (!r.ok) throw new Error("Locality search unavailable"); return r.json(); })
     .catch(error => { cache.delete(letter); throw error; }));
   return cache.get(letter);

@@ -12,11 +12,11 @@ const form=(action,fields,label)=>'<form class="jc-form" data-action="'+action+'
 let F, user=null, products=[], category='', search='', city='', workspace=false, mode='home', selected='', merchant=null, stopProducts=null;
 let stopThread=null, stopEnquiries=null, alertStops=[];
 const ownerUid='P46WrdzpVWVHVC4t6vqIOYcZfxC3';
-const asset=cat=>'./construction-assets/'+(categories.find(x=>x[0]===cat)?.[1]||'other')+'.jpg';
+const asset=cat=>'./construction-assets/'+(categories.find(x=>x[0]===cat)?.[1]||'other')+'.webp';
 function status(t){$('catalogueStatus').textContent=t;}
 function account(t){$('accountStatus').textContent=t;}
 function drawCategories(){
-  $('categories').innerHTML=categories.map(([name,slug])=>'<button type="button" class="jc-category" data-category="'+esc(name)+'" aria-pressed="'+(category===name)+'"><img loading="lazy" src="./construction-assets/'+slug+'.jpg" alt=""><strong>'+esc(name)+'</strong></button>').join('');
+  $('categories').innerHTML=categories.map(([name,slug])=>'<button type="button" class="jc-category" data-category="'+esc(name)+'" aria-pressed="'+(category===name)+'"><img loading="lazy" src="./construction-assets/'+slug+'.webp" alt=""><strong>'+esc(name)+'</strong></button>').join('');
 }
 function drawProducts(){
   const list=products.filter(p=>(!category||p.category===category)&&(!city||(p.city+' '+p.area).toLowerCase().includes(city))&&
