@@ -1,6 +1,6 @@
 import {roles,tasks,work} from './office-core.js?v=hq1'
 import {floor} from './office-floor.js?v=hq1'
-import {voice,health,construction} from './office-tools.js?v=hq1'
+import {voice,health,construction} from './office-tools.js?v=voice1'
 export function mountOffice(host,getRows,getProperties){
  const shell=document.createElement('div');host.replaceChildren(shell)
  const root=shell.attachShadow({mode:'open'})
@@ -33,9 +33,12 @@ export function mountOffice(host,getRows,getProperties){
  <div class="chat"><div class="row"><strong id="title"></strong><button id="reset">Clear chat</button></div>
  <div id="log" role="log" aria-live="polite"></div>
  <small>Chat sends your question and recent context to Cloudflare AI. No customer details. Session only. Meeting chat uses one shared AI response.</small>
- <textarea maxlength="250" rows="3" aria-label="Office message" placeholder="आज की लीड रिपोर्ट और साइट विज़िट दिखाओ"></textarea>
+ <textarea id="cmdVoice" maxlength="250" rows="3" aria-label="Office message" placeholder="आज की लीड रिपोर्ट और साइट विज़िट दिखाओ"></textarea>
  <div class="row"><button id="ask">Ask AI →</button><button id="run">Run task</button></div>
  <div class="row"><button id="mic">🎙 Speak</button><button id="listen">Listen</button><button id="today">Daily briefing</button></div>
+ <details style="margin:9px 0"><summary style="cursor:pointer">Voice options · माइक की मदद</summary>
+ <small>Speak → बोलें → Stop. Browser voice uses your browser’s speech service. Voice file uses Cloudflare AI (12 seconds max). No customer details.</small>
+ <div class="row"><button id="nativeMic">Browser voice</button><label>Voice file <input aria-label="Voice file" id="voiceFile" style="max-width:100%" type="file" accept="audio/*"></label></div></details>
  <small id="notice" role="status"></small>
  <div class="row"><button id="save">Save prompt</button><button id="recall">Recall</button><button id="forget">Forget</button></div>
  </div></div></main><div id="desk" style="margin:14px 0;color:#162d46"><strong>Task board · This session</strong> <button id="clean" style="color:white">Clear completed</button><div id="jobs"></div></div>`
@@ -68,8 +71,8 @@ export function mountOffice(host,getRows,getProperties){
  const stopVoice=voice($,q=>{
  if(!alive)return
  if(/meeting|मीटिंग|बैठक/i.test(q))select(roles.length)
- else select(0)
- box.value=q.slice(0,250);note.textContent='Voice command · Local report only'
+ else if(current===roles.length)select(0)
+ box.value=q.slice(0,250);note.textContent='सुना — '+box.value
  $('#run').click()
  },()=>recentText)
  $('#today').onclick=()=>{select(0);box.value='आज की लीड रिपोर्ट, कर्मचारी और साइट विज़िट';$('#run').click()}

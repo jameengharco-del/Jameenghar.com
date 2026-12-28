@@ -1,3 +1,4 @@
+import {inputVoice} from './office-speech.js?v=1'
 import {totals} from './khata-core.js'
 export async function construction(){
  const [auth,fs]=await Promise.all(['auth','firestore'].map(n=>import('https://www.gstatic.com/firebasejs/12.5.0/firebase-'+n+'.js')))
@@ -25,20 +26,9 @@ export async function health(){
  }))).join('\n')
 }
 export function voice($,onCommand,getText){
- const Engine=window.SpeechRecognition||window.webkitSpeechRecognition
- const mic=$('#mic'),note=$('#notice'),speaker=window.speechSynthesis
- let rec,reading=false
- mic.onclick=()=>{
- if(rec){rec.stop();return}
- if(!Engine){note.textContent='Voice input unavailable. Use keyboard dictation or type.';return}
- if(!confirm('Start one voice command? Your browser may send audio to its speech service. Do not say private details.'))return
- const r=rec=new Engine()
- r.lang=$('select').value==='hi'?'hi-IN':'en-IN'
- r.onresult=e=>onCommand(e.results[0][0].transcript)
- r.onerror=()=>{note.textContent='Voice input unavailable. Check microphone access or type.'}
- r.onend=()=>{mic.textContent='🎙 Speak';rec=null}
- try{r.start();mic.textContent='Stop mic';note.textContent='Listening…'}catch{rec=null;note.textContent='Microphone unavailable.'}
- }
+ const note=$('#notice'),speaker=window.speechSynthesis
+ const stop=inputVoice($,onCommand)
+ let reading=false
  $('#listen').onclick=()=>{
  if(reading){speaker.cancel();reading=false;$('#listen').textContent='Listen';return}
  const text=getText()
@@ -52,5 +42,5 @@ export function voice($,onCommand,getText){
  speaker.speak(u)
  }
  speaker?.getVoices()
- return ()=>{if(rec){rec.onresult=null;rec.abort()}if(reading)speaker.cancel()}
+ return ()=>{stop();if(reading)speaker.cancel()}
 }
