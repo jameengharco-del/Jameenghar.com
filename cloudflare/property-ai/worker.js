@@ -10,10 +10,33 @@ export default {
  async fetch(req,env){
   const origin=req.headers.get('Origin')
   if(!['https://jameenghar.com','https://www.jameenghar.com'].includes(origin))return new Response(null,{status:403})
-  const headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'Content-Type','Access-Control-Allow-Methods':'POST, OPTIONS','Cache-Control':'no-store','Vary':'Origin'}
+  const headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'Content-Type, Authorization','Access-Control-Allow-Methods':'POST, OPTIONS','Cache-Control':'no-store','Vary':'Origin'}
   const fail=status=>new Response(null,{status,headers})
   if(req.method==='GET'&&new URL(req.url).pathname==='/ready'&&env.AI)return Response.json({version:'jg1'},{headers})
   if(req.method==='OPTIONS')return fail(204)
+  if(req.method==='POST'&&new URL(req.url).pathname==='/voice'){
+   const len=Number(req.headers.get('Content-Length'))
+   if(req.headers.get('Content-Type')!=='audio/wav'||!(len>=8044&&len<=384044))return fail(400)
+   const idToken=req.headers.get('Authorization')?.match(/^Bearer ([\w.-]{100,4096})$/)?.[1]
+   if(!idToken)return fail(401)
+   try{
+    const check=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=AIzaSyCLqBPwR6LfBHRe-pplNaRvztujCEOy2l8',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken})})
+    if(!check.ok)return fail(401)
+    const u=(await check.json()).users?.[0]
+    if(!u||u.disabled||!u.emailVerified||u.localId!=='P46WrdzpVWVHVC4t6vqIOYcZfxC3')return fail(403)
+    const minute=Math.floor(Date.now()/60000)
+    if(windows.get('ownerVoice')?.minute!==minute)windows.set('ownerVoice',{minute,n:0})
+    if(++windows.get('ownerVoice').n>8)return fail(429)
+    const buf=await req.arrayBuffer(),v=new DataView(buf)
+    if(buf.byteLength!==len||v.getUint32(0)!==0x52494646||v.getUint32(8)!==0x57415645||v.getUint32(12)!==0x666d7420||v.getUint32(16,true)!==16||v.getUint16(20,true)!==1||v.getUint16(22,true)!==1||v.getUint32(24,true)!==16000||v.getUint16(34,true)!==16||v.getUint32(36)!==0x64617461||v.getUint32(40,true)!==len-44)return fail(400)
+    const bytes=new Uint8Array(buf)
+    let raw=''
+    for(let i=0;i<len;i+=8192)raw+=String.fromCharCode(...bytes.subarray(i,i+8192))
+    const result=await env.AI.run('@cf/openai/whisper-large-v3-turbo',{audio:btoa(raw),task:'transcribe',language:new URL(req.url).searchParams.get('lang')==='en'?'en':'hi',vad_filter:true})
+    const text=result.text?.trim().slice(0,250)
+    return text?Response.json({text},{headers}):fail(422)
+   }catch{return fail(503)}
+  }
   if(req.method!=='POST'||new URL(req.url).pathname!=='/ask')return fail(405)
   if(!req.headers.get('Content-Type')?.startsWith('application/json')||!req.headers.has('Content-Length')||!(Number(req.headers.get('Content-Length'))<=3000))return fail(400)
   const {task,input,lang}=await req.json().catch(()=>null)||{}
