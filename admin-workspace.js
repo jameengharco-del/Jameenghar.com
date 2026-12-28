@@ -5,12 +5,14 @@ import {mountSellerOwnerOperations} from "./seller-owner-operations.js?v=4";
 import {mountOwnerControlCenter} from "./owner-control-center.js?v=4";
 import {mountNotificationDiagnostics} from "./notification-diagnostics.js?v=1";
 import {mountLaunchReadiness} from "./owner-launch-readiness.js?v=2";
+let stopOffice,officeVersion=0;
 let stopLaunch=null,mounted=false,stopOperations=null,stopActivity=null,stopTimeline=null,stopControl=null,ownerWatch=null,resumeAdmin=null;
 export function stopAdminOperations(){
+ officeVersion++;stopOffice?.();stopOffice=null;
  stopOperations?.();stopOperations=null;stopActivity?.();stopActivity=null;stopTimeline?.();stopTimeline=null;
  stopControl?.();stopControl=null;stopLaunch?.();stopLaunch=null;ownerWatch?.stop();ownerWatch=null;
 }
-export function mountAdminWorkspace(db,auth){
+export function mountAdminWorkspace(db,auth,officeRows,officeProperties){
  document.body.classList.add("admin-workspace-on");if(mounted){resumeAdmin?.();return;}mounted=true;
  const root=document.getElementById("ownerCard"),nodes=[...root.children];
  const accounts=nodes.findIndex(n=>n.tagName==="H3"&&n.textContent.includes("Dashboard & Owner Account"));
@@ -20,6 +22,7 @@ export function mountAdminWorkspace(db,auth){
  const panels={};let current="overview";
  const ws=createWorkspace({label:"Owner Dashboard",items:[
   {id:"overview",label:"Command Center",icon:"overview",group:"Workspace"},
+  {id:"office",label:"AI Office",icon:"target"},
   {id:"activity",label:"Buyer & Seller Activity",icon:"leads"},
   {id:"leads",label:"Lead Management",icon:"leads"},
   {id:"accounts",label:"Account Approvals",icon:"user"},
@@ -36,6 +39,13 @@ export function mountAdminWorkspace(db,auth){
  ],onSelect:id=>go(id)});
  function go(id){if(!panels[id])return;ws.select(id);navigate(id);history.replaceState(null,"","#"+id);}
  function navigate(id){
+  if(id==="office"&&!stopOffice){
+   const version=++officeVersion;
+   import('./ai-office.js').then(({mountOffice})=>{
+    if(version!==officeVersion||!auth.currentUser)return;
+    stopOffice=mountOffice(panels.office,officeRows,officeProperties)
+   }).catch(()=>{panels.office.textContent="Reload to open AI Office."})
+  }
   current=id;for(const [k,p] of Object.entries(panels))p.hidden=k!==id;
   stopControl?.();stopControl=null;stopLaunch?.();stopLaunch=null;
   if(id==="launch")stopLaunch=mountLaunchReadiness(panels.launch,db,auth);
@@ -45,7 +55,7 @@ export function mountAdminWorkspace(db,auth){
   if(["overview","listings","matching","publishing","stays"].includes(id))stopControl=mountOwnerControlCenter(panels[id],db,id,go);
   if(id==="notifications")mountNotificationDiagnostics(auth,db,panels.notifications);
  }
- for(const id of ["overview","activity","accounts","leads","reports","drafts","sellerBuyer","listings","matching","publishing","notifications","stays","launch"]){
+ for(const id of ["overview","office","activity","accounts","leads","reports","drafts","sellerBuyer","listings","matching","publishing","notifications","stays","launch"]){
   const p=document.createElement("section");p.className="workspace-view admin-view";p.hidden=id!=="overview";panels[id]=p;ws.content.append(p);
  }
  const append=(id,arr)=>arr.filter(n=>n!==logout).forEach(n=>panels[id].append(n));

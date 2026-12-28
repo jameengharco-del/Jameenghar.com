@@ -3,7 +3,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="base-uri 'self'; object-src 'none'; script-src 'self' https://www.gstatic.com https://apis.google.com 'sha256-oSIvOJSCts2IIQo25OL6F9IiUAYHQqB68CbvStDvT/o='; worker-src 'self' blob: https://cdn.jsdelivr.net; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="base-uri 'self'; object-src 'none'; script-src 'self' https://www.gstatic.com https://apis.google.com 'sha256-lxtIN6kh0x0XejQ26sdDQu7rj9U/J+Ay/r33rkR/JOk='; worker-src 'self' blob: https://cdn.jsdelivr.net; upgrade-insecure-requests">
 <link rel="stylesheet" href="/site-care.css"><script type="module" src="/site-care.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>JameenGhar Dashboard | Real Estate Management</title>
@@ -568,7 +568,7 @@ header{justify-content:center;text-align:center}
 
 import {openCountList,countButton} from "./count-navigation.js?v=1";
 import {createReportIndex,openReportDrilldown,REPORT_METRICS} from "./report-drilldown.js?v=1";
-import {mountAdminWorkspace,stopAdminOperations} from "./admin-workspace.js?v=construction-1";
+import {mountAdminWorkspace,stopAdminOperations} from "./admin-workspace.js?v=office1";
 import {syncSellerDemandCards} from "./seller-demand-sync.js";
 import {mountDashboardLoginControls} from "./dashboard-login-controls.js?v=layout-2";
 
@@ -619,7 +619,16 @@ const $=id=>document.getElementById(id);
 $("syncSellerDemands").onclick=async()=>{const button=$("syncSellerDemands"),status=$("sellerDemandSyncStatus");button.disabled=true;status.textContent="Refreshing seller leads…";try{const n=await syncSellerDemandCards(db);status.textContent=n+" privacy-safe leads synced.";localStorage.setItem("sellerDemandSyncVersion","1");}catch{status.textContent="Sync failed. Check Firestore rules and retry.";}finally{button.disabled=false;}};
 mountDashboardLoginControls(auth,sendPasswordResetEmail,{compact:true});
 
-let allLeads=[];
+let allLeads=[],officeReady=false,officeCleanup;
+function officeRows(){
+ if(!officeReady||auth.currentUser?.uid!==OWNER_UID)return null;
+ return allLeads.map((l,i)=>({index:i+1,status:String(l.status||"new").toLowerCase(),closed:isClosedLead(l),assigned:!!l.assignedTo&&!["pending","unassigned"].includes(l.assignedTo),date:String(l.followUpDate||""),due:dueToday(l),late:dueToday(l)&&l.followUpDate<localDateKey()}))
+}
+async function officeProperties(){
+ if(auth.currentUser?.uid!==OWNER_UID)throw Error("Owner only");
+ const snap=await getDocs(query(collection(db,"properties"),where("isPublished","==",true)));
+ return snap.docs.map(d=>({...d.data(),id:d.id}))
+}
 let approvedAgents=[];
 let preserveTransferHistory=true;
 let historySettingLoaded=false;
@@ -1583,6 +1592,7 @@ list.appendChild(box);
 }
 
 async function loadLeads(){
+officeReady=false;
 
 const list=$("leadsList");
 
@@ -1604,6 +1614,7 @@ id:leadDoc.id,
 
 });
 
+officeReady=true;
 allLeads.sort((a,b)=>{
 
 const aTime=a.createdAt&&a.createdAt.toMillis
@@ -1973,6 +1984,7 @@ $("approvedLogout").onclick=logout;
 /* FIX 2: Auth listener waits for registration profile creation */
 
 onAuthStateChanged(auth,async user=>{
+officeCleanup?.();officeReady=false;
 
 if(registrationInProgress)return;
 
@@ -1990,7 +2002,7 @@ return;
 if(user.uid===OWNER_UID){
 
 $("ownerCard").classList.remove("hidden");
-mountAdminWorkspace(db,auth);
+mountAdminWorkspace(db,auth,officeRows,officeProperties);
 
 if(localStorage.getItem("sellerDemandSyncVersion")!=="1")$("syncSellerDemands").click();
 

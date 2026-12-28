@@ -472,6 +472,7 @@ header{justify-content:center;text-align:center}
 
 <div class="card hidden" id="ownerCard">
 <h2>Owner Dashboard</h2>
+<div id="officeHost"></div>
 <p class="card-description">Manage Dashboard user registrations and property enquiries.</p>
 
 <h3>Dashboard User Approvals</h3>
@@ -651,7 +652,16 @@ const crmDemand=mountDemandFields(document.getElementById("crmDemandFields"));
 const $=id=>document.getElementById(id);
 mountDashboardLoginControls(auth,sendPasswordResetEmail);
 
-let allLeads=[];
+let allLeads=[],officeReady=false,officeCleanup;
+function officeRows(){
+ if(!officeReady||auth.currentUser?.uid!==OWNER_UID)return null;
+ return allLeads.map((l,i)=>({index:i+1,status:String(l.status||"new").toLowerCase(),closed:isClosedLead(l),assigned:!!l.assignedTo&&!["pending","unassigned"].includes(l.assignedTo),date:String(l.followUpDate||""),due:dueToday(l),late:dueToday(l)&&l.followUpDate<localDateKey()}))
+}
+async function officeProperties(){
+ if(auth.currentUser?.uid!==OWNER_UID)throw Error("Owner only");
+ const snap=await getDocs(query(collection(db,"properties"),where("isPublished","==",true)));
+ return snap.docs.map(d=>({...d.data(),id:d.id}))
+}
 let approvedAgents=[];
 let historySettingLoaded=false;
 let registrationInProgress=false;
@@ -1586,6 +1596,7 @@ list.appendChild(box);
 }
 
 async function loadLeads(){
+officeReady=false;
 
 const list=$("leadsList");
 
@@ -1607,6 +1618,7 @@ id:leadDoc.id,
 
 });
 
+officeReady=true;
 allLeads.sort((a,b)=>{
 
 const aTime=a.createdAt&&a.createdAt.toMillis
@@ -1980,6 +1992,7 @@ $("approvedLogout").onclick=logout;
 /* FIX 2: Auth listener waits for registration profile creation */
 
 onAuthStateChanged(auth,async user=>{
+officeCleanup?.();officeReady=false;
 
 if(registrationInProgress)return;
 
@@ -2003,6 +2016,10 @@ return;
 if(user.uid===OWNER_UID){
 
 $("ownerCard").classList.remove("hidden");
+import('./ai-office.js').then(({mountOffice})=>{
+ if(auth.currentUser?.uid!==OWNER_UID)return;
+ officeCleanup=mountOffice($("officeHost"),officeRows,officeProperties);
+}).catch(()=>{$("officeHost").textContent="Office unavailable. Reload to retry."});
 universe.show();
 
 try{
