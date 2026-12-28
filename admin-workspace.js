@@ -41,7 +41,7 @@ export function mountAdminWorkspace(db,auth,officeRows,officeProperties){
  function navigate(id){
   if(id==="office"&&!stopOffice){
    const version=++officeVersion;
-   import('./ai-office.js?v=call1').then(({mountOffice})=>{
+   import('./ai-office.js?v=mix1').then(({mountOffice})=>{
     if(version!==officeVersion||!auth.currentUser)return;
     stopOffice=mountOffice(panels.office,officeRows,officeProperties)
    }).catch(()=>{panels.office.textContent="Reload to open AI Office."})

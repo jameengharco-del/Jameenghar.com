@@ -180,7 +180,7 @@ export function inputVoice($,onCommand,hooks={}){
   const s=start()
   try{
    const r=s.engine=new Engine()
-   r.lang=s.lang==='hi'?'hi-IN':'en-IN'
+   r.lang=s.lang==='en'?'en-IN':'hi-IN'
    r.onresult=e=>deliver(s,e.results[0][0].transcript)
    r.onerror=e=>fail(s,e.error)
    r.onend=()=>fail(s,'no-speech')

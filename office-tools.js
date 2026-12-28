@@ -1,4 +1,4 @@
-import {inputVoice} from './office-speech.js?v=call1'
+import {inputVoice} from './office-speech.js?v=mix1'
 import {totals} from './khata-core.js'
 export async function construction(){
  const [auth,fs]=await Promise.all(['auth','firestore'].map(n=>import('https://www.gstatic.com/firebasejs/12.5.0/firebase-'+n+'.js')))
@@ -31,10 +31,14 @@ export function chooseVoice(voices,lang,index=0){
  const pool=india.length?india:matches
  return pool[index%pool.length]
 }
+export function spokenMix(text){
+ const terms={leads:'लीड्स',lead:'लीड',open:'ओपन',total:'टोटल',active:'ऐक्टिव',pending:'पेंडिंग',overdue:'ओवरड्यू',follow:'फॉलो',ups:'अप्स',up:'अप',check:'चेक',client:'क्लाइंट',budget:'बजट',plan:'प्लान',options:'ऑप्शन्स',site:'साइट',visit:'विज़िट',stage:'स्टेज',team:'टीम',meeting:'मीटिंग',sales:'सेल्स',report:'रिपोर्ट',property:'प्रॉपर्टी',flat:'फ्लैट',details:'डिटेल्स',hi:'हाय',crm:'सी आर एम',manager:'मैनेजर',unassigned:'अनअसाइन्ड',booking:'बुकिंग',confirm:'कन्फर्म',change:'चेंज',detail:'डिटेल'}
+ return text.replace(/[A-Za-z]+/g,k=>Object.hasOwn(terms,k.toLowerCase())?terms[k.toLowerCase()]:k)
+}
 export function voice($,onCommand,getText,agent){
  const synth=window.speechSynthesis,note=$('#notice'),talk=$('#talk'),listen=$('#listen'),title=$('#title')
- let calling=false,reading=false,thinking=false,epoch=0,timer,resetAudio,turns=0,utterance
- const hi=()=>$('select').value==='hi'
+ let lastSpoken="",lastEnd=0,calling=false,reading=false,thinking=false,epoch=0,timer,resetAudio,turns=0,utterance
+ const hi=()=>$('select').value!=='en',mix=()=>$('select').value==='mix'
  const status=t=>{note.textContent=t}
  const startLabel=()=>{talk.textContent=calling?'■ End call':'🎙 Talk 1:1';talk.setAttribute('aria-pressed',String(calling))}
  function stop(){
@@ -47,12 +51,12 @@ export function voice($,onCommand,getText,agent){
  const capture=inputVoice($,handle,{failed:()=>{calling=false;startLabel()},busy:()=>reading||thinking||calling,sample:()=>play(hi()?'नमस्ते! मेरी आवाज़ सुनाई दे रही है? आप मुझसे आज की रिपोर्ट पूछ सकते हैं।':'Hello. Can you hear me? Ask me for today’s report.')})
  async function play(text){
   if(!synth||!text){status('No speech output or reply available.');return false}
-  const id=epoch,lang=$('select').value
+  const id=epoch,lang=hi()?'hi':'en'
   let v=chooseVoice(synth.getVoices(),lang,agent())
   if(!v){await new Promise(resolve=>setTimeout(resolve,450));v=chooseVoice(synth.getVoices(),lang,agent())}
   if(id!==epoch)return false
   if(!v){status(hi()?'हिंदी आवाज़ नहीं मिली। डिवाइस में Hindi voice जोड़ें या English चुनें।':'Install an English voice on this device.');return false}
-  const words=text.replace(/https?:\/\/\S+/g,'').replace(/[*#_`•]/g,' ').replace(/\s+/g,' ').trim().slice(0,600)
+  const words=(mix()?spokenMix(text):text).replace(/https?:\/\/\S+/g,'').replace(/[*#_`•]/g,' ').replace(/\s+/g,' ').trim().slice(0,600)
   if(!words)return false
   return new Promise(resolve=>{
    let finished=false,timeout
@@ -61,6 +65,7 @@ export function voice($,onCommand,getText,agent){
    const done=resetAudio=(ok,why)=>{
     if(finished)return
     finished=true;reading=false;clearTimeout(timeout);utterance=null;listen.textContent='Listen'
+    if(ok){lastSpoken=text;lastEnd=Date.now()}
     if(id===epoch)status(ok?'✓ '+title.textContent+' · '+v.name:(why||''))
     resolve(ok)
    }
@@ -79,9 +84,13 @@ export function voice($,onCommand,getText,agent){
   timer=setTimeout(()=>{
    if(id===epoch&&calling&&!document.hidden&&talk.getClientRects().length)capture.next()
    else stop()
-  },400)
+  },650)
  }
  async function handle(q){
+  const clean=s=>s.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu,' ').trim()
+  if(calling&&Date.now()-lastEnd<6500&&clean(q).length>12&&[lastSpoken,spokenMix(lastSpoken)].some(x=>clean(x).endsWith(clean(q)))){
+   status('Echo skipped');lastEnd=0;capture.next();return
+  }
   if(/^(stop|end call|bye|बंद करो|बंद करिए|बस|अलविदा|कॉल बंद करो)[।.! ]*$/i.test(q.trim())){stop();status('Call ended');return}
   const id=epoch
   turns++;thinking=true;status(title.textContent+' …')
@@ -95,13 +104,13 @@ export function voice($,onCommand,getText,agent){
   if(calling||reading||thinking||capture.active()){stop();status('Call ended');return}
   if(!confirm('Start a hands-free conversation? After each reply the microphone reopens for up to 10 seconds, up to 8 turns. Audio and general questions go to Cloudflare AI. Avoid private details. End call stops listening.'))return
   calling=true;turns=0;startLabel()
-  speakThenWait(hi()?'नमस्ते! बताइए, आज किस काम से शुरू करें?':'Hello! What should we work on first?',epoch)
+  speakThenWait(mix()?'हाय, बताइए। आज किस टास्क से शुरू करें?':hi()?'नमस्ते! बताइए, आज किस काम से शुरू करें?':'Hello! What should we work on first?',epoch)
  }
  listen.onclick=()=>{
   if(reading||thinking||calling||capture.active()){stop();return}
   play(getText())
  }
- $('#soundTest').onclick=()=>{stop();play(hi()?'नमस्ते! मैं आपकी बात सुनने के लिए तैयार हूँ।':'Hello. I am ready to help.')}
+ $('#soundTest').onclick=()=>{stop();play(mix()?'हाय, मैं तैयार हूँ। आज का प्लान डिस्कस करें?':hi()?'नमस्ते! मैं आपकी बात सुनने के लिए तैयार हूँ।':'Hello. I am ready to help.')}
  const hide=()=>{if(document.hidden)stop()}
  const observer=new IntersectionObserver(entries=>{if(!entries[0].isIntersecting&&calling)stop()})
  observer.observe(talk)

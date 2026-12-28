@@ -20,7 +20,7 @@ test('hands-free greeting, record, reply, re-arm, stop and isolate native speech
  global.confirm=()=>true
  global.MediaRecorder=window.MediaRecorder=class{constructor(){rec=this}start(){this.state='recording'}stop(){this.state='inactive';this.onstop()}}
  Object.defineProperty(global,'navigator',{value:{mediaDevices:{getUserMedia:async()=>{opened++;return {getTracks:()=>[{stop(){stopped++}}]}}}},configurable:true})
- const pause=()=>new Promise(r=>setTimeout(r,500))
+ const pause=()=>new Promise(r=>setTimeout(r,800))
  const dispose=voice($,async()=> 'नमस्ते',()=>'',()=>0)
  $('#talk').onclick()
  assert.equal(opened,0)
@@ -38,4 +38,16 @@ test('hands-free greeting, record, reply, re-arm, stop and isolate native speech
  heard.at(-1).onend();await pause()
  assert.equal(opened,1)
  dispose()
+})
+test('Hinglish context, follow-ups, explicit repeat, English and Hindi',async()=>{
+ const memory={},rows=()=>[{today:true,closed:false,due:true,late:true}]
+ const ask=async q=>memory.last=await respond(q,0,memory,'mix',rows)
+ assert.match(await ask('aaj kitni leads aayi?'),/आज 1 leads/)
+ assert.match(await ask('haan'),/follow-ups pending/)
+ const next=await ask('aur batao')
+ assert.match(next,/पहले overdue/)
+ assert.equal(await ask('repeat'),next)
+ assert.notEqual(await ask('ab kya'),next)
+ assert.match(await respond('today lead report',0,{},'en',rows),/Today we received/)
+ assert.match(await respond('आज कितनी लीड आई?',0,{},'hi',rows),/आज 1 लीड/)
 })

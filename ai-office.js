@@ -1,7 +1,7 @@
 import {roles,tasks,work} from './office-core.js?v=hq1'
 import {floor} from './office-floor.js?v=hq1'
-import {respond} from './office-dialogue.js?v=call1'
-import {voice,health,construction} from './office-tools.js?v=call1'
+import {respond} from './office-dialogue.js?v=mix1'
+import {voice,health,construction} from './office-tools.js?v=mix1'
 export function mountOffice(host,getRows,getProperties){
  const shell=document.createElement('div');host.replaceChildren(shell)
  const root=shell.attachShadow({mode:'open'})
@@ -30,7 +30,7 @@ export function mountOffice(host,getRows,getProperties){
  #meeting{color:#ffdaa9}#jobs article{max-height:520px;overflow:auto}
  </style><main><header><div><small>JAMEENGHAR   /   OWNER</small><h2>AI Office</h2></div><button id="meeting">Team meeting</button></header>
  <div class="layout"><div><canvas id="floor" aria-label="3D office · select a desk or use the agent buttons"></canvas><div id="grid"></div><br><small>एक एजेंट चुनें या Team meeting में सभी को एक ही सवाल दें। हर जवाब एक ही Cloudflare AI मॉडल से आता है। Run task आपके डैशबोर्ड में काम करता है।</small>
- <br><br><label>Output language <select><option value="hi">हिन्दी</option><option value="en">English</option></select></label></div>
+ <br><br><label>Output language <select><option value="mix">Hinglish</option><option value="hi">हिन्दी</option><option value="en">English</option></select></label></div>
  <div class="chat"><div class="row"><strong id="title"></strong><button id="reset">Clear chat</button></div>
  <div class="row" style="margin-top:10px"><button id="talk" style="font-weight:700;background:#21635d;color:white">🎙 Talk 1:1</button><button id="soundTest">Test speaker</button></div>
  <small>Talk 1:1 · जवाब के बाद माइक फिर खुलेगा। रोकने के लिए End call दबाएँ।</small>
@@ -50,6 +50,8 @@ export function mountOffice(host,getRows,getProperties){
  const memories=roles.concat([null]).map(()=>({}))
  const chats=Array.from({length:roles.length+1},()=>[]),inputs=Array(roles.length+1).fill(''),buttons=[]
  let recentText=''
+ const language=$('select')
+ try{const saved=localStorage.getItem('jg-office-language');if(['mix','hi','en'].includes(saved))language.value=saved}catch{}
  const room=floor($('#floor'),n=>buttons[n]?.click())
  import('./office-automation.js').then(m=>{if(alive)m.controls($('#desk'),box)}).catch(()=>{note.textContent='Automation settings unavailable.'})
  const key='jg-office-prompt:'
@@ -73,22 +75,23 @@ export function mountOffice(host,getRows,getProperties){
  b.children[0].textContent=icon;b.children[1].textContent=name;b.children[2].textContent=desc;b.onclick=()=>select(idx);buttons.push(b);$('#grid').append(b)
  })
  buttons.push($('#meeting'));buttons[roles.length].onclick=()=>select(roles.length);select(0)
- stopVoice=voice($,async(q,valid)=>{
+ async function chatTurn(q,valid){
  const n=current,history=chats[n],name=roles[n]?.[0]||'Team'
  q=q.slice(0,250)
  history.push(['You',q]);draw()
  const memory={...memories[n]}
  let reply
- try{reply=await respond(q,n,memory,$('select').value==='hi',getRows,getProperties,{health,construction})}
- catch{reply=$('select').value==='hi'?'मुझे अभी जानकारी नहीं मिली। कृपया फिर से पूछिए।':'I could not load that information. Please ask again.'}
+ try{reply=await respond(q,n,memory,language.value,getRows,getProperties,{health,construction})}
+ catch{reply=language.value!=='en'?'मुझे अभी जानकारी नहीं मिली। कृपया फिर से पूछिए।':'I could not load that information. Please ask again.'}
  if(!alive||!valid()||current!==n)return ''
  memories[n]={...memory,last:reply}
  history.push([name,reply]);if(history.length>60)history.splice(0,history.length-60)
  recentText=reply;draw()
  if(/Verified results|Run task/.test(reply))box.value=q
  return reply
- },()=>recentText,()=>current)
- $('select').onchange=()=>stopVoice.stop()
+ }
+ stopVoice=voice($,chatTurn,()=>recentText,()=>current)
+ language.onchange=()=>{stopVoice.stop();try{localStorage.setItem('jg-office-language',language.value)}catch{}}
  $('#today').onclick=()=>{select(0);box.value='आज की लीड रिपोर्ट, कर्मचारी और साइट विज़िट';$('#run').click()}
  $('#reset').onclick=()=>{stopVoice.stop();memories[current]={};recentText='';chats[current]=[];box.value='';note.textContent='';draw()}
  $('#save').onclick=()=>{if(box.value.trim()&&confirm('Store this prompt on this browser? Exclude private details.')){localStorage.setItem(key+current,box.value);note.textContent='Prompt saved on this browser.'}}
@@ -133,25 +136,10 @@ export function mountOffice(host,getRows,getProperties){
  stopVoice.stop()
  const q=box.value.trim()
  if(!q||/@|https?:|(?:\d[\s()+.-]*){10}/i.test(q)){note.textContent='Enter a task without contact details.';return}
- const n=current,history=chats[n],previous=history.slice(-7).filter(s=>s[0]==='You').slice(-1).concat(history.slice(-1)).map(s=>s[1].slice(0,65)).join(' / ')
- const controls=[...buttons,$('#talk'),$('#run'),$('#mic'),$('#today'),$('#ask'),$('#reset'),$('select')]
- controls.forEach(b=>b.disabled=true);box.value='';history.push(['You',q]);draw()
- try{
- for(const [name,,instruction] of n===roles.length?[['Team','', 'As team lead, combine sales, operations and CRM advice into one short plan.']]:[roles[n]]){
- if(!alive)break
- note.textContent=name+' …'
- const prefix='JameenGhar '+name+'. '+instruction+' Draft only. '
- const input=prefix+q+(previous?' | Prior: '+previous:'').slice(0,450-prefix.length-q.length)
- try{
- const r=await fetch('https://jameenghar-ai.jameenghar-co.workers.dev/ask',{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json'},body:JSON.stringify({task:'chat',lang:$('select').value,input}),signal:AbortSignal.timeout(20000)})
- if(!r.ok)throw Error()
- const {answer}=await r.json();if(!answer)throw Error()
- history.push([name,answer]);recentText=answer
- }catch{history.push([name,'AI unavailable. Try again later. Local tasks still work.']);break}
- if(history.length>60)history.splice(0,history.length-60)
- draw()
- }
- }finally{draw();note.textContent='Drafts only · Check facts before use.';controls.forEach(b=>b.disabled=false)}
+ const controls=[...buttons,$('#talk'),$('#run'),$('#mic'),$('#today'),$('#ask'),$('#reset'),language]
+ controls.forEach(b=>b.disabled=true);box.value='';note.textContent=$('#title').textContent+' …'
+ try{await chatTurn(q,()=>alive)}
+ finally{note.textContent='';controls.forEach(b=>b.disabled=false)}
  }
  return ()=>{alive=false;stopVoice();room.stop();shell.remove()}
 }
