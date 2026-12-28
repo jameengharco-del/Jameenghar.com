@@ -3,7 +3,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="base-uri 'self'; object-src 'none'; script-src 'self' https://www.gstatic.com https://apis.google.com 'sha256-lxtIN6kh0x0XejQ26sdDQu7rj9U/J+Ay/r33rkR/JOk='; worker-src 'self' blob: https://cdn.jsdelivr.net; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="base-uri 'self'; object-src 'none'; script-src 'self' https://www.gstatic.com https://apis.google.com 'sha256-NMB8UzDtowCIvOuRjsfTaC4jWTWDyvXa1ql7o23NEmg='; worker-src 'self' blob: https://cdn.jsdelivr.net; upgrade-insecure-requests">
 <link rel="stylesheet" href="/site-care.css"><script type="module" src="/site-care.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>JameenGhar Dashboard | Real Estate Management</title>
@@ -568,7 +568,7 @@ header{justify-content:center;text-align:center}
 
 import {openCountList,countButton} from "./count-navigation.js?v=1";
 import {createReportIndex,openReportDrilldown,REPORT_METRICS} from "./report-drilldown.js?v=1";
-import {mountAdminWorkspace,stopAdminOperations} from "./admin-workspace.js?v=office1";
+import {mountAdminWorkspace,stopAdminOperations} from "./admin-workspace.js?v=hq1";
 import {syncSellerDemandCards} from "./seller-demand-sync.js";
 import {mountDashboardLoginControls} from "./dashboard-login-controls.js?v=layout-2";
 
@@ -620,9 +620,11 @@ $("syncSellerDemands").onclick=async()=>{const button=$("syncSellerDemands"),sta
 mountDashboardLoginControls(auth,sendPasswordResetEmail,{compact:true});
 
 let allLeads=[],officeReady=false,officeCleanup;
+let dailyStaff=""
 function officeRows(){
  if(!officeReady||auth.currentUser?.uid!==OWNER_UID)return null;
- return allLeads.map((l,i)=>({index:i+1,status:String(l.status||"new").toLowerCase(),closed:isClosedLead(l),assigned:!!l.assignedTo&&!["pending","unassigned"].includes(l.assignedTo),date:String(l.followUpDate||""),due:dueToday(l),late:dueToday(l)&&l.followUpDate<localDateKey()}))
+ const result=allLeads.map((l,i)=>({index:i+1,today:!!l.createdAt?.toDate&&localDateKey(l.createdAt.toDate())===localDateKey(),status:String(l.status||"new").toLowerCase(),closed:isClosedLead(l),assigned:!!l.assignedTo&&!["pending","unassigned"].includes(l.assignedTo),date:String(l.followUpDate||""),due:dueToday(l),late:dueToday(l)&&l.followUpDate<localDateKey()}))
+ result.staff=dailyStaff||"Today’s follow-ups unavailable or loading";return result;
 }
 async function officeProperties(){
  if(auth.currentUser?.uid!==OWNER_UID)throw Error("Owner only");
@@ -1752,6 +1754,8 @@ if(row){row.assigned++;totalAssigned++;reportIndex.add("assigned",row.id,lead.id
 });
 
 // Read each lead's activity history once. The Owner setting decides how pipeline stages are attributed.
+dailyStaff="";
+const todayCounts=new Map();
 const activityJobs=allLeads.map(async lead=>{
 const snap=await getDocs(collection(db,"leads",lead.id,"activities"));
 const leadStageCredits=new Map();
@@ -1762,6 +1766,7 @@ const type=String(activity.eventType||"").toLowerCase();
 const actorId=activity.actorUid;
 let eventDate=null;
 if(activity.createdAt&&typeof activity.createdAt.toDate==="function")eventDate=activity.createdAt.toDate();
+if(type==="follow-up"&&eventDate&&localDateKey(eventDate)===localDateKey())todayCounts.set(actorId,(todayCounts.get(actorId)||0)+1);
 const inPeriod=!start||(eventDate&&eventDate>=start);
 if(type==="follow-up"){
 if(inPeriod){
@@ -1812,6 +1817,7 @@ if(metric){currentRow[metric]++;reportIndex.add(metric,currentRow.id,lead.id);}
 }
 });
 await Promise.all(activityJobs);
+dailyStaff="Today · Recorded follow-ups by approved consultant\n"+(approvedAgents.map(a=>a.name+" · "+(todayCounts.get(a.id)||0)).join("\n")||"No approved consultants");
 totalWon=Array.from(rows.values()).reduce((sum,row)=>sum+row.won,0);
 const show=(metric,id="",name="All consultants")=>openReportDrilldown({index:reportIndex,metric,consultant:id,name,leads:allLeads,period:$("reportPeriod").selectedOptions[0]?.textContent||period,openLead:openLeadFromReport});
 function numberButton(value,metric,id="",name="All consultants"){

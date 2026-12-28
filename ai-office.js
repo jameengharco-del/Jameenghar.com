@@ -1,4 +1,6 @@
-import {roles,tasks,work} from './office-core.js'
+import {roles,tasks,work} from './office-core.js?v=hq1'
+import {floor} from './office-floor.js?v=hq1'
+import {voice,health,construction} from './office-tools.js?v=hq1'
 export function mountOffice(host,getRows,getProperties){
  const shell=document.createElement('div');host.replaceChildren(shell)
  const root=shell.attachShadow({mode:'open'})
@@ -7,7 +9,7 @@ export function mountOffice(host,getRows,getProperties){
  *{box-sizing:border-box}main{padding:clamp(12px,3cqw,28px);border-radius:22px;background:radial-gradient(ellipse at top left,#20344b,#101624 70%);box-shadow:0 12px 30px #10223824}
  header,.row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}h2{margin:0;font-size:23px}small{font-size:12px;color:#bdccdf}button,textarea,select{font:inherit;color:inherit;background:#222f43;border:1px solid #43526a;border-radius:12px;padding:9px 13px;cursor:pointer}
  button:hover,button[aria-pressed=true]{border-color:#ffc18b;background:#314054}button:disabled{opacity:.55;cursor:wait}
- .layout{display:grid;grid-template-columns:1fr 1.15fr;gap:16px;margin:20px 0 0}
+ .layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(285px,1fr);gap:16px;margin:20px 0 0}
  #grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;align-content:start}
  #grid button{padding:16px 4px;display:grid;justify-items:center;gap:6px;min-width:0;overflow-wrap:anywhere}
  #grid button[aria-pressed=true]{box-shadow:inset 0 0 0 1px #ffc18b}
@@ -18,21 +20,30 @@ export function mountOffice(host,getRows,getProperties){
  p.you{background:#234745;margin:0 0 10px 16px}p b{display:block;font-size:12px;color:#fad0a6;margin-bottom:4px}
  textarea{display:block;cursor:text;width:100%;resize:vertical;margin:9px 0;background:#141f30}textarea::placeholder{color:#acbbcd}#ask{background:#ffd09d;color:#112036;font-weight:bold}
  #notice{color:#ffdaae;display:block;margin-top:7px}#desk{color:#182d47}select{max-width:100%}
- @container(max-width:680px){.layout{grid-template-columns:1fr}#grid button{padding:9px 4px;gap:3px}i{height:40px;width:40px;font-size:24px}#log{height:190px}}
+ @container(max-width:800px){.layout{grid-template-columns:1fr}#grid button{padding:9px 4px;gap:3px}i{height:40px;width:40px;font-size:24px}#log{height:190px}}
+ #grid{grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:5px}
+ #grid button{font-size:12px;padding:7px 2px;gap:2px;border-radius:9px}
+ #grid small{display:none}#grid i{height:24px;width:24px;font-size:16px}
+ #floor{width:100%;display:block;border-radius:14px;margin:0 0 10px;cursor:pointer}
+ #log{height:205px}.row button{font-size:13px;padding:8px 10px}
+ #meeting{color:#ffdaa9}#jobs article{max-height:520px;overflow:auto}
  </style><main><header><div><small>JAMEENGHAR   /   OWNER</small><h2>AI Office</h2></div><button id="meeting">Team meeting</button></header>
- <div class="layout"><div><div id="grid"></div><br><small>एक एजेंट चुनें या Team meeting में सभी को एक ही सवाल दें। हर जवाब एक ही Cloudflare AI मॉडल से आता है। Run task आपके डैशबोर्ड में काम करता है।</small>
+ <div class="layout"><div><canvas id="floor" aria-label="3D office · select a desk or use the agent buttons"></canvas><div id="grid"></div><br><small>एक एजेंट चुनें या Team meeting में सभी को एक ही सवाल दें। हर जवाब एक ही Cloudflare AI मॉडल से आता है। Run task आपके डैशबोर्ड में काम करता है।</small>
  <br><br><label>Output language <select><option value="hi">हिन्दी</option><option value="en">English</option></select></label></div>
  <div class="chat"><div class="row"><strong id="title"></strong><button id="reset">Clear chat</button></div>
  <div id="log" role="log" aria-live="polite"></div>
- <small>Chat sends your question and recent context to Cloudflare AI. No customer details. Session only. Meeting uses up to 6 requests.</small>
+ <small>Chat sends your question and recent context to Cloudflare AI. No customer details. Session only. Meeting chat uses one shared AI response.</small>
  <textarea maxlength="250" rows="3" aria-label="Office message" placeholder="आज की लीड रिपोर्ट और साइट विज़िट दिखाओ"></textarea>
  <div class="row"><button id="ask">Ask AI →</button><button id="run">Run task</button></div>
+ <div class="row"><button id="mic">🎙 Speak</button><button id="listen">Listen</button><button id="today">Daily briefing</button></div>
  <small id="notice" role="status"></small>
  <div class="row"><button id="save">Save prompt</button><button id="recall">Recall</button><button id="forget">Forget</button></div>
  </div></div></main><div id="desk" style="margin:14px 0;color:#162d46"><strong>Task board · This session</strong> <button id="clean" style="color:white">Clear completed</button><div id="jobs"></div></div>`
  const $=q=>root.querySelector(q),box=$('textarea'),log=$('#log'),note=$('#notice'),jobs=$('#jobs')
  let current=0,alive=true
- const chats=Array.from({length:7},()=>[]),inputs=Array(7).fill(''),buttons=[]
+ const chats=Array.from({length:roles.length+1},()=>[]),inputs=Array(roles.length+1).fill(''),buttons=[]
+ let recentText=''
+ const room=floor($('#floor'),n=>buttons[n]?.click())
  const key='jg-office-prompt:'
  function draw(){
  log.replaceChildren()
@@ -44,23 +55,31 @@ export function mountOffice(host,getRows,getProperties){
  log.scrollTop=log.scrollHeight
  }
  function select(n){
- inputs[current]=box.value;current=n;box.value=inputs[n]
+ room.set(n);inputs[current]=box.value;current=n;recentText=chats[n].at(-1)?.[1]||'';box.value=inputs[n]
  buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===current)))
- $('#title').textContent=n===6?'Team meeting':roles[n][0];note.textContent='';draw()
+ $('#title').textContent=n===roles.length?'Team meeting':roles[n][0];note.textContent='';draw()
  }
  roles.forEach(([name,desc,,icon,color],idx)=>{
  const b=document.createElement('button');b.innerHTML='<i></i><strong></strong><small></small>';b.style.setProperty('--c',color)
  b.children[0].textContent=icon;b.children[1].textContent=name;b.children[2].textContent=desc;b.onclick=()=>select(idx);buttons.push(b);$('#grid').append(b)
  })
- buttons.push($('#meeting'));buttons[6].onclick=()=>select(6);select(0)
- $('#reset').onclick=()=>{chats[current]=[];box.value='';note.textContent='';draw()}
+ buttons.push($('#meeting'));buttons[roles.length].onclick=()=>select(roles.length);select(0)
+ const stopVoice=voice($,q=>{
+ if(!alive)return
+ if(/meeting|मीटिंग|बैठक/i.test(q))select(roles.length)
+ else select(0)
+ box.value=q.slice(0,250);note.textContent='Voice command · Local report only'
+ $('#run').click()
+ },()=>recentText)
+ $('#today').onclick=()=>{select(0);box.value='आज की लीड रिपोर्ट, कर्मचारी और साइट विज़िट';$('#run').click()}
+ $('#reset').onclick=()=>{recentText='';chats[current]=[];box.value='';note.textContent='';draw()}
  $('#save').onclick=()=>{if(box.value.trim()&&confirm('Store this prompt on this browser? Exclude private details.')){localStorage.setItem(key+current,box.value);note.textContent='Prompt saved on this browser.'}}
  $('#recall').onclick=()=>{box.value=localStorage.getItem(key+current)||''}
  $('#forget').onclick=()=>{localStorage.removeItem(key+current);note.textContent='Saved prompt removed.'}
  $('#clean').onclick=()=>jobs.querySelectorAll('[data-done]').forEach(e=>e.remove())
  $('#run').onclick=async()=>{
  const q=box.value.trim(),team=tasks(q,current),btn=$('#run')
- btn.disabled=true
+ btn.disabled=true;room.set(current,team)
  const job=document.createElement('article')
  job.style.cssText='margin:12px 0;padding:16px;border:1px solid #cbd6e1;border-radius:14px;background:white;white-space:pre-wrap;overflow-wrap:anywhere'
  jobs.prepend(job)
@@ -81,24 +100,24 @@ export function mountOffice(host,getRows,getProperties){
  job.append(item)
  const title=document.createElement('b');title.textContent=roles[id][0];item.append(title)
  try{
- if(id===2||id===3){listing??=getProperties();await listing}
- const result=work(id,q,rows,id===2||id===3?await listing:[])
- if(!rows&&![2,3].includes(id))failed=true
- item.append(document.createTextNode('\\n'+result))
+ if([2,3,6].includes(id)){listing??=getProperties();await listing}
+ const result=id===7?await health():id===9?await construction():work(id,q,rows,[2,3,6].includes(id)?await listing:[])
+ if(!rows&&![2,3,6,7,8,9].includes(id))failed=true
+ item.append(document.createTextNode('\n'+result))
  }catch{failed=true;item.append(document.createTextNode(' · Data unavailable. Retry.'))}
  }
  update(failed?'Check results':'Ready for review')
- job.append(done)
- }finally{btn.disabled=false;if(alive)job.scrollIntoView({block:'nearest'})}
+ job.append(done);recentText=job.innerText
+ }finally{btn.disabled=false;if(alive){room.set(current);job.scrollIntoView({block:'nearest'})}}
  }
  $('#ask').onclick=async()=>{
  const q=box.value.trim()
  if(!q||/@|https?:|(?:\d[\s()+.-]*){10}/i.test(q)){note.textContent='Enter a task without contact details.';return}
  const n=current,history=chats[n],previous=history.slice(-7).filter(s=>s[0]==='You').slice(-1).concat(history.slice(-1)).map(s=>s[1].slice(0,65)).join(' / ')
- const controls=[...buttons,$('#ask'),$('#reset'),$('select')]
+ const controls=[...buttons,$('#run'),$('#mic'),$('#today'),$('#ask'),$('#reset'),$('select')]
  controls.forEach(b=>b.disabled=true);box.value='';history.push(['You',q]);draw()
  try{
- for(const [name,,instruction] of n===6?roles:[roles[n]]){
+ for(const [name,,instruction] of n===roles.length?[['Team','', 'As team lead, combine sales, operations and CRM advice into one short plan.']]:[roles[n]]){
  if(!alive)break
  note.textContent=name+' …'
  const prefix='JameenGhar '+name+'. '+instruction+' Draft only. '
@@ -107,12 +126,12 @@ export function mountOffice(host,getRows,getProperties){
  const r=await fetch('https://jameenghar-ai.jameenghar-co.workers.dev/ask',{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json'},body:JSON.stringify({task:'chat',lang:$('select').value,input}),signal:AbortSignal.timeout(20000)})
  if(!r.ok)throw Error()
  const {answer}=await r.json();if(!answer)throw Error()
- history.push([name,answer])
+ history.push([name,answer]);recentText=answer
  }catch{history.push([name,'AI unavailable. Try again later. Local tasks still work.']);break}
  if(history.length>60)history.splice(0,history.length-60)
  draw()
  }
  }finally{draw();note.textContent='Drafts only · Check facts before use.';controls.forEach(b=>b.disabled=false)}
  }
- return ()=>{alive=false;shell.remove()}
+ return ()=>{alive=false;stopVoice();room.stop();shell.remove()}
 }
