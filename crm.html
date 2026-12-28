@@ -2039,7 +2039,7 @@ return;
 if(user.uid===OWNER_UID){
 
 $("ownerCard").classList.remove("hidden");
-import('./ai-office.js?v=voice2').then(({mountOffice})=>{
+import('./ai-office.js?v=call1').then(({mountOffice})=>{
  if(auth.currentUser?.uid!==OWNER_UID)return;
  officeCleanup=mountOffice($("officeHost"),officeRows,officeProperties);
 }).catch(()=>{$("officeHost").textContent="Office unavailable. Reload to retry."});

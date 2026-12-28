@@ -1,6 +1,7 @@
 import {roles,tasks,work} from './office-core.js?v=hq1'
 import {floor} from './office-floor.js?v=hq1'
-import {voice,health,construction} from './office-tools.js?v=voice2'
+import {respond} from './office-dialogue.js?v=call1'
+import {voice,health,construction} from './office-tools.js?v=call1'
 export function mountOffice(host,getRows,getProperties){
  const shell=document.createElement('div');host.replaceChildren(shell)
  const root=shell.attachShadow({mode:'open'})
@@ -31,19 +32,22 @@ export function mountOffice(host,getRows,getProperties){
  <div class="layout"><div><canvas id="floor" aria-label="3D office · select a desk or use the agent buttons"></canvas><div id="grid"></div><br><small>एक एजेंट चुनें या Team meeting में सभी को एक ही सवाल दें। हर जवाब एक ही Cloudflare AI मॉडल से आता है। Run task आपके डैशबोर्ड में काम करता है।</small>
  <br><br><label>Output language <select><option value="hi">हिन्दी</option><option value="en">English</option></select></label></div>
  <div class="chat"><div class="row"><strong id="title"></strong><button id="reset">Clear chat</button></div>
+ <div class="row" style="margin-top:10px"><button id="talk" style="font-weight:700;background:#21635d;color:white">🎙 Talk 1:1</button><button id="soundTest">Test speaker</button></div>
+ <small>Talk 1:1 · जवाब के बाद माइक फिर खुलेगा। रोकने के लिए End call दबाएँ।</small>
  <div id="log" role="log" aria-live="polite"></div>
  <small>Chat sends your question and recent context to Cloudflare AI. No customer details. Session only. Meeting chat uses one shared AI response.</small>
  <textarea id="cmdVoice" maxlength="250" rows="3" aria-label="Office message" placeholder="आज की लीड रिपोर्ट और साइट विज़िट दिखाओ"></textarea>
  <div class="row"><button id="ask">Ask AI →</button><button id="run">Run task</button></div>
  <div class="row"><button id="mic">🎙 Speak</button><button id="listen">Listen</button><button id="today">Daily briefing</button></div>
  <details style="margin:9px 0"><summary style="cursor:pointer">Voice options · माइक की मदद</summary>
- <small>Speak → बोलें → Stop. Browser voice uses your browser’s speech service. Voice file uses Cloudflare AI (12 seconds max). No customer details.</small>
+ <small>Speak → बोलें और एक पल रुकें। Browser voice uses your browser’s speech service. Voice file uses Cloudflare AI (12 seconds max). No customer details.</small>
  <div class="row"><button id="nativeMic">Browser voice</button><label>Voice file <input aria-label="Voice file" id="voiceFile" style="max-width:100%" type="file" accept="audio/*"></label></div></details>
  <small id="notice" role="status"></small>
  <div class="row"><button id="save">Save prompt</button><button id="recall">Recall</button><button id="forget">Forget</button></div>
  </div></div></main><div id="desk" style="margin:14px 0;color:#162d46"><strong>Task board · This session</strong> <button id="clean" style="color:white">Clear completed</button><div id="jobs"></div></div>`
  const $=q=>root.querySelector(q),box=$('textarea'),log=$('#log'),note=$('#notice'),jobs=$('#jobs')
- let current=0,alive=true
+ let current=0,alive=true,stopVoice
+ const memories=roles.concat([null]).map(()=>({}))
  const chats=Array.from({length:roles.length+1},()=>[]),inputs=Array(roles.length+1).fill(''),buttons=[]
  let recentText=''
  const room=floor($('#floor'),n=>buttons[n]?.click())
@@ -59,6 +63,7 @@ export function mountOffice(host,getRows,getProperties){
  log.scrollTop=log.scrollHeight
  }
  function select(n){
+ stopVoice?.stop()
  room.set(n);inputs[current]=box.value;current=n;recentText=chats[n].at(-1)?.[1]||'';box.value=inputs[n]
  buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===current)))
  $('#title').textContent=n===roles.length?'Team meeting':roles[n][0];note.textContent='';draw()
@@ -68,20 +73,30 @@ export function mountOffice(host,getRows,getProperties){
  b.children[0].textContent=icon;b.children[1].textContent=name;b.children[2].textContent=desc;b.onclick=()=>select(idx);buttons.push(b);$('#grid').append(b)
  })
  buttons.push($('#meeting'));buttons[roles.length].onclick=()=>select(roles.length);select(0)
- const stopVoice=voice($,q=>{
- if(!alive)return
- if(/meeting|मीटिंग|बैठक/i.test(q))select(roles.length)
- else if(current===roles.length)select(0)
- box.value=q.slice(0,250);note.textContent='सुना — '+box.value
- $('#run').click()
- },()=>recentText)
+ stopVoice=voice($,async(q,valid)=>{
+ const n=current,history=chats[n],name=roles[n]?.[0]||'Team'
+ q=q.slice(0,250)
+ history.push(['You',q]);draw()
+ const memory={...memories[n]}
+ let reply
+ try{reply=await respond(q,n,memory,$('select').value==='hi',getRows,getProperties,{health,construction})}
+ catch{reply=$('select').value==='hi'?'मुझे अभी जानकारी नहीं मिली। कृपया फिर से पूछिए।':'I could not load that information. Please ask again.'}
+ if(!alive||!valid()||current!==n)return ''
+ memories[n]={...memory,last:reply}
+ history.push([name,reply]);if(history.length>60)history.splice(0,history.length-60)
+ recentText=reply;draw()
+ if(/Verified results|Run task/.test(reply))box.value=q
+ return reply
+ },()=>recentText,()=>current)
+ $('select').onchange=()=>stopVoice.stop()
  $('#today').onclick=()=>{select(0);box.value='आज की लीड रिपोर्ट, कर्मचारी और साइट विज़िट';$('#run').click()}
- $('#reset').onclick=()=>{recentText='';chats[current]=[];box.value='';note.textContent='';draw()}
+ $('#reset').onclick=()=>{stopVoice.stop();memories[current]={};recentText='';chats[current]=[];box.value='';note.textContent='';draw()}
  $('#save').onclick=()=>{if(box.value.trim()&&confirm('Store this prompt on this browser? Exclude private details.')){localStorage.setItem(key+current,box.value);note.textContent='Prompt saved on this browser.'}}
  $('#recall').onclick=()=>{box.value=localStorage.getItem(key+current)||''}
  $('#forget').onclick=()=>{localStorage.removeItem(key+current);note.textContent='Saved prompt removed.'}
  $('#clean').onclick=()=>jobs.querySelectorAll('[data-done]').forEach(e=>e.remove())
  $('#run').onclick=async()=>{
+ stopVoice.stop()
  const q=box.value.trim(),team=tasks(q,current),btn=$('#run')
  btn.disabled=true;room.set(current,team)
  const job=document.createElement('article')
@@ -115,10 +130,11 @@ export function mountOffice(host,getRows,getProperties){
  }finally{btn.disabled=false;if(alive){room.set(current);job.scrollIntoView({block:'nearest'})}}
  }
  $('#ask').onclick=async()=>{
+ stopVoice.stop()
  const q=box.value.trim()
  if(!q||/@|https?:|(?:\d[\s()+.-]*){10}/i.test(q)){note.textContent='Enter a task without contact details.';return}
  const n=current,history=chats[n],previous=history.slice(-7).filter(s=>s[0]==='You').slice(-1).concat(history.slice(-1)).map(s=>s[1].slice(0,65)).join(' / ')
- const controls=[...buttons,$('#run'),$('#mic'),$('#today'),$('#ask'),$('#reset'),$('select')]
+ const controls=[...buttons,$('#talk'),$('#run'),$('#mic'),$('#today'),$('#ask'),$('#reset'),$('select')]
  controls.forEach(b=>b.disabled=true);box.value='';history.push(['You',q]);draw()
  try{
  for(const [name,,instruction] of n===roles.length?[['Team','', 'As team lead, combine sales, operations and CRM advice into one short plan.']]:[roles[n]]){

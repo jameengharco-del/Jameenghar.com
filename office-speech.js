@@ -46,7 +46,7 @@ async function wavFile(blob){
  src.buffer=data;src.connect(ctx.destination);src.start()
  return wave((await ctx.startRendering()).getChannelData(0))
 }
-export function inputVoice($,onCommand){
+export function inputVoice($,onCommand,hooks={}){
  const mic=$('#mic'),native=$('#nativeMic'),file=$('#voiceFile'),note=$('#notice')
  let session
  const notice='यह आवाज़ (अधिकतम 12 सेकंड) लिखने के लिए Cloudflare AI को भेजी जाएगी। निजी जानकारी न बोलें। जारी रखें?'
@@ -67,7 +67,7 @@ export function inputVoice($,onCommand){
   })
  }
  test.onclick=async()=>{
-  if(session)return
+  if(session||hooks.busy?.())return
   const s=start()
   s.lang='en';s.test=true
   say('Testing with sample audio · Mic off')
@@ -81,6 +81,7 @@ export function inputVoice($,onCommand){
  const language=()=>$('select').value
  const say=t=>{note.textContent=t}
  function end(s){
+  clearInterval(s.monitor);s.context?.close().catch(()=>{});s.context=null
   clearTimeout(s.timer)
   s.stream?.getTracks().forEach(t=>t.stop())
   if(session!==s)return
@@ -89,7 +90,7 @@ export function inputVoice($,onCommand){
  }
  function fail(s,e){
   if(s!==session)return
-  end(s);say(issue(typeof e==='string'?e:e?.name==='Error'?e.message:e?.name||'unknown'))
+  hooks.failed?.();end(s);say(issue(typeof e==='string'?e:e?.name==='Error'?e.message:e?.name||'unknown'))
  }
  function start(){
   const s=session={lang:language(),abort:new AbortController()}
@@ -101,18 +102,19 @@ export function inputVoice($,onCommand){
   if(!s)return
   end(s);s.abort.abort();s.engine?.abort()
   if(s.rec?.state==='recording')s.rec.stop()
-  say(issue('aborted'))
+  hooks.failed?.();say(issue('aborted'))
  }
  function deliver(s,text){
   if(s!==session)return
   end(s)
   if(!text?.trim()){say(issue('empty'));return}
-  if(s.test){say('Voice test · Mic off · '+text);return}
+  if(s.test){say('Voice test · Mic off · '+text);hooks.sample?.(text);return}
   if($('#run').disabled){$('#cmdVoice').value=text;say(issue('busy'));return}
   onCommand(text.trim())
  }
  async function send(s,blob){
   if(s!==session)return
+  clearInterval(s.monitor);s.context?.close().catch(()=>{});s.context=null
   clearTimeout(s.timer)
   s.stream?.getTracks().forEach(t=>t.stop())
   mic.textContent='Cancel';say('आवाज़ को लिख रहा हूँ…')
@@ -130,31 +132,49 @@ export function inputVoice($,onCommand){
  }
  file.onchange=()=>{
   const b=file.files?.[0]
-  if(session||!b||!confirm(notice)){file.value='';return}
+  if(session||hooks.busy?.()||!b||!confirm(notice)){file.value='';return}
   send(start(),b)
  }
- mic.onclick=async()=>{
+ mic.onclick=()=>capture(false)
+ async function capture(handsFree){
   if(session?.rec?.state==='recording'){session.rec.stop();return}
   if(session){cancel();return}
-  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){say(issue('unsupported'));return}
-  if(!confirm(notice))return
+  if(!handsFree&&hooks.busy?.())return
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){hooks.failed?.();say(issue('unsupported'));return}
+  if(!handsFree&&!confirm(notice))return
   const s=start(),chunks=[]
   say('माइक की अनुमति दें…');mic.textContent='Cancel'
   try{
-   s.stream=await navigator.mediaDevices.getUserMedia({audio:true})
+   s.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
    if(session!==s){end(s);return}
    const rec=s.rec=new MediaRecorder(s.stream)
    rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)}
    rec.onstop=()=>send(s,new Blob(chunks,{type:rec.mimeType}))
    rec.onerror=e=>fail(s,e.error)
    rec.start()
-   say('सुन रहा हूँ… बोलने के बाद Stop दबाएँ।');mic.textContent='Stop'
+   try{
+    const ac=s.context=new AudioContext()
+    const node=ac.createAnalyser();node.fftSize=2048
+    ac.createMediaStreamSource(s.stream).connect(node)
+    const buf=new Float32Array(node.fftSize)
+    let last=0,hits=0
+    s.monitor=setInterval(()=>{
+     if(session!==s||rec.state!=='recording')return
+     node.getFloatTimeDomainData(buf)
+     let energy=0
+     for(const sample of buf)energy+=sample*sample
+     if(energy/buf.length>0.00014){hits++;last=performance.now()}
+     if(hits>=3&&performance.now()-last>1050)rec.stop()
+    },75)
+   }catch{/* Stop and time limit remain available. */}
+   say('सुन रहा हूँ… बोलकर एक पल रुकें।');mic.textContent='Stop'
    s.timer=setTimeout(()=>{if(rec.state==='recording')rec.stop()},10000)
   }catch(e){fail(s,e)}
  }
  native.onclick=()=>{
   if(session){cancel();return}
   const Engine=window.SpeechRecognition||window.webkitSpeechRecognition
+  if(hooks.busy?.())return
   if(!Engine){say('Browser voice उपलब्ध नहीं। Speak चुनें।');return}
   if(!confirm('Your browser may send audio to its speech service. Start one command?'))return
   const s=start()
@@ -172,5 +192,6 @@ export function inputVoice($,onCommand){
  document.addEventListener('visibilitychange',hide)
  window.addEventListener('pagehide',cancel)
  window.addEventListener('hashchange',cancel)
- return ()=>{cancel();document.removeEventListener('visibilitychange',hide);window.removeEventListener('pagehide',cancel);window.removeEventListener('hashchange',cancel)}
+ const dispose=()=>{cancel();document.removeEventListener('visibilitychange',hide);window.removeEventListener('pagehide',cancel);window.removeEventListener('hashchange',cancel)}
+ return Object.assign(dispose,{cancel,active:()=>!!session,next:()=>capture(true)})
 }
