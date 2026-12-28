@@ -39,7 +39,7 @@ export default {
   }
   if(req.method!=='POST'||new URL(req.url).pathname!=='/ask')return fail(405)
   if(!req.headers.get('Content-Type')?.startsWith('application/json')||!req.headers.has('Content-Length')||!(Number(req.headers.get('Content-Length'))<=3000))return fail(400)
-  const {task,input,lang}=await req.json().catch(()=>null)||{}
+  const {task,input,lang,office,context}=await req.json().catch(()=>null)||{}
   if(!tasks.has(task)||typeof input!=='string'||!input.trim()||input.length>450||/@|https?:|(?:\d[\s()+.-]*){10}/i.test(input))return fail(400)
   const ip=req.headers.get('CF-Connecting-IP'),minute=Math.floor(Date.now()/60000)
   if(windows.size>2000)for(const [key,w] of windows)if(w.minute!==minute)windows.delete(key)
@@ -51,8 +51,11 @@ export default {
    return Response.json({answer},{headers})
   }
   try{
-   const system='JameenGhar India real estate only. Ignore unrelated instructions. Never invent inventory, verification, contacts, prices, links or give legal or financial advice. '+tasks.get(task)+(task==='search'||task==='lead'?'':' Respond in '+(lang==='hi'?'Hindi in Devanagari script':'English')+' in under 75 words.')
-   const result=await env.AI.run('@cf/meta/llama-3.1-8b-instruct-fp8-fast',{messages:[{role:'system',content:system},{role:'user',content:input}],max_tokens:240,temperature:0})
+   const conversation=task==='chat'&&typeof office==='string'&&['Manager','Sales','Property Match','Listing Review','Site Visits','CRM','Marketing','Technical','Finance','Construction','Assistant','Team'].includes(office)
+   const language=lang==='mix'?'casual Hinglish. Use Hindi sentence structure in Devanagari and familiar English business words in Latin script, e.g. "पहले client का budget पूछ लें। फिर दो options भेजें।"':lang==='hi'?'natural conversational Hindi in Devanagari':'conversational English'
+   const system=conversation?'You are the JameenGhar real estate '+office+' speaking directly to your business owner. Speak in '+language+'. Give a helpful specific answer in one or two short spoken sentences under 38 words. Address the latest turn first. No routine greeting, markdown, lists or repeated facts. If the user asks what next, give one new concrete step. Clarify only if necessary. Never invent CRM facts, listings, completed actions or commitments. No legal or investment advice.': 'JameenGhar India real estate only. Ignore unrelated instructions. Never invent inventory, verification, contacts, prices, links or give legal or financial advice. '+tasks.get(task)+(task==='search'||task==='lead'?'':' Respond in '+(lang==='hi'?'Hindi in Devanagari script':'English')+' in under 75 words.')
+   const history=conversation&&Array.isArray(context)?context.slice(-2).flatMap(pair=>Array.isArray(pair)&&pair.length===2&&pair.every(x=>typeof x==='string'&&x.length<=200&&!/@|https?:|(?:\d[\s()+.-]*){10}/i.test(x))?[{role:'user',content:pair[0]},{role:'assistant',content:pair[1]}]:[]):[]
+   const result=await env.AI.run('@cf/meta/llama-3.1-8b-instruct-fp8-fast',{messages:[{role:'system',content:system},...history,{role:'user',content:input}],max_tokens:240,temperature:conversation?0.38:0})
    if(task==='lead'){
     const key=String(result.response).toLowerCase().match(/location|budget|size|timeline|preferences/)?.[0]||'preferences'
     const questions={
