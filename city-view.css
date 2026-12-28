@@ -1,0 +1,32 @@
+body main .mapHero{position:relative;isolation:isolate;background:#101a29;scroll-margin-top:86px;padding:44px 0}
+#cityView,#streets{position:absolute;inset:0;overflow:hidden}
+#cityView{color:white;background:#101a29}
+#cityView:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#08121ff7,#08121fde 28%,transparent 70%);pointer-events:none}
+.mapHero .hero-grid{position:relative;pointer-events:none;display:grid;grid-template-columns:minmax(0,55%) 1fr}
+.mapHero .hero-grid>div:first-child{pointer-events:auto}
+.mapHero .hero-art{display:none}
+body main .mapHero .hero-grid h1{color:#fffaf0;font-size:clamp(36px,4vw,56px)}
+body main .mapHero .hero-grid h1 span{color:#ffd088}
+body main .mapHero .hero-grid p{color:#edf2f7;text-shadow:0 1px 3px #08121f}
+.mapHero .search-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+.mapHero .field{min-width:0}
+.areaTools,.credits{position:absolute;z-index:1;right:4%;background:#0b1626ed;color:#ffda9a;border:1px solid #d8b57a77;border-radius:18px;padding:16px;max-width:37%;font:14px system-ui}
+.areaTools{bottom:46px;display:grid;gap:6px}
+.areaTools strong{font:24px Georgia}
+#cityView a{color:#fff7ea;text-decoration:underline}
+.credits{bottom:6px;padding:5px 10px;right:8px;font-size:11px;max-width:98%}
+.areaTools button{border:1px solid #ffffff44;border-radius:9px;background:#223348;color:#fff;padding:8px 11px;cursor:pointer}
+.areaTools .actions{display:flex;align-items:center;gap:7px}
+.areaTools .choices{display:grid;gap:4px;max-height:110px;overflow:auto}
+body.buyer-workspace-on .workspace-shell .mapHero{padding:32px 0;min-height:420px}
+body.buyer-workspace-on .workspace-shell .mapHero .hero-grid{display:grid}
+@media(max-width:850px){
+body main .mapHero,body.buyer-workspace-on .workspace-shell .mapHero{padding:22px 0 360px}
+.mapHero .hero-grid{grid-template-columns:1fr}
+#streets{top:auto;height:420px}
+#cityView:after{background:linear-gradient(#101a29 calc(100% - 400px),transparent calc(100% - 305px))}
+.areaTools{max-width:94%;bottom:40px;padding:10px}
+.areaTools strong{font-size:19px}
+.credits{font-size:10px}
+}
+@media(max-width:480px){.mapHero .search-fields{grid-template-columns:1fr}}

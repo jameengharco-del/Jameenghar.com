@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="base-uri 'self'; object-src 'none'; script-src 'self' https://www.gstatic.com https://apis.google.com 'sha256-EHuol6BTtWktEqoNQ6ZkMw/QfA+GdVN9nM/W+cF2Zlo=' 'sha256-pj6FwUKw+l7hZTZsRNCA8urmKwnmPFyLj62JgAalJL8=' 'sha256-HrIgx4Dym9oYwR2ohGyaiCaqzRwOn+dh2ZW+qrSY5m4='; worker-src 'self' blob: https://cdn.jsdelivr.net; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="base-uri 'self'; object-src 'none'; script-src 'self' 'sha384-1qC0PnXk2fgMDybOtZF1ui4LM5Sxm7o0TbEkwfxTTVdlZvuNENNGCKUub7d644HP' https://www.gstatic.com https://apis.google.com 'sha256-EHuol6BTtWktEqoNQ6ZkMw/QfA+GdVN9nM/W+cF2Zlo=' 'sha256-pj6FwUKw+l7hZTZsRNCA8urmKwnmPFyLj62JgAalJL8=' 'sha256-8LhrXHw/k5T8ZnKDQR4nMi5FSXmcna6DyPbVd1TVvbE='; worker-src 'self' blob: https://cdn.jsdelivr.net; upgrade-insecure-requests">
 <link rel="stylesheet" href="/site-care.css"><script type="module" src="/site-care.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Explore reviewed property listings for buying and renting in Jaipur with JameenGhar. Search by locality, type and budget.">
@@ -95,7 +95,7 @@
  #propertyCards .property{transition:box-shadow .2s ease,transform .2s ease}
  #propertyCards .property:hover{box-shadow:0 7px 25px #152c2017;transform:translateY(-2px)}
 }
-</style><link rel="stylesheet" href="./lobby.css"><script type="module" src="./lobby.js"></script></head>
+</style><link rel="stylesheet" href="./lobby.css"><script type="module" src="./lobby.js"></script><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.2/dist/maplibre-gl.css" integrity="sha384-gNYNsUmuZqDYiT3gbirWTV5K7rt71RoveS/yXAaU09d4ZUmeDVTD3XoqB6uJAIFR" crossorigin="anonymous"><link rel="stylesheet" href="./city-view.css"><script type="module" src="./city-view.js"></script></head>
 <body>
 <script>if(new URLSearchParams(location.search).get("buyer")==="1") document.body.classList.add("buyer-pending");</script>
 <header>
@@ -513,7 +513,7 @@ $("#propertyCards").addEventListener("click",e=>{const area=e.target.closest(".a
  box.hidden=false;area.textContent="Hide approximate area";if(!box.dataset.started){box.dataset.started="1";showPropertyAreaMap(box,property);}return;
 }
 const btn=e.target.closest(".enquire-button");if(!btn)return;const property=visibleListings()[Number(btn.dataset.listingIndex)];if(property){if(buyerMode)document.dispatchEvent(new CustomEvent("buyer-property-viewed",{detail:property.id}));openBuyerModal(property);}});
-$("#searchForm").addEventListener("submit",e=>{e.preventDefault();activeFilter="All";document.querySelectorAll("[data-filter]").forEach(x=>x.classList.toggle("active",x.dataset.filter==="All"));renderListings();$("#properties").scrollIntoView({behavior:"smooth"})});
+$("#searchForm").addEventListener("submit",e=>{e.preventDefault();activeFilter="All";document.querySelectorAll("[data-filter]").forEach(x=>x.classList.toggle("active",x.dataset.filter==="All"));renderListings();if(!document.querySelector("#cityView"))$("#properties").scrollIntoView({behavior:"smooth"})});
 $("#buyerPostProperty").onclick=()=>location.assign("./seller-dashboard.html");
 ["postTop","postSection","postCta","footerPost"].forEach(id=>$("#"+id).addEventListener("click",e=>{e.preventDefault();openModal()}));
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#postModal").classList.contains("show"))closeModal()});
