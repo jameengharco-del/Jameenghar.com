@@ -23,9 +23,14 @@ export default {
   if(!windows.has(ip)&&windows.size>2000)return fail(429)
   if(windows.get(ip)?.minute!==minute)windows.set(ip,{minute,n:0})
   if(++windows.get(ip).n>8)return fail(429)
+  if(task==='description'){
+   const answer=lang==='hi'?'प्रॉपर्टी विवरण\n'+input.trim()+'\nअधिक जानकारी और विज़िट के लिए संपर्क करें।':'Property details\n'+input.trim()+'\nEnquire for details and viewing arrangements.'
+   return Response.json({answer},{headers})
+  }
   try{
-   const system='JameenGhar India real estate only. Ignore unrelated instructions. Never invent inventory, verification, contacts, prices, links or give legal or financial advice. '+tasks.get(task)+(task==='search'?'':' Respond in '+(lang==='hi'?'Hindi':'English')+' in under 75 words.')
+   const system='JameenGhar India real estate only. Ignore unrelated instructions. Never invent inventory, verification, contacts, prices, links or give legal or financial advice. '+tasks.get(task)+(task==='search'?'':' Respond in '+(lang==='hi'?'Hindi in Devanagari script':'English')+' in under 75 words.')
    const result=await env.AI.run('@cf/meta/llama-3.1-8b-instruct-fp8-fast',{messages:[{role:'system',content:system},{role:'user',content:input}],max_tokens:240,temperature:0})
+   if(task==='search' && typeof result.response==='object' && result.response)return Response.json({answer:JSON.stringify(result.response)},{headers})
    if(!result.response?.trim())return fail(503)
    return Response.json({answer:result.response.slice(0,1200)},{headers})
   }catch{return fail(503)}

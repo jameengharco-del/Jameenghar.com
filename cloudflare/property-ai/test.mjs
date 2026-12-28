@@ -1,5 +1,5 @@
 import worker from './worker.js'
-import {match} from '../../property-ai.js'
+import {match,localFilters} from '../../property-ai.js'
 import assert from 'node:assert/strict'
 const env={AI:{run:async()=>({response:'ok'})}}
 const ask=(input,origin='https://jameenghar.com')=>{
@@ -15,3 +15,4 @@ assert.equal(match(rows,{max:100,kind:'Flat',place:'jaipur'}).length,1)
 assert.equal(match(rows,{max:99}).length,0)
 assert.equal(match(rows,{purpose:'Rent'}).length,0)
 console.log('passed')
+assert.equal(localFilters('Flat in Jaipur under 50 lakh',rows).max,5000000)

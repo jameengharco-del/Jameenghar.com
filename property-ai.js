@@ -1,3 +1,10 @@
+export function localFilters(q,rows){
+ const amount=q.match(/(\d+(?:\.\d+)?)\s*(lakh|lac|लाख|crore|करोड़|k|हजार)/i)
+ const max=amount?Number(amount[1])*(/crore|करोड़/i.test(amount[2])?1e7:/^k$|हजार/i.test(amount[2])?1e3:1e5):0
+ const place=rows.flatMap(p=>[p.locality,p.city]).filter(Boolean).sort((a,b)=>b.length-a.length).find(s=>q.toLowerCase().includes(s.toLowerCase()))||(/jaipur|जयपुर/i.test(q)?'Jaipur':'')
+ const kind=['Flat','House','Plot','Villa','Commercial'].find((k,i)=>[/flat|apartment|फ्लैट/i,/house|मकान/i,/plot|land|प्लॉट/i,/villa|विला/i,/commercial|दुकान/i][i].test(q))||''
+ return {place,kind,purpose:/rent|किरा/i.test(q)?'Rent':/buy|खरीद/i.test(q)?'Buy':'',max}
+}
 export function match(rows,f){
  const place=String(f.place||'').toLowerCase().trim()
  const min=Number(f.min||0),max=Number(f.max||0)
@@ -30,12 +37,17 @@ export async function mount(anchor,rows){
   btn.disabled=mode.disabled=lang.disabled=box.disabled=true
   out.textContent='Working…'
   try{
+   let answer,local=false
+   try{
    const r=await fetch('https://jameenghar-ai.jameenghar-co.workers.dev/ask',{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json'},body:JSON.stringify({input,task,lang:lang.value}),signal:AbortSignal.timeout(20000)})
    if(!r.ok)throw Error()
-   const {answer}=await r.json()
+   answer=(await r.json()).answer
+   }catch(e){if(task!=='search')throw e;local=true}
+   let f
    if(task!=='search'){out.textContent=answer;return}
-   const f=JSON.parse(answer.match(/\{[^{}]*\}/)[0]),hits=match(rows(),f)
-   out.textContent=[f.place,f.kind,f.purpose,+f.min?'From ₹'+f.min:'',+f.max?'Up to ₹'+f.max:''].filter(Boolean).join(' · ')+'\n'+(hits.length?'Matching listings':'No matches in loaded listings. Try the filters below.')
+   try{f=JSON.parse(answer.match(/\{[^{}]*\}/)[0])}catch{f=localFilters(input,rows());local=true}
+   const hits=match(rows(),f)
+   out.textContent=[local?"Basic search · Check filters":"",f.place,f.kind,f.purpose,+f.min?'From ₹'+f.min:'',+f.max?'Up to ₹'+f.max:''].filter(Boolean).join(' · ')+'\n'+(hits.length?'Matching listings':'No matches in loaded listings. Try the filters below.')
    for(const p of hits){
     const a=document.createElement('a')
     a.href='/?property='+encodeURIComponent(p.id)+'#properties'
