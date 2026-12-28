@@ -145,6 +145,93 @@ async function runOwnerNotificationTest(user,env){
  return {status:200,body:result};
 }
 
+// Only explicit owner rules are executable. Free text is reference material.
+const officeOwner='P46WrdzpVWVHVC4t6vqIOYcZfxC3'
+const officePath='officeAutomation/owner'
+const batchSize=20
+const docName=path=>base.slice(base.indexOf('projects/'))+'/'+path
+async function officeRequest(t,path,body){
+ const r=await providerRequest(base+path,{method:body?'POST':'GET',headers:headers(t),...(body?{body:JSON.stringify(body)}:{})})
+ if(!body&&r.status===404)return null
+ if(!r.ok)throw Error('Office storage '+r.status)
+ return r.json()
+}
+async function officeQuery(t,collectionId,options,transaction){
+ const result=await officeRequest(t,':runQuery',{transaction,structuredQuery:{from:[{collectionId}],...options}})
+ return result.filter(x=>x.document).map(x=>x.document)
+}
+const officeField=fieldPath=>({fieldPath})
+const officeTime=fieldPath=>({fieldPath,setToServerValue:'REQUEST_TIME'})
+const officeState=doc=>doc?unpack(doc.fields):{enabled:false,total:0,days:1,note:''}
+const officeGuard=d=>d?{updateTime:d.updateTime}:{exists:false}
+function officeUpdate(d,changes){
+ return {update:{name:docName(officePath),fields:pack(changes)},updateMask:{fieldPaths:Object.keys(changes)},currentDocument:officeGuard(d)}
+}
+async function officeStaff(t,transaction){
+ const docs=await officeQuery(t,'users',{where:{fieldFilter:{field:officeField('role'),op:'EQUAL',value:{stringValue:'crm'}}},select:{fields:['name','status','role'].map(officeField)},limit:101},transaction)
+ if(docs.length>100)throw Error('Staff limit')
+ return docs.map(d=>({...unpack(d.fields),id:d.name.split('/').pop(),doc:d})).filter(a=>a.role==='crm'&&a.status==='approved'&&a.id!==officeOwner&&/^[A-Za-z0-9_-]{1,128}$/.test(a.id)&&typeof a.name==='string'&&a.name.trim()).sort((a,b)=>a.id.localeCompare(b.id))
+}
+export function officeEligible(x){
+ return x.source==='website'&&x.status==='new'&&x.assignedTo==='unassigned'&&x.assignedAgentName==='Unassigned'&&x.followUpDate===''&&x.remarks===''&&['buyer','seller','landlord'].includes(x.enquiryType)&&!x.assignedAt
+}
+export function officePlan(doc,staff,leads,now){
+ const state=officeState(doc),writes=[]
+ if(!state.enabled||!state.since||!doc.updateTime)return []
+ let count=0,last=state.last||'',cursor=state.cursor||'',cursorName=state.cursorName||''
+ const follow=new Date(now+19800000+state.days*86400000).toISOString().slice(0,10)
+ for(const lead of leads){
+  const x=unpack(lead.fields)
+  if(!lead.updateTime||!lead.fields.createdAt?.timestampValue||!lead.name.startsWith(docName('leads/')))throw Error('Invalid row')
+  if(officeEligible(x)){
+   if(!staff.length)break
+   const a=staff.find(v=>v.id.localeCompare(last)>0)||staff[0]
+   if(a.role!=='crm'||a.status!=='approved'||!a.doc.updateTime)throw Error('Staff not approved')
+   last=a.id
+
+   const fields=pack({assignedTo:a.id,assignedAgentName:a.name,assignedBy:officeOwner,followUpDate:follow})
+   writes.push({update:{name:lead.name,fields},updateMask:{fieldPaths:Object.keys(fields)},currentDocument:officeGuard(lead),updateTransforms:['assignedAt','updatedAt'].map(officeTime)})
+   const event=pack({eventType:'assignment',actorUid:officeOwner,actorName:'JameenGhar Office automation',summary:'Automatic rotation · follow-up '+follow,previousAssignedTo:'unassigned',previousAssignedAgentName:'Unassigned',newAssignedTo:a.id,newAssignedAgentName:a.name,status:'new',previousStatus:'new',remarks:'',followUpDate:follow})
+   writes.push({update:{name:lead.name+'/activities/office_initial',fields:event},currentDocument:{exists:false},updateTransforms:[officeTime('createdAt')]})
+   count++
+  }
+  cursor=x.createdAt;cursorName=lead.name
+ }
+ const update=officeUpdate(doc,{last,cursor,cursorName,total:(state.total||0)+count,lastCount:count,lastRun:new Date(now).toISOString(),staffCount:staff.length,scanned:leads.length})
+ return [update,...writes]
+}
+async function officeTick(t){
+ const doc=await officeRequest(t,'/'+officePath),s=officeState(doc)
+ if(!s.enabled||!s.since)return
+ const field=officeField('createdAt')
+ const leads=await officeQuery(t,'leads',{select:{fields:['source','status','assignedTo','assignedAgentName','followUpDate','remarks','enquiryType','createdAt','assignedAt'].map(officeField)},where:{fieldFilter:{field,op:'GREATER_THAN',value:{timestampValue:s.since}}},orderBy:[{field,direction:'ASCENDING'},{field:officeField('__name__'),direction:'ASCENDING'}],...(s.cursor?{startAt:{before:false,values:[{timestampValue:s.cursor},{referenceValue:s.cursorName}]}}:{}),limit:batchSize})
+ const {transaction}=await officeRequest(t,':beginTransaction',{options:{readWrite:{}}})
+ try{
+  const staff=await officeStaff(t,transaction)
+  const writes=officePlan(doc,staff,leads,Date.now())
+  await officeRequest(t,':commit',{transaction,writes})
+ }catch(e){await officeRequest(t,':rollback',{transaction}).catch(()=>{});throw e}
+}
+async function officeControl(user,env,body){
+ if(user.localId!==officeOwner)return {status:403,body:{error:'Owner only'}}
+ const t=await token(env)
+ let doc=await officeRequest(t,'/'+officePath)
+ const state=officeState(doc)
+ if(body.action==='save'){
+  if(typeof body.enabled!=='boolean'||![0,1,2,3].includes(body.days)||typeof body.note!=='string'||body.note.length>250||body.version!==(doc?.updateTime||''))return {status:409,body:{error:'Reload rules'}}
+  const update=officeUpdate(doc,{enabled:body.enabled,days:body.days,note:body.note,...(!doc?{total:0}:{})})
+  if(body.enabled&&!state.enabled){
+   update.updateTransforms=[officeTime('since')]
+   Object.assign(update.update.fields,pack({cursor:'',cursorName:'',lastRun:'',lastCount:0}))
+   update.updateMask.fieldPaths.push('cursor','cursorName','lastRun','lastCount')
+  }
+  await officeRequest(t,':commit',{writes:[update]})
+ }else if(body.action==='run')await officeTick(t)
+ else if(body.action!=='status')return {status:400,body:{error:'Unknown action'}}
+ if(body.action!=='status')doc=await officeRequest(t,'/'+officePath)
+ const s=officeState(doc)
+ return {status:200,body:{enabled:s.enabled,days:s.days,note:s.note,total:s.total,version:doc?.updateTime||'',lastRun:s.lastRun,lastCount:s.lastCount,staffCount:s.staffCount}}
+}
 export default {
  async fetch(req,env,ctx){
   const origin=req.headers.get("Origin"),url=new URL(req.url);
@@ -157,7 +244,7 @@ export default {
   }
   if(url.pathname==="/new-lead"&&env.PUSH_ENABLED!=="true")return response({error:"not configured"},503,origin);
   if(url.pathname==="/chat-message"&&env.PUSH_ENABLED!=="true"&&env.CHAT_EMAIL_ENABLED!=="true")return response({error:"not configured"},503,origin);
-  if(req.method!=="POST"||!["/new-lead","/chat-message","/notification-test"].includes(url.pathname))return response({error:"not found"},404,origin);
+  if(req.method!=="POST"||!["/new-lead","/chat-message","/notification-test","/office"].includes(url.pathname))return response({error:"not found"},404,origin);
   try{
    const ip=req.headers.get("CF-Connecting-IP");
    if(ip&&!permitted("ip:"+ip,120))return response({error:"rate limited"},429,origin);
@@ -168,6 +255,10 @@ export default {
    if(!user.emailVerified)return response({error:url.pathname==="/notification-test"?"Verified Firebase email required":"unauthorized"},401,origin);
    if(!permitted("user:"+user.localId+":"+url.pathname,url.pathname==="/chat-message"?60:12))return response({error:"rate limited"},429,origin);
    const body=await req.json();
+   if(url.pathname==="/office"){
+    try{const r=await officeControl(user,env,body);return response(r.body,r.status,origin)}
+    catch{return response({error:"Office unavailable"},503,origin)}
+   }
    if(url.pathname==="/notification-test"){const result=await runOwnerNotificationTest(user,env);return response(result.body,result.status,origin);}
    if(url.pathname==="/chat-message"){
     if(!/^[A-Za-z0-9_-]{1,160}$/.test(body.threadId||"")||!/^[A-Za-z0-9]{20}$/.test(body.messageId||""))return response({error:"invalid"},400,origin);
@@ -179,7 +270,11 @@ export default {
   }catch{return response({error:"notification failed"},400,origin);}
  },
  async scheduled(event,env,ctx){
-  if(env.PUSH_ENABLED!=="true"||!env.FIREBASE_SERVICE_ACCOUNT_JSON)return;
-  ctx.waitUntil((async()=>{try{await reminders(await token(env));}catch{console.error("Reminder run failed");}})());
+  if(!env.FIREBASE_SERVICE_ACCOUNT_JSON)return;
+  ctx.waitUntil((async()=>{
+   const t=await token(env)
+   try{await officeTick(t)}catch{console.error("Office run failed")}
+   if(env.PUSH_ENABLED==="true")try{await reminders(t)}catch{console.error("Reminder run failed")}
+  })());
  }
 };

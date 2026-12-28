@@ -1003,6 +1003,23 @@ return `${y}-${m}-${d}`;
 
 }
 
+function contactOptions(lead){
+ const group=document.createElement('details')
+ if(!/^[6-9][0-9]{9}$/.test(lead.phone)||isClosedLead(lead))return group
+ const title=document.createElement('summary');title.textContent='Contact · Call / message draft'
+ const hint=document.createElement('p');hint.textContent='Only for requested follow-up with consent. Confirm the number. Carrier charges may apply. No automatic send.'
+ const text=document.createElement('textarea')
+ text.value='नमस्ते, JameenGhar पर आपकी प्रॉपर्टी की पूछताछ के बारे में कब बात करना सुविधाजनक होगा?'
+ text.setAttribute('aria-label','Customer reply draft')
+ const copy=document.createElement('button');copy.type='button';copy.textContent='Copy draft'
+ copy.onclick=async()=>{try{await navigator.clipboard.writeText(text.value);copy.textContent='Copied'}catch{text.select()}}
+ const dial=document.createElement('button');dial.type='button';dial.textContent='Open dialler'
+ dial.onclick=()=>{if(confirm('Customer agreed to a call and number checked? Call charges may apply.'))location.href='tel:+91'+lead.phone}
+ const message=document.createElement('button');message.type='button';message.textContent='Open SMS draft'
+ message.onclick=()=>{if(confirm('Customer agreed to SMS and number checked? Sending may cost money.'))location.href='sms:+91'+lead.phone+'?body='+encodeURIComponent(text.value)}
+ group.append(title,hint,text,copy,dial,message)
+ return group
+}
 function isClosedLead(lead){
 
 return ["closed-won","closed-lost"].includes(
@@ -1333,7 +1350,7 @@ const lead=ownerOpenQueue[ownerOpenQueueIndex];
 const box=document.createElement("div");box.className="followup-item";
 const h=document.createElement("h3");h.textContent=(lead.customerName||"Customer")+" · "+(lead.assignedAgentName||"Unassigned");
 const p=document.createElement("p");p.textContent=leadInfoText(lead);
-box.append(h,p,activityPanel(lead),makeTaskForm(lead,true));
+box.append(h,p,contactOptions(lead),activityPanel(lead),makeTaskForm(lead,true));
 const transfer=document.createElement("div");transfer.className="task-form";
 const select=document.createElement("select");
 const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="Transfer to consultant...";select.appendChild(placeholder);
@@ -1448,7 +1465,7 @@ detailSummary.textContent="Open lead details and actions";
 detailWrap.append(detailSummary,details,requirement,date,activityPanel(lead),makeTaskForm(lead,true));
 const shortInfo=document.createElement("p");
 shortInfo.textContent=(lead.phone||"No mobile")+" · "+(lead.propertyLocation||"Location not provided");
-box.append(title,shortInfo,detailWrap);
+box.append(title,shortInfo,detailWrap,contactOptions(lead));
 
 const assignmentRow=document.createElement("div");
 assignmentRow.className="assignment-row";
@@ -1866,7 +1883,7 @@ const info=document.createElement("p");info.textContent=leadInfoText(lead);
 const req=document.createElement("p");req.textContent="Requirement: "+(lead.message||"No message provided");
 // Do not expose the previous creator's name to the receiving consultant.
 details.append(summary,info,req,activityPanel(lead),makeTaskForm(lead));
-box.append(title,shortInfo,details);newRoot.appendChild(box);
+box.append(title,shortInfo,details,contactOptions(lead));newRoot.appendChild(box);
 });
 renderConsultantOpenQueue();
 status.textContent="Created Leads: "+createdLeads.length+" (still unassigned) · New Leads assigned to you: "+newLeads.length+" · Open follow-ups: "+consultantOpenQueue.length+". Leads assigned to another consultant are not shown here.";
@@ -2022,7 +2039,7 @@ return;
 if(user.uid===OWNER_UID){
 
 $("ownerCard").classList.remove("hidden");
-import('./ai-office.js?v=hq1').then(({mountOffice})=>{
+import('./ai-office.js?v=hq2').then(({mountOffice})=>{
  if(auth.currentUser?.uid!==OWNER_UID)return;
  officeCleanup=mountOffice($("officeHost"),officeRows,officeProperties);
 }).catch(()=>{$("officeHost").textContent="Office unavailable. Reload to retry."});

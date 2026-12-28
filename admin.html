@@ -3,7 +3,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="base-uri 'self'; object-src 'none'; script-src 'self' https://www.gstatic.com https://apis.google.com 'sha256-NMB8UzDtowCIvOuRjsfTaC4jWTWDyvXa1ql7o23NEmg='; worker-src 'self' blob: https://cdn.jsdelivr.net; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="base-uri 'self'; object-src 'none'; script-src 'self' https://www.gstatic.com https://apis.google.com 'sha256-9V0UZfN4uNCr8nepzQrTWJIZ6XXLtX3FTPBGgmjo3Yw='; worker-src 'self' blob: https://cdn.jsdelivr.net; upgrade-insecure-requests">
 <link rel="stylesheet" href="/site-care.css"><script type="module" src="/site-care.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>JameenGhar Dashboard | Real Estate Management</title>
@@ -568,7 +568,7 @@ header{justify-content:center;text-align:center}
 
 import {openCountList,countButton} from "./count-navigation.js?v=1";
 import {createReportIndex,openReportDrilldown,REPORT_METRICS} from "./report-drilldown.js?v=1";
-import {mountAdminWorkspace,stopAdminOperations} from "./admin-workspace.js?v=hq1";
+import {mountAdminWorkspace,stopAdminOperations} from "./admin-workspace.js?v=hq2";
 import {syncSellerDemandCards} from "./seller-demand-sync.js";
 import {mountDashboardLoginControls} from "./dashboard-login-controls.js?v=layout-2";
 
@@ -883,6 +883,23 @@ return `${y}-${m}-${d}`;
 
 }
 
+function contactOptions(lead){
+ const group=document.createElement('details')
+ if(!/^[6-9][0-9]{9}$/.test(lead.phone)||isClosedLead(lead))return group
+ const title=document.createElement('summary');title.textContent='Contact · Call / message draft'
+ const hint=document.createElement('p');hint.textContent='Only for requested follow-up with consent. Confirm the number. Carrier charges may apply. No automatic send.'
+ const text=document.createElement('textarea')
+ text.value='नमस्ते, JameenGhar पर आपकी प्रॉपर्टी की पूछताछ के बारे में कब बात करना सुविधाजनक होगा?'
+ text.setAttribute('aria-label','Customer reply draft')
+ const copy=document.createElement('button');copy.type='button';copy.textContent='Copy draft'
+ copy.onclick=async()=>{try{await navigator.clipboard.writeText(text.value);copy.textContent='Copied'}catch{text.select()}}
+ const dial=document.createElement('button');dial.type='button';dial.textContent='Open dialler'
+ dial.onclick=()=>{if(confirm('Customer agreed to a call and number checked? Call charges may apply.'))location.href='tel:+91'+lead.phone}
+ const message=document.createElement('button');message.type='button';message.textContent='Open SMS draft'
+ message.onclick=()=>{if(confirm('Customer agreed to SMS and number checked? Sending may cost money.'))location.href='sms:+91'+lead.phone+'?body='+encodeURIComponent(text.value)}
+ group.append(title,hint,text,copy,dial,message)
+ return group
+}
 function isClosedLead(lead){
 
 return ["closed-won","closed-lost"].includes(
@@ -1260,7 +1277,7 @@ h.textContent=
 const p=document.createElement("p");
 p.textContent=leadInfoText(lead);
 
-box.append(h,p,makeTaskForm(lead,true));
+box.append(h,p,contactOptions(lead),makeTaskForm(lead,true));
 
 const transfer=document.createElement("div");
 transfer.className="task-form";
@@ -1444,7 +1461,7 @@ const date=document.createElement("p");
 date.className="lead-meta";
 date.textContent="Received: "+formatDate(lead.createdAt);
 
-box.append(title,details,requirement,date,activityPanel(lead));
+box.append(title,details,requirement,date,activityPanel(lead),contactOptions(lead));
 
 const assignmentRow=document.createElement("div");
 assignmentRow.className="assignment-row";
@@ -1945,6 +1962,7 @@ title,
 details,
 requirement,
 received,
+contactOptions(lead),
 activityPanel(lead),
 makeTaskForm(lead)
 );

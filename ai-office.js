@@ -44,6 +44,7 @@ export function mountOffice(host,getRows,getProperties){
  const chats=Array.from({length:roles.length+1},()=>[]),inputs=Array(roles.length+1).fill(''),buttons=[]
  let recentText=''
  const room=floor($('#floor'),n=>buttons[n]?.click())
+ import('./office-automation.js').then(m=>{if(alive)m.controls($('#desk'),box)}).catch(()=>{note.textContent='Automation settings unavailable.'})
  const key='jg-office-prompt:'
  function draw(){
  log.replaceChildren()
