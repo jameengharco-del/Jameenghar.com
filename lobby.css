@@ -1,0 +1,12 @@
+html body{--green:#1b4051;--orange:#995e24;--muted:#54646a;background-color:#f6f3ed}
+body .workspace-shell{--ws-green:#1b4051;--ws-orange:#995e24;--ws-bg:#f7f4ed;--ws-line:#ded9ce}
+body .workspace-side{background:linear-gradient(170deg,#fffefa,#f3efe7)}
+body .hero,body #sellerIntro{background:linear-gradient(115deg,#fffdf8,#ede5d8 55%,#dae7ea)}
+body>.hero{padding:26px 15px}
+body>.hero h2,body #sellerIntro h1,body #authCard h2,body #loginPanel h2,body #loginCard h2,body main .hero h1{font-family:Georgia,serif;font-weight:500;color:#193b4a;letter-spacing:-.02em}
+body :is(#authCard,#loginPanel,#loginCard,#universePanel,.buyer-dialog,.workspace-body .card,#registerBox form,.jg-content .card){background:linear-gradient(140deg,#fff,#fffdf8ed);border:1px solid #ddcfb8;border-radius:20px;box-shadow:0 10px 32px #2437370b}
+body :is(#authCard,#loginPanel,#loginCard,.buyer-dialog,.workspace-body,.jg-content,#searchForm) :is(input:not([type=checkbox],[type=radio],[type=submit],[type=button],[type=range]),select,textarea){border-color:#c9ccc7;border-radius:10px;background:#fffefa;color:#183441}
+body :is(#authCard,#loginPanel,#loginCard,.buyer-dialog,.workspace-body,.jg-content,#searchForm) :is(input,select,textarea):focus-visible{outline:2px solid #a8773e;outline-offset:2px}
+body :is(#loginBtn,#registerBtn,#login,#loginForm button[type=submit],#searchForm button[type=submit],#showUniverse){background:#193b4a;color:white;border-radius:12px}
+body .navlinks .dashboard-entry-group .dashboard-entry{color:#193b4a;background:#faf7ef;border-color:#d8c7aa}
+body .hero-grid .hero-art{box-shadow:0 14px 44px #193b4a14;border:1px solid #d3c5ac}
