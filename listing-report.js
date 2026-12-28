@@ -1,4 +1,5 @@
 export function mountListingReports(container,getListings){
+ import('./property-ai.js').then(m=>m.mount(document.getElementById('filterChips'),getListings)).catch(()=>{});
  const dialog=document.createElement("dialog");dialog.className="listing-report-dialog";
  const form=document.createElement("form"),heading=document.createElement("h2"),intro=document.createElement("p"),
   label=document.createElement("label"),reason=document.createElement("select"),noteLabel=document.createElement("label"),

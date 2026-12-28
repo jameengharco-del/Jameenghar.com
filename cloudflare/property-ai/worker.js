@@ -12,6 +12,7 @@ export default {
   if(!['https://jameenghar.com','https://www.jameenghar.com'].includes(origin))return new Response(null,{status:403})
   const headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'Content-Type','Access-Control-Allow-Methods':'POST, OPTIONS','Cache-Control':'no-store','Vary':'Origin'}
   const fail=status=>new Response(null,{status,headers})
+  if(req.method==='GET'&&new URL(req.url).pathname==='/ready'&&env.AI)return Response.json({version:'jg1'},{headers})
   if(req.method==='OPTIONS')return fail(204)
   if(req.method!=='POST'||new URL(req.url).pathname!=='/ask')return fail(405)
   if(!req.headers.get('Content-Type')?.startsWith('application/json')||!req.headers.has('Content-Length')||!(Number(req.headers.get('Content-Length'))<=3000))return fail(400)

@@ -24,3 +24,5 @@ for(const form of document.forms){
   setTimeout(()=>{busy=false;form.removeAttribute('aria-busy')},900);
  },true);
 }
+
+if(document.querySelector('#sellerView,#ownerFollowupPanel,#consultantFollowupPanel'))import('./property-ai.js').catch(()=>{});
