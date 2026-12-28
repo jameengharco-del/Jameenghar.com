@@ -1,6 +1,6 @@
 import {roles,tasks,work} from './office-core.js?v=hq1'
 import {floor} from './office-floor.js?v=hq1'
-import {voice,health,construction} from './office-tools.js?v=voice1'
+import {voice,health,construction} from './office-tools.js?v=voice2'
 export function mountOffice(host,getRows,getProperties){
  const shell=document.createElement('div');host.replaceChildren(shell)
  const root=shell.attachShadow({mode:'open'})
