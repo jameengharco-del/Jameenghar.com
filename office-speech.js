@@ -50,6 +50,34 @@ export function inputVoice($,onCommand){
  const mic=$('#mic'),native=$('#nativeMic'),file=$('#voiceFile'),note=$('#notice')
  let session
  const notice='यह आवाज़ (अधिकतम 12 सेकंड) लिखने के लिए Cloudflare AI को भेजी जाएगी। निजी जानकारी न बोलें। जारी रखें?'
+ const test=document.createElement('button')
+ test.textContent='Test voice'
+ test.type='button'
+ const details=file.closest?.('details')
+ if(details){
+  details.append(test)
+  const state=document.createElement('small')
+  state.style.display='block';details.append(state)
+  details.addEventListener('toggle',async()=>{
+   if(!details.open)return
+   try{
+    const permission=await navigator.permissions.query({name:'microphone'})
+    state.textContent='Microphone · '+permission.state+(permission.state==='denied'?' · '+issue('NotAllowedError'):'')
+   }catch{state.textContent='Microphone · Check site settings'}
+  })
+ }
+ test.onclick=async()=>{
+  if(session)return
+  const s=start()
+  s.lang='en';s.test=true
+  say('Testing with sample audio · Mic off')
+  try{
+   const r=await fetch('/office-voice-sample.txt',{credentials:'omit'})
+   if(!r.ok)throw Error('format')
+   const bytes=Uint8Array.from(atob((await r.text()).trim()),c=>c.charCodeAt(0))
+   await send(s,new Blob([bytes],{type:'audio/wav'}))
+  }catch(e){fail(s,e)}
+ }
  const language=()=>$('select').value
  const say=t=>{note.textContent=t}
  function end(s){
@@ -79,6 +107,7 @@ export function inputVoice($,onCommand){
   if(s!==session)return
   end(s)
   if(!text?.trim()){say(issue('empty'));return}
+  if(s.test){say('Voice test · Mic off · '+text);return}
   if($('#run').disabled){$('#cmdVoice').value=text;say(issue('busy'));return}
   onCommand(text.trim())
  }

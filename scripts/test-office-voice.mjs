@@ -25,7 +25,7 @@ test('private endpoint refuses missing credentials, non owners and malformed aud
 test('native recognition error, retry, successful transcript and end event',()=>{
  let engine,got
  const el={},$=k=>el[k]??={value:'hi'}
- global.document={addEventListener(){},removeEventListener(){}}
+ global.document={createElement:()=>({}),addEventListener(){},removeEventListener(){}}
  global.window={addEventListener(){},removeEventListener(){},SpeechRecognition:class{constructor(){engine=this}start(){}abort(){}}}
  global.confirm=()=>true
  const stop=inputVoice($,text=>got=text)

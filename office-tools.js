@@ -1,4 +1,4 @@
-import {inputVoice} from './office-speech.js?v=1'
+import {inputVoice} from './office-speech.js?v=2'
 import {totals} from './khata-core.js'
 export async function construction(){
  const [auth,fs]=await Promise.all(['auth','firestore'].map(n=>import('https://www.gstatic.com/firebasejs/12.5.0/firebase-'+n+'.js')))
