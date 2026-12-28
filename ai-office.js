@@ -1,6 +1,6 @@
 import {roles,tasks,work} from './office-core.js?v=hq1'
 import {floor} from './office-floor.js?v=hq1'
-import {respond} from './office-dialogue.js?v=mix1'
+import {respond} from './office-dialogue.js?v=mix2'
 import {voice,health,construction} from './office-tools.js?v=mix1'
 export function mountOffice(host,getRows,getProperties){
  const shell=document.createElement('div');host.replaceChildren(shell)

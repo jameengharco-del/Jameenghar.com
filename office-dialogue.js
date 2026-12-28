@@ -23,7 +23,7 @@ async function turn(q,n,memory,lang,getRows,getProperties,extra,pick){
  if(/^(और|और बताओ|aur|aur batao|tell me more|what else)[।!?. ]*$/i.test(q)&&['leads','due'].includes(memory.topic))q=memory.topic==='leads'?'follow-up report':'next step'
  if(/आगे क्या|अब क्या|अगला कदम|next step|what next|ab kya|aage kya/i.test(q)&&['due','leads'].includes(memory.topic)){
   const rows=getRows()
-  if(rows?.some(r=>r.late))return pick('पहले उन ग्राहकों से बात करें जिनकी तारीख निकल चुकी है।','Start with overdue follow-ups.','पहले overdue follow-ups लें, फिर नई leads देखें।')
+  if(rows?.some(r=>r.late))return pick('पहले उन ग्राहकों से बात करें जिनकी तारीख निकल चुकी है।','Start with overdue follow-ups.','पहले सबसे पुराने overdue client से बात करें, फिर अगली call का time तय करें।')
   return pick('पहले बिना ज़िम्मेदार कर्मचारी वाली लीड जाँच लें।','Check for unassigned leads first.','पहले unassigned leads check कर लें।')
  }
  const topic=/कर्मचारी|employee|consultant/i.test(q)?'staff':/visit|विजि|विज़ि/i.test(q)?'visit':/फ़ॉलो|फॉलो|follow|overdue|बकाया|बाकी|pending/i.test(q)?'due':/लीड|lead|रिपोर्ट|report|brief|पहले क्या/i.test(q)?'leads':follow.test(q)?memory.topic:''
@@ -50,6 +50,11 @@ async function turn(q,n,memory,lang,getRows,getProperties,extra,pick){
    const count=rows.filter(r=>r.status==='site-visit').length
    return pick('अभी '+count+' लीड साइट विज़िट के चरण में हैं। ये पक्की बुकिंग नहीं हैं।','We have '+count+' leads at the site visit stage. These are not confirmed bookings.',count+' leads अभी site visit stage में हैं। Booking confirm नहीं है।')
   }
+  if(topic==='due'&&!due.length)return pick('फिलहाल कोई फ़ॉलो-अप बाकी नहीं है।','You’re caught up on follow-ups.','अभी कोई follow-up pending नहीं है।')
+  if(topic==='due'&&late===due.length){
+   if(late===1)return pick('एक फ़ॉलो-अप की तारीख निकल चुकी है।','One follow-up is overdue.','एक follow-up overdue है।')
+   return pick('सभी '+late+' फ़ॉलो-अप की तारीख निकल चुकी है।','All '+late+' pending follow-ups are overdue.','सारे '+late+' follow-ups overdue हैं।')
+  }
   if(topic==='due')return pick('अभी '+due.length+' फ़ॉलो-अप करने हैं। '+late+' की तारीख निकल चुकी है।','We have '+due.length+' follow-ups due, including '+late+' overdue.',due.length+' follow-ups pending हैं, जिनमें '+late+' overdue हैं।')
   if(/असाइन|assign/i.test(q)){
    const free=scope.filter(r=>!r.closed&&!r.assigned).length
@@ -59,6 +64,12 @@ async function turn(q,n,memory,lang,getRows,getProperties,extra,pick){
   const ask=memory.awaiting
   memory.askedFollowUp=true
   const opened=scope.filter(r=>!r.closed).length
+  if(!scope.length)return pick(today?'आज अभी तक कोई नई लीड नहीं आई है।':'अभी कोई लीड दर्ज नहीं है।',today?'No new enquiries yet today.':'There are no leads in the CRM yet.',today?'आज अभी तक कोई नई lead नहीं आई।':'अभी CRM में कोई lead नहीं है।')+(ask?pick(' पुराने फ़ॉलो-अप बताऊँ?',' Shall I check outstanding follow-ups?',' Pending follow-ups बताऊँ?'):'')
+  if(opened===scope.length||scope.length===1){
+   const suffix=ask?pick(' फ़ॉलो-अप भी बताऊँ?',' Shall I check follow-ups?',' Follow-ups भी बताऊँ?'):''
+   if(scope.length===1)return pick(today?'आज एक लीड आई है।':'एक लीड दर्ज है।',today?'One lead came in today.':'There is one lead.',today?'आज एक lead आई है।':'CRM में एक lead है।')+suffix
+   return pick((today?'आज आईं सभी ':'सभी ')+opened+' लीड अभी खुली हैं।','All '+opened+' leads'+(today?' from today':'')+' are open.',(today?'आज की सभी ':'सभी ')+opened+' leads अभी open हैं।')+suffix
+  }
   if(lang==='mix')return (today?'आज '+scope.length+' leads आई हैं।':'Total '+scope.length+' leads हैं।')+' इनमें '+opened+' open हैं।'+(ask?' Follow-ups भी बताऊँ?':'')
   return pick((today?'आज '+scope.length+' लीड आई हैं।':'रिकॉर्ड में कुल '+scope.length+' लीड हैं।')+' इनमें '+scope.filter(r=>!r.closed).length+' अभी खुली हैं।'+(ask?' फ़ॉलो-अप भी बताऊँ?':''),(today?'Today we received ':'We have ')+scope.length+' leads, with '+scope.filter(r=>!r.closed).length+' open.'+(ask?' Would you like the follow-up count?':''))
  }

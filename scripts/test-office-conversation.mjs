@@ -5,8 +5,8 @@ import {voice,chooseVoice} from '../office-tools.js'
 const hindi={localService:true,lang:'hi-IN',name:'Lekha'}
 test('Private lead answers use local CRM data and remember question',async()=>{
  const memory={},rows=()=>[{today:true,closed:false,due:true,late:true},{today:false,closed:true}]
- assert.match(await respond('आज कितनी लीड आई हैं?',0,memory,true,rows),/आज 1 लीड/)
- assert.match(await respond('हाँ',0,memory,true,rows),/1 फ़ॉलो-अप/)
+ assert.match(await respond('आज कितनी लीड आई हैं?',0,memory,true,rows),/आज एक लीड/)
+ assert.match(await respond('हाँ',0,memory,true,rows),/एक फ़ॉलो-अप/)
  assert.equal(chooseVoice([{localService:false,lang:'hi-IN'},hindi],'hi'),hindi)
 })
 test('hands-free greeting, record, reply, re-arm, stop and isolate native speech',async()=>{
@@ -42,12 +42,19 @@ test('hands-free greeting, record, reply, re-arm, stop and isolate native speech
 test('Hinglish context, follow-ups, explicit repeat, English and Hindi',async()=>{
  const memory={},rows=()=>[{today:true,closed:false,due:true,late:true}]
  const ask=async q=>memory.last=await respond(q,0,memory,'mix',rows)
- assert.match(await ask('aaj kitni leads aayi?'),/आज 1 leads/)
- assert.match(await ask('haan'),/follow-ups pending/)
+ assert.match(await ask('aaj kitni leads aayi?'),/आज एक lead/)
+ assert.match(await ask('haan'),/follow-up overdue/)
  const next=await ask('aur batao')
- assert.match(next,/पहले overdue/)
+ assert.match(next,/पहले सबसे पुराने/)
  assert.equal(await ask('repeat'),next)
  assert.notEqual(await ask('ab kya'),next)
- assert.match(await respond('today lead report',0,{},'en',rows),/Today we received/)
- assert.match(await respond('आज कितनी लीड आई?',0,{},'hi',rows),/आज 1 लीड/)
+ assert.match(await respond('today lead report',0,{},'en',rows),/One lead came in today/)
+ assert.match(await respond('आज कितनी लीड आई?',0,{},'hi',rows),/आज एक लीड/)
+})
+
+test('No redundant counts for empty or all overdue',async()=>{
+ const rows=()=>Array.from({length:5},()=>({today:false,due:true,late:true}))
+ assert.match(await respond('aaj kitni leads',0,{},'mix',rows),/कोई नई lead/)
+ const due=await respond('pending follow ups',0,{},'mix',rows)
+ assert.equal(due.split('5').length,2)
 })
