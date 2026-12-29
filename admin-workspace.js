@@ -1,4 +1,4 @@
-import {mountPending} from "./owner-pending.js";
+import {mountPending} from "./owner-pending.js?v=2";
 let stopPending;
 import {mountOwnerActivity,watchOwnerActivity} from "./owner-activity-panel.js?v=3";
 import {mountSellerBuyerActivity} from "./seller-buyer-activity.js?v=2";
