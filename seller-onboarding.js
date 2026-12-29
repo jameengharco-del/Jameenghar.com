@@ -3,11 +3,11 @@ import {appendOwnerActivity} from "./owner-activity-log.js?v=2";
 import {offerListingHandoff} from "./whatsapp-assistant/listing-handoff.js";
 import {parseGoogleMapsPin} from "./property-location.js?v=2";
 import {rememberDashboard} from "./dashboard-return.js?v=1";
-import {mountSellerGuidance} from "./seller-form-guidance.js?v=front-1";
+import {mountSellerGuidance} from "./seller-form-guidance.js?v=media-optional-1";
 import {createDemandMap} from "./demand-map.js?v=location-2";
 import {attachLocalitySearch} from "./locality-search.js?v=seller-1";
 import {readDimensions,mountDimensionHelp} from "./property-dimensions.js?v=1";
-import {startSellerListingDraft} from "./seller-listing-draft.js?v=keep-draft-1";
+import {startSellerListingDraft} from "./seller-listing-draft.js?v=keep-draft-2";
 import {initSellerDashboard} from "./seller-dashboard.js?v=count-nav-1";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendEmailVerification,reload,signOut,sendPasswordResetEmail} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
@@ -141,13 +141,19 @@ $("retrySeller").onclick=async()=>{
  finally{$("retrySeller").disabled=false;}
 };
 $("signOutSeller").onclick=()=>signOut(auth).catch(()=>say("Could not sign out. Please retry."));
-async function getPermit(user){
+async function getPermit(user,kind="media"){
+ while(true){
+ if(currentUser?.uid!==user.uid)throw Error("Session changed. Please sign in again.");
  const ref=doc(db,"sellerUploadPermits",user.uid),snap=await getDoc(ref);
  const data=snap.exists()?snap.data():null;
  const age=data?.issuedAt?.toMillis?Date.now()-data.issuedAt.toMillis():Infinity;
- if(data && age<20*60*1000 && !data.scanUsed)return;
- if(data && age<10*60*1000)throw new Error("Please wait 10 minutes after the previous scan before retrying.");
- await setDoc(ref,{issuedAt:serverTimestamp(),scanUsed:false,mediaCount:0,proofCount:0});
+ if(!data||age>=601000){await setDoc(ref,{issuedAt:serverTimestamp(),scanUsed:false,mediaCount:0,proofCount:0});return;}
+ if(kind==="listing")return;
+ if(kind==="scan"?!data.scanUsed:kind==="proof"?data.proofCount<1:data.mediaCount<3)return;
+ const wait=Math.max(1000,601000-age);
+ say("Upload service cooling down. Next batch in "+Math.ceil(wait/60000)+" min. Keep this tab open.");
+ await new Promise(resolve=>setTimeout(resolve,Math.min(60000,wait)));
+ }
 }
 async function upload(path,file,folder){
  const body=new FormData();body.append("file",file);if(folder)body.append("folder",folder);
@@ -235,59 +241,71 @@ async function transcribeVideoAudioForContact(file){
   recorder.stop();const audio=await finished;stream.getTracks().forEach(t=>t.stop());
   if(!audio.size)return;
   const body=new FormData();body.append("audio",audio,"property-audio.webm");
+  await getPermit(currentUser,"scan");
   const response=await fetch(WORKER+"/seller-scan",{method:"POST",headers:{Authorization:"Bearer "+await currentUser.getIdToken()},body});
   const data=await response.json();if(!response.ok||data.screened!==true)throw new Error(data.error||"Audio screening is unavailable. The property cannot be submitted until audio screening is complete.");
   const leak=findContactLeak(data.transcript);
   if(leak)throw new Error("Possible phone number, email or contact instructions were detected in the video audio. Please remove them before posting.");
  }finally{video.pause();URL.revokeObjectURL(url);}
 }
-async function screenPropertyMedia(photos,video){
+async function screenPropertyMedia(photos,videos){
  say("Checking photos and video for phone numbers, links and QR codes…");
  await ensureMediaScanLibraries();
  const worker=await window.Tesseract.createWorker("eng+hin");
  try{
   for(const photo of photos)await scanImageForContact(photo,worker);
-  await scanVideoFramesForContact(video,worker);
+  for(const video of videos)await scanVideoFramesForContact(video,worker);
  }finally{await worker.terminate();}
+ if(!videos.length)return;
  say("Checking spoken audio for contact details…");
- await transcribeVideoAudioForContact(video);
+ for(const video of videos)await transcribeVideoAudioForContact(video);
 }
 
 $("sellerForm").onsubmit=async e=>{
  e.preventDefault();if(!guidance.validate())return;const button=e.submitter;button.disabled=true;
  try{
-  const form=e.currentTarget,d=Object.fromEntries(new FormData(form)),front=$("propertyFrontPhoto").files[0],interior=$("propertyInteriorPhoto").files[0],video=$("propertyVideo").files[0],proof=$("proofDocument").files[0];
+  const form=e.currentTarget,d=Object.fromEntries(new FormData(form)),front=[...$("propertyFrontPhoto").files],interior=[...$("propertyInteriorPhoto").files],videos=[...$("propertyVideo").files],proof=$("proofDocument").files[0];
   const dimensions=readDimensions(d);
   if(!currentUser?.emailVerified)throw new Error("Sign in with a verified Buyer account.");
-  if(!front||!video)throw new Error("Add a front photo and one video.");
-  if(front.size>5*1024*1024||interior?.size>5*1024*1024||video.size>10*1024*1024||proof&&proof.size>8*1024*1024)throw new Error("One of the files exceeds the size limit.");
+  const images=[...front,...interior],owner=currentUser;
+  if(images.some(f=>f.size>5*1024*1024)||videos.some(f=>f.size>10*1024*1024)||proof&&proof.size>8*1024*1024)throw new Error("One of the files exceeds the size limit.");
   if(!d.title?.trim()||!d.city?.trim()||!d.locality?.trim()||![d.askingPrice,d.area].every(v=>Number.isFinite(Number(v))&&Number(v)>0))throw Error("Enter a title, city, locality, positive price and area.");
-  await Promise.all([verifyMedia(front),...(interior?[verifyMedia(interior)]:[]),verifyMedia(video,true),...(proof?[verifyMedia(proof)]:[])]);
-  if(findContactLeak([d.title,d.city,d.locality,d.facing,d.roadWidth,front.name,interior?.name,video.name].join(" ")))throw new Error("Remove contact details from public text and filenames.");
-  const duration=await new Promise((resolve,reject)=>{
+  await Promise.all([...images.map(file=>verifyMedia(file)),...videos.map(file=>verifyMedia(file,true)),...(proof?[verifyMedia(proof)]:[])]);
+  if(findContactLeak([d.title,d.city,d.locality,d.facing,d.roadWidth,...[...images,...videos].map(f=>f.name)].join(" ")))throw new Error("Remove contact details from public text and filenames.");
+  const durations=[];
+  for(const video of videos){const duration=await new Promise((resolve,reject)=>{
    const el=document.createElement("video"),url=URL.createObjectURL(video);el.preload="metadata";
    el.onloadedmetadata=()=>{URL.revokeObjectURL(url);resolve(el.duration)};
    el.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("Could not read video."))};el.src=url;
   });
   if(!Number.isFinite(duration)||duration<=0||duration>60){guidance.showIssue("propertyVideo","Choose a video that is 60 seconds or shorter.");throw new Error("Video must be 60 seconds or shorter.");}
+   durations.push(duration);
+  }
   if(!d.mapPin)throw new Error("Select the property pin on the map before submitting.");
   const pin=new URL(d.mapPin);if(pin.protocol!=="https:")throw new Error("Use an HTTPS map link.");
-  await getPermit(currentUser);
-  await screenPropertyMedia([front,interior].filter(Boolean),video);
-  say("Uploading property media…");
+  if(images.length||videos.length)await screenPropertyMedia(images,videos);
+  say(images.length||videos.length||proof?"Uploading property media…":"Submitting for review…");
   const photos=[];
-  for(const photo of [front,interior].filter(Boolean)){
+  for(const photo of images){
+   await getPermit(owner);
    const result=await upload("/seller-media",await compressPhoto(photo),"/smart-matching/properties/photos");
    if(!result.url)throw new Error("Photo upload failed.");photos.push(result.url);
   }
-  const uploadedVideo=await upload("/seller-media",video,"/smart-matching/properties/videos");
+  const clips=[];
+  for(const video of videos){
+   await getPermit(owner);
+   const clip=await upload("/seller-media",video,"/smart-matching/properties/videos");
+   if(!clip.url)throw Error("Video upload failed.");clips.push(clip);
+  }
+  const uploadedVideo=clips[0]||{url:"",fileSize:0};
   let uploadedProof=null;
-  if(proof){say("Uploading private proof…");uploadedProof=await upload("/seller-proof",proof);
+  if(proof){await getPermit(owner,"proof");say("Uploading private proof…");uploadedProof=await upload("/seller-proof",proof);
    if(!uploadedProof.fileId||uploadedProof.isPrivateFile!==true)throw new Error("Private proof protection could not be confirmed.");}
-  if(!uploadedVideo.url)throw new Error("Video upload failed.");
+  if(owner.uid!==currentUser?.uid)throw Error("Session changed.");
+  await getPermit(owner,"listing");
   const propertyRef=doc(collection(db,"marketplaceProperties")),proofRef=doc(collection(db,"marketplacePrivate")),batch=writeBatch(db);
   batch.set(proofRef,{recordType:"seller_property",recordId:propertyRef.id,declaredListerType:d.listerType,createdBy:currentUser.uid,createdByName:d.sellerName.trim(),contactEmail:currentUser.email,mapPin:d.mapPin.trim(),...(uploadedProof?{proofFileId:uploadedProof.fileId,proofFilePath:uploadedProof.filePath,proofFileSize:uploadedProof.fileSize,proofMimeType:uploadedProof.fileType}:{}),proofStatus:"pending",createdAt:serverTimestamp()});
-  batch.set(propertyRef,{...dimensions,title:d.title.trim(),transactionType:d.transactionType,propertyType:d.propertyType,city:d.city.trim(),locality:d.locality.trim(),approxArea:d.locality.trim()+", "+d.city.trim(),askingPrice:Number(d.askingPrice),area:Number(d.area),areaUnit:d.areaUnit,facing:d.facing.trim(),roadWidth:d.roadWidth.trim(),photoUrls:photos,photoTypes:interior?["front","interior"]:["front"],videoUrl:uploadedVideo.url,videoDurationSeconds:Math.round(duration*10)/10,videoFileSize:uploadedVideo.fileSize,photoCount:photos.length,proofStatus:"pending",proofDocumentId:proofRef.id,status:"pending_verification",createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+  batch.set(propertyRef,{...dimensions,title:d.title.trim(),transactionType:d.transactionType,propertyType:d.propertyType,city:d.city.trim(),locality:d.locality.trim(),approxArea:d.locality.trim()+", "+d.city.trim(),askingPrice:Number(d.askingPrice),area:Number(d.area),areaUnit:d.areaUnit,facing:d.facing.trim(),roadWidth:d.roadWidth.trim(),photoUrls:photos,photoTypes:[...front.map(()=>"front"),...interior.map(()=>"interior")],extraVideoUrls:clips.slice(1).map(c=>c.url),videoUrl:uploadedVideo.url,videoDurationSeconds:Math.ceil((durations[0]||0)*10)/10,videoFileSize:uploadedVideo.fileSize,photoCount:photos.length,proofStatus:"pending",proofDocumentId:proofRef.id,status:"pending_verification",createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
   batch.set(doc(db,"sellerApplications",propertyRef.id),{sellerUid:currentUser.uid,propertyId:propertyRef.id,createdAt:serverTimestamp()});
   batch.set(doc(db,"sellerIdentity",currentUser.uid),{role:d.listerType,displayName:d.sellerName.trim(),email:currentUser.email,updatedAt:serverTimestamp()},{merge:true});
   if(!profileExists)batch.set(doc(db,"sellerProfiles",currentUser.uid),{firstPropertyId:propertyRef.id,createdAt:serverTimestamp()});

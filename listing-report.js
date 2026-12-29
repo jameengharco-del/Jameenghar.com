@@ -34,7 +34,7 @@ export function mountListingDetails(container,getListings){
   const p=getListings().find(x=>x.id===b.dataset.listingDetail);if(!p)return;
   dialog.replaceChildren(el("h2",p.title),el("p",p.location),el("p",p.purpose+" · "+p.kind+" · ₹"+Number(p.price).toLocaleString("en-IN")),el("p",p.area));
   if(p.dimensions)dialog.append(el("p","Dimensions · "+p.dimensions));
-  const front=publicMediaUrl(p.photoUrls?.[0])
+  const front=publicMediaUrl(p.photoUrls?.[p.photoTypes?.length?p.photoTypes.indexOf("front"):0])
   if(front&&!/plot|land/i.test(p.kind)){
    const open=el("button","Explore 3D estimate");open.type="button";dialog.append(open)
    open.onclick=async()=>{
@@ -43,12 +43,12 @@ export function mountListingDetails(container,getListings){
      if(!open.isConnected||!dialog.open)return
      const panel=el("div"),[l,w]=String(p.dimensions||"").split(" × ").map(parseFloat)
      open.replaceWith(panel)
-     dispose=building(panel,{front,inside:publicMediaUrl(p.photoUrls?.[1]),title:String(p.title),ratio:l/w||1})
+     dispose=building(panel,{front,inside:publicMediaUrl(p.photoUrls?.[p.photoTypes?.length?p.photoTypes.indexOf("interior"):1]),title:String(p.title),ratio:l/w||1})
     }catch{open.textContent="3D unavailable"}
    }
   }
   for(const raw of p.photoUrls||[]){const url=publicMediaUrl(raw);if(!url)continue;const img=el("img");img.decoding="async";img.width=640;img.height=400;img.onerror=()=>img.remove();img.src=url;img.alt="Property photo";img.loading="lazy";img.className="listing-detail-media";dialog.append(img);}
-  const videoUrl=publicMediaUrl(p.videoUrl);if(videoUrl){const v=el("video");v.src=videoUrl;v.controls=true;v.preload="metadata";v.className="listing-detail-media";dialog.append(v);}
+  for(const raw of [p.videoUrl,...(p.extraVideoUrls||[])]){const videoUrl=publicMediaUrl(raw);if(!videoUrl)continue;const v=el("video");v.src=videoUrl;v.controls=true;v.preload="metadata";v.className="listing-detail-media";dialog.append(v);}
   dialog.append(el("p","Location shown is approximate."));const close=el("button","Close");close.type="button";close.onclick=()=>dialog.close();dialog.append(close);dialog.showModal();
  });
  return ()=>dialog.remove();
@@ -56,6 +56,6 @@ export function mountListingDetails(container,getListings){
 export function decorateListingCards(container,cards){
  [...container.querySelectorAll(".property")].forEach((card,i)=>{
   const url=publicMediaUrl(cards[i]?.photoUrls?.[0]),visual=card.querySelector(".prop-visual");if(!url||!visual)return;
-  const img=document.createElement("img");img.width=640;img.height=400;img.decoding="async";img.onerror=()=>{img.remove();visual.classList.remove("has-listing-photo")};img.alt="Property front view";img.loading="lazy";visual.classList.add("has-listing-photo");img.src=url;visual.prepend(img);
+  const img=document.createElement("img");img.width=640;img.height=400;img.decoding="async";img.onerror=()=>{img.remove();visual.classList.remove("has-listing-photo")};img.alt="Property photo";img.loading="lazy";visual.classList.add("has-listing-photo");img.src=url;visual.prepend(img);
  });
 }

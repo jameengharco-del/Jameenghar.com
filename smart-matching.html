@@ -700,7 +700,7 @@ async function loadOwnerQueue(){
     const img=document.createElement("img");img.src=url;img.alt=label.textContent;img.loading="lazy";img.style.cssText="width:100%;max-height:180px;object-fit:cover;border-radius:8px";
     wrap.append(label,img);publicMedia.append(wrap);
    });
-   if(p.videoUrl){const video=document.createElement("video");video.src=p.videoUrl;video.controls=true;video.preload="metadata";video.style.cssText="display:block;width:100%;max-width:540px;max-height:300px;margin:10px 0;border-radius:8px";card.append(h,detail,publicMedia,video);}else{card.append(h,detail,publicMedia);}
+   card.append(h,detail,publicMedia);for(const src of [p.videoUrl,...(Array.isArray(p.extraVideoUrls)?p.extraVideoUrls:[])]){if(!src||!src.startsWith("https://ik.imagekit.io/"))continue;const video=document.createElement("video");video.src=src;video.controls=true;video.preload="metadata";video.style.cssText="display:block;width:100%;max-width:540px;max-height:300px;margin:10px 0;border-radius:8px";card.append(video);}
    const privateDataSnap=await getDoc(doc(db,"marketplacePrivate",p.proofDocumentId));
    if(privateDataSnap.exists()){const mapLink=document.createElement("a");mapLink.href=privateDataSnap.data().mapPin;mapLink.target="_blank";mapLink.rel="noopener";mapLink.textContent="Open exact property pin (Owner only)";mapLink.style.cssText="display:block;margin:8px 0;color:#064d2b;font-weight:bold";card.append(mapLink);}
    const proof=document.createElement("div");proof.className="notice";proof.textContent="Loading private proof document…";
@@ -1179,13 +1179,13 @@ async function reviewProperty(id,p,nextStatus,proofStatus,approve,reject,autoCon
     facing:p.facing||"",roadWidth:p.roadWidth||"",
     photoUrls:Array.isArray(p.photoUrls)?p.photoUrls:[],
     photoTypes:Array.isArray(p.photoTypes)?p.photoTypes:[],
-    videoUrl:p.videoUrl||"",videoDurationSeconds:Number(p.videoDurationSeconds||0),
+    extraVideoUrls:Array.isArray(p.extraVideoUrls)?p.extraVideoUrls:[],videoUrl:p.videoUrl||"",videoDurationSeconds:Number(p.videoDurationSeconds||0),
     isPublished:true,verified:true,source:"smart-matching",
     sourceMarketplacePropertyId:id,approvedBy:currentUser.uid,
     approvedAt:serverTimestamp(),publishedAt:serverTimestamp()
    };
    batch.set(publicRef,publicListing);
-   const selected=privateData.proofFileId?selectedSocialChannels():[];
+   const selected=privateData.proofFileId&&p.videoUrl?selectedSocialChannels():[];
    const auto=!!privateData.proofFileId&&autoConsent&&p.demoTestOnly!==true&&!/^\s*DEMO ONLY\b/i.test(p.title||"")&&
     selected.length>0&&selected.every(k=>AUTO_SOCIAL_CHANNELS.includes(k));
    const publicFacts=Object.fromEntries(AUTO_SOCIAL_FACTS.map(k=>[k,publicListing[k]??null]));

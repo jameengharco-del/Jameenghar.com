@@ -39,7 +39,7 @@ export function startSellerListingDraft(db,user,form){
      other.hidden=true;tell("Separate listing · auto-save off. Your previous draft is preserved. Submit before leaving.");
     };
     status.after(other);
-    tell("Private draft restored. Add property photos and video before submitting. Document proof is optional.");
+    tell("Private draft restored. Photos, video and document proof are optional.");
    }
    ready=true;if(dirty)change();
   }catch{tell("Private draft could not be loaded. Reload to retry.");}

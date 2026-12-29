@@ -1050,29 +1050,30 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly([
           "title", "transactionType", "propertyType", "city", "locality",
           "approxArea", "askingPrice", "area", "areaUnit", "plotLength", "plotWidth", "dimensionUnit", "facing",
-          "roadWidth", "photoUrls", "photoTypes", "videoUrl", "videoDurationSeconds",
+          "roadWidth", "photoUrls", "photoTypes", "extraVideoUrls", "videoUrl", "videoDurationSeconds",
           "photoCount", "videoFileSize", "proofStatus", "proofDocumentId", "status", "createdAt",
           "updatedAt", "demoTestOnly"
         ])
         && request.resource.data.title is string
         && request.resource.data.title.size() > 0
         && request.resource.data.photoUrls is list
-        && request.resource.data.photoUrls.size() in [1, 2]
-        && request.resource.data.photoUrls[0] is string
-        && request.resource.data.photoUrls[0].matches("^https://ik\\.imagekit\\.io/.+")
-        && (request.resource.data.photoUrls.size() == 1 || (request.resource.data.photoUrls[1] is string
-        && request.resource.data.photoUrls[1].matches("^https://ik\\.imagekit\\.io/.+")))
+        && (request.resource.data.photoUrls.size() == 0 || request.resource.data.photoUrls.join(" ").matches("^https://ik[.]imagekit[.]io/[^ ]+( https://ik[.]imagekit[.]io/[^ ]+)*$"))
         && request.resource.data.photoTypes is list
-        && request.resource.data.photoTypes == (request.resource.data.photoUrls.size() == 1 ? ["front"] : ["front", "interior"])
+        && request.resource.data.photoTypes.size() == request.resource.data.photoUrls.size()
+        && request.resource.data.photoTypes.hasOnly(["front","interior"])
         && request.resource.data.photoCount == request.resource.data.photoUrls.size()
         && request.resource.data.videoUrl is string
-        && request.resource.data.videoUrl.matches("^https://ik\\.imagekit\\.io/.+")
-        && request.resource.data.videoDurationSeconds is number
-        && request.resource.data.videoDurationSeconds > 0
-        && request.resource.data.videoDurationSeconds <= 60
-        && request.resource.data.videoFileSize is number
-        && request.resource.data.videoFileSize > 0
-        && request.resource.data.videoFileSize <= 10 * 1024 * 1024
+        && (!("extraVideoUrls" in request.resource.data) || (request.resource.data.extraVideoUrls is list
+          && (request.resource.data.extraVideoUrls.size() == 0 || (request.resource.data.videoUrl != ""
+          && request.resource.data.extraVideoUrls.join(" ").matches("^https://ik[.]imagekit[.]io/[^ ]+( https://ik[.]imagekit[.]io/[^ ]+)*$")))))
+        && ((request.resource.data.videoUrl == "" && request.resource.data.videoDurationSeconds == 0 && request.resource.data.videoFileSize == 0)
+          || (request.resource.data.videoUrl.matches("^https://ik[.]imagekit[.]io/.+")
+          && request.resource.data.videoDurationSeconds is number
+          && request.resource.data.videoDurationSeconds > 0
+          && request.resource.data.videoDurationSeconds <= 60
+          && request.resource.data.videoFileSize is number
+          && request.resource.data.videoFileSize > 0
+          && request.resource.data.videoFileSize <= 10 * 1024 * 1024))
         && request.resource.data.proofStatus == "pending"
         && request.resource.data.proofDocumentId is string
         && existsAfter(/databases/$(database)/documents/marketplacePrivate/$(request.resource.data.proofDocumentId))
