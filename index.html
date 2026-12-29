@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="base-uri 'self'; object-src 'none'; script-src 'self' 'sha384-1qC0PnXk2fgMDybOtZF1ui4LM5Sxm7o0TbEkwfxTTVdlZvuNENNGCKUub7d644HP' https://www.gstatic.com https://apis.google.com 'sha256-EHuol6BTtWktEqoNQ6ZkMw/QfA+GdVN9nM/W+cF2Zlo=' 'sha256-pj6FwUKw+l7hZTZsRNCA8urmKwnmPFyLj62JgAalJL8=' 'sha256-8LhrXHw/k5T8ZnKDQR4nMi5FSXmcna6DyPbVd1TVvbE='; worker-src 'self' blob: https://cdn.jsdelivr.net; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="base-uri 'self'; object-src 'none'; script-src 'self' 'sha384-1qC0PnXk2fgMDybOtZF1ui4LM5Sxm7o0TbEkwfxTTVdlZvuNENNGCKUub7d644HP' https://www.gstatic.com https://apis.google.com 'sha256-EHuol6BTtWktEqoNQ6ZkMw/QfA+GdVN9nM/W+cF2Zlo=' 'sha256-pj6FwUKw+l7hZTZsRNCA8urmKwnmPFyLj62JgAalJL8=' 'sha256-oSQ6vjWLwh2NBCf8R6D+xO3JvT2P+SxtqpX50z0J6eM='; worker-src 'self' blob: https://cdn.jsdelivr.net; upgrade-insecure-requests">
 <link rel="stylesheet" href="/site-care.css"><script type="module" src="/site-care.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Explore reviewed property listings for buying and renting in Jaipur with JameenGhar. Search by locality, type and budget.">
@@ -326,7 +326,7 @@
     <div class="modal-head"><h2 id="modalTitle">Post Property through Dashboard</h2><button class="close" id="closeModal" aria-label="Close">✕</button></div>
     <p>Already a Buyer? Use your existing JameenGhar login to submit a property for Owner verification.</p>
     <div style="display:grid;gap:12px;margin:20px 0">
-      <a class="btn btn-primary" href="seller-dashboard.html">Post Property with JameenGhar Login</a>
+      <a class="btn btn-primary" href="seller-dashboard.html">Post Property with JameenGhar Login</a><a class="btn btn-outline" href="./building.html">Try 3D building preview</a>
       <a class="btn btn-outline" href="crm.html?mode=register">Create Consultant Dashboard Account</a>
     </div>
     <p class="hint">Your Seller Dashboard is created after a complete property submission. Owner approval is required before publication.</p>
@@ -350,7 +350,7 @@
 </div>
 <script type="module">
 import {isPublicListing} from "./launch-safety.js?v=2";
-import {mountListingReports,mountListingDetails,decorateListingCards} from "./listing-report.js?v=2";
+import {mountListingReports,mountListingDetails,decorateListingCards} from "./listing-report.js?v=3";
 import {showPropertyAreaMap} from "./property-area-map.js?v=1";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
 import { getFirestore, collection, addDoc, getDocs, limit, startAfter, query, where, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";

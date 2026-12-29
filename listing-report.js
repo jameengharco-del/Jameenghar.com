@@ -25,13 +25,28 @@ export function publicMediaUrl(value){
  try{const u=new URL(value);return u.protocol==="https:"&&u.hostname==="ik.imagekit.io"?u.href:"";}catch{return "";}
 }
 export function mountListingDetails(container,getListings){
+ let dispose
  const dialog=document.createElement("dialog");dialog.className="listing-report-dialog";document.body.append(dialog);
+ dialog.addEventListener("close",()=>{dispose?.();dispose=null})
  const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
  container.addEventListener("click",e=>{
   const b=e.target.closest("[data-listing-detail]");if(!b)return;
   const p=getListings().find(x=>x.id===b.dataset.listingDetail);if(!p)return;
   dialog.replaceChildren(el("h2",p.title),el("p",p.location),el("p",p.purpose+" · "+p.kind+" · ₹"+Number(p.price).toLocaleString("en-IN")),el("p",p.area));
   if(p.dimensions)dialog.append(el("p","Dimensions · "+p.dimensions));
+  const front=publicMediaUrl(p.photoUrls?.[0])
+  if(front&&!/plot|land/i.test(p.kind)){
+   const open=el("button","Explore 3D estimate");open.type="button";dialog.append(open)
+   open.onclick=async()=>{
+    try{
+     const {building}=await import("./building-view.js")
+     if(!open.isConnected||!dialog.open)return
+     const panel=el("div"),[l,w]=String(p.dimensions||"").split(" × ").map(parseFloat)
+     open.replaceWith(panel)
+     dispose=building(panel,{front,inside:publicMediaUrl(p.photoUrls?.[1]),title:String(p.title),ratio:l/w||1})
+    }catch{open.textContent="3D unavailable"}
+   }
+  }
   for(const raw of p.photoUrls||[]){const url=publicMediaUrl(raw);if(!url)continue;const img=el("img");img.decoding="async";img.width=640;img.height=400;img.onerror=()=>img.remove();img.src=url;img.alt="Property photo";img.loading="lazy";img.className="listing-detail-media";dialog.append(img);}
   const videoUrl=publicMediaUrl(p.videoUrl);if(videoUrl){const v=el("video");v.src=videoUrl;v.controls=true;v.preload="metadata";v.className="listing-detail-media";dialog.append(v);}
   dialog.append(el("p","Location shown is approximate."));const close=el("button","Close");close.type="button";close.onclick=()=>dialog.close();dialog.append(close);dialog.showModal();
