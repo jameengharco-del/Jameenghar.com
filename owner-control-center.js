@@ -37,7 +37,7 @@ export function mountOwnerControlCenter(root,db,kind,go){
    dest==="publishing"&&kind==="publishing"?link("Open delivery workspace","/smart-matching.html#owner-publishing"):action("View "+label+" records",()=>number.onclick?.()));
   grid.append(card);
   const base=collection(db,collectionName),q=condition?query(base,where(...condition),limit(50)):query(base,limit(50));
-  stops.push(onSnapshot(q,snap=>{number.textContent=snap.size===50?"50+":String(snap.size);note.textContent="Records currently loaded";number.type="button";number.disabled=false;number.setAttribute("aria-label","View "+label+" records · "+(snap.size===50?"50+":snap.size));number.onclick=()=>openOwnerRecordBrowser({title:label+" · loaded records",records:snap.docs,collectionName});},
+  stops.push(onSnapshot(q,snap=>{number.textContent=snap.size===50?"50+":String(snap.size);note.textContent="Records currently loaded";number.type="button";number.disabled=false;number.setAttribute("aria-label","View "+label+" records · "+(snap.size===50?"50+":snap.size));number.onclick=()=>collectionName==="marketplaceProperties"&&condition?.[2]==="pending_verification"?go("pending"):openOwnerRecordBrowser({title:label+" · loaded records",records:snap.docs,collectionName});},
    ()=>{number.disabled=true;number.textContent="—";note.textContent="Could not load. Reopen this tab to retry.";failed++;status.textContent="Some workspace counts are unavailable.";}));
  }
  if(kind==="overview"){

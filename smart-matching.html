@@ -686,8 +686,9 @@ async function loadOwnerQueue(){
  const root=$("ownerQueue");root.textContent="Loading pending property and requirement posts…";
  try{
   const [props,reqs]=await Promise.all([getDocs(collection(db,"marketplaceProperties")),getDocs(collection(db,"marketplaceRequirements"))]);
-  const pendingProps=props.docs.filter(x=>x.data().status==="pending_verification");
-  const pendingReqs=reqs.docs.filter(x=>x.data().status==="pending_review");
+  const reviewId=new URLSearchParams(location.search).get("review");
+  const pendingProps=props.docs.filter(x=>x.data().status==="pending_verification"&&(!reviewId||x.id===reviewId));
+  const pendingReqs=reviewId?[]:reqs.docs.filter(x=>x.data().status==="pending_review");
   root.innerHTML="";
   if(!pendingProps.length&&!pendingReqs.length){root.textContent="No pending Smart Matching posts.";return;}
   for(const snap of pendingProps){
@@ -716,13 +717,14 @@ async function loadOwnerQueue(){
    consent.append(consentCheck," I reviewed the original video, photos and public details for private information and authorize automatic public posting to the selected Facebook, Instagram and YouTube accounts after approval.");
    approve.onclick=()=>reviewProperty(snap.id,p,"active","approved",approve,reject,consentCheck.checked===true);
    reject.onclick=()=>reviewProperty(snap.id,p,"rejected","rejected",approve,reject);
-   actions.append(approve,reject);card.append(h,detail,proof);
+   actions.append(approve,reject);card.prepend(h,detail);card.append(proof);
    if(!p.demoTestOnly&&!/^\s*DEMO ONLY\b/i.test(p.title||""))card.append(consent);
    card.append(actions);root.append(card);
    try{
     const priv=await getDoc(doc(db,"marketplacePrivate",p.proofDocumentId));
     if(!priv.exists())throw new Error("Private verification record not found.");
     const privateData=priv.data();
+    if(privateData.recordId===snap.id&&privateData.createdByName){const by=document.createElement("strong");by.textContent="Submitted by "+privateData.createdByName;h.after(by);}
     if(!privateData.proofFileId){proof.textContent="No authorization document provided. The seller declared their listing role. You may review the listing without a document.";continue;}
     const signed=await ownerProofPreview(privateData.proofFileId);
     const img=document.createElement("img");img.src=signed;img.alt="Private property proof document";img.style.cssText="display:block;max-width:100%;max-height:480px;object-fit:contain;margin-top:10px;border:1px solid #ddd;border-radius:8px";
