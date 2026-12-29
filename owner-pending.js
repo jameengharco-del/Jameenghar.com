@@ -11,7 +11,7 @@ export function mountPending(root,db,side){
  let generation=0,rows=[];
  function filter(){
   let count=0;
-  for(const card of rows){card.hidden=!card.textContent.toLowerCase().includes(field.value.trim().toLowerCase());if(!card.hidden)count++}
+  for(const card of rows){card.hidden=!card.textContent.toLowerCase().includes(field.value.trim().toLowerCase());card.style.setProperty("display",card.hidden?"none":"flex","important");if(!card.hidden)count++}
   status.textContent=count+" of "+rows.length+" pending";
  }
  field.oninput=filter;
