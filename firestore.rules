@@ -1057,14 +1057,14 @@ service cloud.firestore {
         && request.resource.data.title is string
         && request.resource.data.title.size() > 0
         && request.resource.data.photoUrls is list
-        && request.resource.data.photoUrls.size() == 2
+        && request.resource.data.photoUrls.size() in [1, 2]
         && request.resource.data.photoUrls[0] is string
         && request.resource.data.photoUrls[0].matches("^https://ik\\.imagekit\\.io/.+")
-        && request.resource.data.photoUrls[1] is string
-        && request.resource.data.photoUrls[1].matches("^https://ik\\.imagekit\\.io/.+")
+        && (request.resource.data.photoUrls.size() == 1 || (request.resource.data.photoUrls[1] is string
+        && request.resource.data.photoUrls[1].matches("^https://ik\\.imagekit\\.io/.+")))
         && request.resource.data.photoTypes is list
-        && request.resource.data.photoTypes == ["front", "interior"]
-        && request.resource.data.photoCount == 2
+        && request.resource.data.photoTypes == (request.resource.data.photoUrls.size() == 1 ? ["front"] : ["front", "interior"])
+        && request.resource.data.photoCount == request.resource.data.photoUrls.size()
         && request.resource.data.videoUrl is string
         && request.resource.data.videoUrl.matches("^https://ik\\.imagekit\\.io/.+")
         && request.resource.data.videoDurationSeconds is number

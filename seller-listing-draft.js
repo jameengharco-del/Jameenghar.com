@@ -6,7 +6,7 @@ const fields=["sellerName","contactMobile","listerType","title","transactionType
 export function startSellerListingDraft(db,user,form){
  const status=form.querySelector("#draftStatus");
  const ref=doc(db,"sellerListingDrafts",user.uid);
- let timer,stopped=false,ready=false,exists=false,paused=false,dirty=false,queue=Promise.resolve();
+ let separate=false,other,timer,stopped=false,ready=false,exists=false,paused=false,dirty=false,queue=Promise.resolve();
  const tell=s=>{if(!stopped)status.textContent=s;};
  function values(){
   return Object.fromEntries(fields.map(k=>[k,String(form.elements[k]?.value||"").trim().slice(0,k==="mapPin"?500:120)]));
@@ -23,13 +23,22 @@ export function startSellerListingDraft(db,user,form){
    exists=true;tell("Private draft saved for you and the JameenGhar Owner.");
   }).catch(()=>tell("Draft could not be saved. Please retry."));
  }
- function change(){dirty=true;clearTimeout(timer);if(ready&&!paused){tell("Saving private draft…");timer=setTimeout(save,1200);}}
+ function change(){if(separate)return;dirty=true;clearTimeout(timer);if(ready&&!paused){tell("Saving private draft…");timer=setTimeout(save,1200);}}
  async function load(){
   try{
    const snap=await getDoc(ref);if(stopped)return;
    exists=snap.exists();
    if(exists){const d=snap.data();for(const k of fields){const el=form.elements[k];if(el&&typeof d[k]==="string")el.value=d[k];}
     if(parseGoogleMapsPin(d.mapPin||"")){const a=document.getElementById("openGooglePin");a.href=d.mapPin;a.hidden=false;}
+    other=document.createElement("button");other.type="button";other.className="outline";other.textContent="Start another listing · keep saved draft";
+    other.onclick=async()=>{
+     if(dirty){tell("Reopen your saved draft before starting another listing to avoid losing changes.");return}
+     other.disabled=true;clearTimeout(timer);
+     separate=true;paused=true;form.reset();form.elements.mapPin.value="";
+     form.dispatchEvent(new Event("separate-listing"));
+     other.hidden=true;tell("Separate listing · auto-save off. Your previous draft is preserved. Submit before leaving.");
+    };
+    status.after(other);
     tell("Private draft restored. Add property photos and video before submitting. Document proof is optional.");
    }
    ready=true;if(dirty)change();
@@ -45,8 +54,8 @@ export function startSellerListingDraft(db,user,form){
  },()=>{});
  return {
   ready:loaded,
-  async complete(){paused=true;clearTimeout(timer);await queue.catch(()=>{});if(exists){await deleteDoc(ref);exists=false;}dirty=false;paused=false;tell("");},
-  stop(){stopped=true;clearTimeout(timer);form.removeEventListener("input",change);form.removeEventListener("change",change);stopNotice();}
+  async complete(){if(separate)return;paused=true;clearTimeout(timer);await queue.catch(()=>{});if(exists){await deleteDoc(ref);exists=false;}dirty=false;paused=false;tell("");},
+  stop(){other?.remove();stopped=true;clearTimeout(timer);form.removeEventListener("input",change);form.removeEventListener("change",change);stopNotice();}
  };
 }
 
