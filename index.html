@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="base-uri 'self'; object-src 'none'; script-src 'self' 'sha384-1qC0PnXk2fgMDybOtZF1ui4LM5Sxm7o0TbEkwfxTTVdlZvuNENNGCKUub7d644HP' https://www.gstatic.com https://apis.google.com 'sha256-EHuol6BTtWktEqoNQ6ZkMw/QfA+GdVN9nM/W+cF2Zlo=' 'sha256-pj6FwUKw+l7hZTZsRNCA8urmKwnmPFyLj62JgAalJL8=' 'sha256-UVgqULb+pp8x50SmMgQH9rqmY0xi0HEaFF4ki6bNaLA='; worker-src 'self' blob: https://cdn.jsdelivr.net; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="base-uri 'self'; object-src 'none'; script-src 'self' 'sha384-1qC0PnXk2fgMDybOtZF1ui4LM5Sxm7o0TbEkwfxTTVdlZvuNENNGCKUub7d644HP' https://www.gstatic.com https://apis.google.com 'sha256-EHuol6BTtWktEqoNQ6ZkMw/QfA+GdVN9nM/W+cF2Zlo=' 'sha256-pj6FwUKw+l7hZTZsRNCA8urmKwnmPFyLj62JgAalJL8=' 'sha256-NzNa6WsZkUiSoxRkLr6NcM8EVd3KkW/IUbThmJB7pFk='; worker-src 'self' blob: https://cdn.jsdelivr.net; upgrade-insecure-requests">
 <link rel="stylesheet" href="/site-care.css"><script type="module" src="/site-care.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Explore reviewed property listings for buying and renting in Jaipur with JameenGhar. Search by locality, type and budget.">
@@ -350,7 +350,7 @@
 </div>
 <script type="module">
 import {isPublicListing} from "./launch-safety.js?v=2";
-import {mountListingReports,mountListingDetails,decorateListingCards} from "./listing-report.js?v=4";
+import {mountListingReports,mountListingDetails,decorateListingCards} from "./listing-report.js?v=5";
 import {showPropertyAreaMap} from "./property-area-map.js?v=1";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
 import { getFirestore, collection, addDoc, getDocs, limit, startAfter, query, where, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";

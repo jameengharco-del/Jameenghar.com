@@ -35,7 +35,11 @@ export function mountListingDetails(container,getListings){
   dialog.replaceChildren(el("h2",p.title),el("p",p.location),el("p",p.purpose+" · "+p.kind+" · ₹"+Number(p.price).toLocaleString("en-IN")),el("p",p.area));
   if(p.dimensions)dialog.append(el("p","Dimensions · "+p.dimensions));
   const front=publicMediaUrl(p.photoUrls?.[p.photoTypes?.length?p.photoTypes.indexOf("front"):0])
-  if(front&&!/plot|land/i.test(p.kind)){
+  const aura=String(p.title).startsWith("The Aura | 1, 2 & 3 BHK | 550–1698 sq ft | From ₹30.23 lakh + charges") && /Jagatpura Extension, Bilwa Kallan/i.test(p.location) && /Jaipur/i.test(p.location)
+  if(aura){
+   const frame=el("iframe");frame.src="./aura-model.html";frame.title="The Aura · Interactive 3D estimate";frame.style.cssText="width:100%;height:590px;border:none;border-radius:16px";dialog.append(frame)
+  }
+  if(!aura&&front&&!/plot|land/i.test(p.kind)){
    const open=el("button","Explore 3D estimate");open.type="button";dialog.append(open)
    open.onclick=async()=>{
     try{
