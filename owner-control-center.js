@@ -1,3 +1,4 @@
+import {mountPostManager} from "./post-manager.js";
 import {collection,query,where,orderBy,limit,onSnapshot} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
 import {openOwnerRecordBrowser} from "./owner-record-browser.js?v=1";
 function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
@@ -40,6 +41,7 @@ export function mountOwnerControlCenter(root,db,kind,go){
   stops.push(onSnapshot(q,snap=>{number.textContent=snap.size===50?"50+":String(snap.size);note.textContent="Records currently loaded";number.type="button";number.disabled=false;number.setAttribute("aria-label","View "+label+" records · "+(snap.size===50?"50+":snap.size));number.onclick=()=>collectionName==="marketplaceProperties"&&condition?.[2]==="pending_verification"?go("pending"):openOwnerRecordBrowser({title:label+" · loaded records",records:snap.docs,collectionName});},
    ()=>{number.disabled=true;number.textContent="—";note.textContent="Could not load. Reopen this tab to retry.";failed++;status.textContent="Some workspace counts are unavailable.";}));
  }
+ if(kind==="publishing")stops.push(mountPostManager(root,db));
  if(kind==="overview"){
   const nav=el("div",undefined,"oc-shortcuts");root.append(el("h3","Workspaces"),nav);
   for(const [id,label] of [["activity","Buyer & Seller Activity"],["leads","Lead Management"],["accounts","Account Approvals"],["listings","Listings & Review"],["drafts","Drafts & Seller Roles"],["matching","Matching & Deals"],["publishing","Social Publishing"],["reports","Performance Reports"],["notifications","Notifications"],["stays","Stays"]])nav.append(action(label,()=>go(id)));
