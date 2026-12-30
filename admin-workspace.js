@@ -1,3 +1,5 @@
+import {watchMedia} from "./media-edits.js";
+let stopMedia;
 import {watchEdits} from "./size-edits.js";
 let stopEdits;
 import {mountPending} from "./owner-pending.js?v=2";
@@ -12,7 +14,7 @@ import {mountLaunchReadiness} from "./owner-launch-readiness.js?v=2";
 let stopOffice,officeVersion=0;
 let stopLaunch=null,mounted=false,stopOperations=null,stopActivity=null,stopTimeline=null,stopControl=null,ownerWatch=null,resumeAdmin=null;
 export function stopAdminOperations(){
- stopEdits?.();stopPending?.();stopPending=null;
+ stopMedia?.();stopEdits?.();stopPending?.();stopPending=null;
  officeVersion++;stopOffice?.();stopOffice=null;
  stopOperations?.();stopOperations=null;stopActivity?.();stopActivity=null;stopTimeline?.();stopTimeline=null;
  stopControl?.();stopControl=null;stopLaunch?.();stopLaunch=null;ownerWatch?.stop();ownerWatch=null;
@@ -71,7 +73,10 @@ export function mountAdminWorkspace(db,auth,officeRows,officeProperties){
  const sync=document.getElementById("syncSellerDemands"),syncStatus=document.getElementById("sellerDemandSyncStatus");
  if(sync){const block=document.createElement("div");block.className="oc-card";const h=document.createElement("h2");h.textContent="Lead synchronization";block.append(h,sync);if(syncStatus)block.append(syncStatus);panels.leads.prepend(block);}
  function startSubscriptions(){
-  stopEdits=watchEdits(panels.edits,db);
+  const media=document.createElement("section"),sizes=document.createElement("section");
+  panels.edits.replaceChildren(media,sizes);
+  stopMedia=watchMedia(media,db);
+  stopEdits=watchEdits(sizes,db);
   stopPending=mountPending(panels.pending,db,ws.side);
   stopActivity=mountSellerBuyerActivity(panels.sellerBuyer,db,count=>{
    const btn=[...ws.side.querySelectorAll("button")].find(b=>b.textContent.startsWith("Seller Buyer Activity"));

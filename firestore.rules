@@ -1289,6 +1289,22 @@ service cloud.firestore {
 
     // Owner-only social publishing queue and delivery receipts.
     // External API credentials stay in Cloudflare Worker secrets.
+    match /propertyMediaRequests/{key} {
+      function validMedia() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['propertyId','uid','requestedAt','url','kind','seconds','bytes'])
+          && d.propertyId is string && d.propertyId.matches('^[a-zA-Z0-9_-]+$')
+          && d.uid == request.auth.uid && d.requestedAt == request.time
+          && d.url is string && d.url.size() < 2048 && d.url.matches('^https://ik[.]imagekit[.]io/[^ ]+$')
+          && d.bytes is int && d.bytes > 0 && d.seconds is number
+          && ((d.kind in ['front','interior'] && d.seconds == 0 && d.bytes <= 5242880)
+            || (d.kind == 'video' && d.seconds > 0 && d.seconds <= 60 && d.bytes <= 10485760))
+          && ownsSellerApplication(d.propertyId) && ownSellerProperty(d.propertyId);
+      }
+      allow create: if isSignedIn() && validMedia();
+      allow read, delete: if isAdmin();
+    }
+
     match /propertySizeRequests/{id} {
       function mine() {
         return ownSellerProperty(id) && get(/databases/$(database)/documents/sellerApplications/$(id)).data.sellerUid == request.auth.uid;

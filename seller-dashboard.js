@@ -1,3 +1,4 @@
+import {addMedia} from "./media-edits.js";
 import {editSize} from "./size-edits.js";
 import {openCountList,countButton} from "./count-navigation.js?v=1";
 import {recordOwnerActivity,appendOwnerActivity} from "./owner-activity-log.js?v=2";
@@ -45,7 +46,7 @@ function metric(root,rows){const grid=node("div","metric-grid");for(const [label
 function empty(root,message){root.append(node("div","empty",message));}
 function propertyListing(p){return {kind:p.propertyType,purpose:p.transactionType==="rent"?"Rent":"Buy",price:p.askingPrice,area:p.area+" "+p.areaUnit,locality:p.locality,city:p.city};}
 function matchFor(d,p){return p.status==="active"?matchBuyerListing(d,propertyListing(p)):null;}
-export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProfile=true}={}){
+export function initSellerDashboard(db,user,{mediaApi,signOut,resetPassword,hasSellerProfile=true}={}){
  const $=id=>document.getElementById(id), root=$("sellerView"), shell=$("dashboard"), form=$("sellerForm"), mount=$("sellerPostMount");
  const state={view:location.hash==="#properties"?"properties":"leads",leads:[],properties:[],items:[],social:{},selected:null,filter:"",purpose:"All",type:"All",period:"all",loading:true,errors:{},matchLead:null};
  const savedKey="jgh-seller-saved-leads:"+user.uid;
@@ -225,7 +226,7 @@ export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProf
      const link=node("a","","Open private pin in Google Maps ↗");link.href=url.href;link.target="_blank";link.rel="noopener noreferrer";privatePin.replaceWith(link);
     }catch{privatePin.disabled=false;actions.append(node("span","hint","Private pin unavailable."));}
    });
-   actions.append(privatePin,button("Edit property size",()=>editSize(db,p,user.uid)));body.append(actions);card.append(cover,body);grid.append(card);
+   actions.append(privatePin,button("Add photos or videos",()=>addMedia(db,p,user,mediaApi)),button("Edit property size",()=>editSize(db,p,user.uid)));body.append(actions);card.append(cover,body);grid.append(card);
   }
  }
  function openTrackerCount(title,items){

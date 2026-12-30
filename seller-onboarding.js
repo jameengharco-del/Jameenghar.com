@@ -8,7 +8,7 @@ import {createDemandMap} from "./demand-map.js?v=location-2";
 import {attachLocalitySearch} from "./locality-search.js?v=seller-1";
 import {readDimensions,mountDimensionHelp} from "./property-dimensions.js?v=1";
 import {startSellerListingDraft} from "./seller-listing-draft.js?v=keep-draft-2";
-import {initSellerDashboard} from "./seller-dashboard.js?v=count-nav-1";
+import {initSellerDashboard} from "./seller-dashboard.js?v=media2";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendEmailVerification,reload,signOut,sendPasswordResetEmail} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
 import {getFirestore,doc,collection,getDoc,getDocs,query,where,setDoc,writeBatch,serverTimestamp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
@@ -108,7 +108,7 @@ async function loadDashboard(user){
  $("dashboard").hidden=false;
  $("sellerMain").classList.add("workspace-open");
  $("sellerForm").hidden=true;
- stopWorkspace=initSellerDashboard(db,user,{
+ stopWorkspace=initSellerDashboard(db,user,{mediaApi:{findContactLeak,screenPropertyMedia,compressPhoto,getPermit,upload},
   hasSellerProfile:true,
   signOut:()=>signOut(auth),
   resetPassword:()=>sendPasswordResetEmail(auth,user.email)
