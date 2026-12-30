@@ -5,8 +5,37 @@ export function reveal(container,p){
  const replay=document.createElement("button"),save=document.createElement("button"),msg=document.createElement("span");
  replay.textContent="Replay";save.textContent="Save silent preview";tools.append(replay,save,msg);container.append(c,tools);
  const gold="#efc680",white="#fff1d7",dark="#100e0b";
- const image=new Image();image.crossOrigin="anonymous";
- if(p.photoUrls?.[0]?.startsWith("https://ik.imagekit.io/"))image.src=p.photoUrls[0];
+ const logo=new Image(),mask=document.createElement("canvas");mask.width=900;mask.height=396;
+ let ready=false;
+ logo.onload=()=>{
+  const ctx=mask.getContext("2d");ctx.drawImage(logo,0,-242,900,900);
+  const pixels=ctx.getImageData(0,0,900,396),a=pixels.data;
+  for(let i=0;i<a.length;i+=4){
+   const k=Math.min(1,Math.max(0,(235-Math.min(a[i],a[i+1],a[i+2]))/180));
+   const light=.89+.11*Math.sin(Math.floor(i/3600)*.05);
+   a[i]=255*light;a[i+1]=211*light;a[i+2]=132*light;a[i+3]*=k;
+  }
+  ctx.putImageData(pixels,0,0);ready=true;
+ };
+ logo.src="/jameenghar-logo.png";
+ const clips=[];
+ for(const src of new Set([...(p.photoUrls||[]),p.videoUrl,...(p.extraVideoUrls||[])])){
+  if(typeof src!=="string"||!src.startsWith("https://ik.imagekit.io/"))continue;
+  const photo=p.photoUrls?.includes(src);
+  const media=photo?new Image():document.createElement("video");
+  if(!photo){media.muted=true;media.playsInline=true;media.preload="metadata"}
+  media.crossOrigin="anonymous";media.src=src;clips.push({media,photo});
+ }
+ let active=null;
+ function stopClip(){if(active){active.pause();active=null}}
+ function brand(t,y){
+  if(!ready){roof(y,.9,ease(t/1.8));text("JameenGhar",y+300,106,gold);return}
+  for(const [top,h,start] of [[0,168,0],[168,128,.8],[296,100,1.6]]){
+   const width=Math.ceil(900*ease((t-start)/1.12));if(!width)continue;
+   g.save();g.shadowBlur=width<900?28:8;g.shadowColor=gold;
+   g.drawImage(mask,0,top,width,h,90,y+top-198,width,h);g.restore();
+  }
+ }
  const price=Number(p.price),amount=price>0?"₹"+(price>=1e7?+(price/1e7).toFixed(3)+" Cr":price>=1e5?+(price/1e5).toFixed(3)+" Lakh":price.toLocaleString("en-IN")):"Price on request";
  const label=[p.propertyType,p.purpose].filter(Boolean).join("  ·  ").toUpperCase();
  const glow=g.createRadialGradient(540,800,0,540,800,1000);glow.addColorStop(0,"#392614");glow.addColorStop(1,"#050505");
@@ -29,9 +58,14 @@ export function reveal(container,p){
   const open=ease((t-3)/1.4),out=ease((t-9)/1.1);
   if(open>0){
    g.save();g.globalAlpha=1-out;
-   if(image.naturalWidth){
-    const k=Math.max(1080/image.width,1150/image.height)*(1+.018*(t-3));
-    g.save();g.beginPath();g.rect(0,0,1080,1150);g.clip();g.drawImage(image,540-image.width*k/2,575-image.height*k/2,image.width*k,image.height*k);g.restore();
+   const available=clips.filter(x=>x.photo?x.media.naturalWidth:x.media.readyState>=1);
+   const current=available[Math.min(available.length-1,Math.floor(Math.max(0,t-4)*available.length/5.4))];
+   if(active!==current?.media)stopClip();
+   if(current&&!current.photo&&!active){active=current.media;active.currentTime=0;active.play().catch(()=>{});}
+   if(current&&(current.photo||current.media.readyState>=2)){
+    const image=current.media,w=image.videoWidth||image.naturalWidth,h=image.videoHeight||image.naturalHeight;
+    const k=Math.min(1080/w,1150/h);
+    g.save();g.beginPath();g.rect(0,0,1080,1150);g.clip();g.drawImage(image,540-w*k/2,575-h*k/2,w*k,h*k);g.restore();
     const fade=g.createLinearGradient(0,630,0,1150);fade.addColorStop(0,"transparent");fade.addColorStop(1,dark);g.fillStyle=fade;g.fillRect(0,630,1080,520);
    }else{roof(630,1.08,1);text("JameenGhar",905,98,gold);}
    text(label,1160,39,gold,6);text(p.locality||p.title,1290,92);text(p.city||"",1374,54,gold,5);
@@ -43,18 +77,18 @@ export function reveal(container,p){
     g.fillStyle=glow;g.fillRect(0,0,1080,1920);
     for(let i=0;i<13;i++)line(540+sign*i*45,0,540+sign*i*45,460-i*i*2,1);
     line(540,460,540+sign*540,135,5);line(540,1480,540+sign*540,1780,5);
-    roof(830,.93,ease(t/1.8));g.globalAlpha=ease((t-.9)/1);
-    text("JameenGhar",1150,134,gold);text("P R E S E N T S",1270,35,white,7);g.restore();
+    brand(t,865);g.globalAlpha=ease((t-1.8)/1);
+    text("P R E S E N T S",1270,35,white,7);g.restore();
    }
   }
-  if(out>0){g.save();g.globalAlpha=out;roof(610,.7,1);text("JameenGhar.com",926,101,gold);line(290,1000,790,1000);text("Arrange a site visit",1170,75);text("MESSAGE US",1310,36,gold,9);g.restore()}
+  if(out>0){g.save();g.globalAlpha=out;brand(3,690);line(290,1000,790,1000);text("Arrange a site visit",1170,75);text("MESSAGE US",1310,36,gold,9);g.restore()}
   for(let i=0;i<115;i++){g.globalAlpha=.36+.3*Math.sin(t*2+i);g.fillStyle=gold;g.fillRect((i*719)%1080,1920-((i*353+t*(12+i%23))%1920),i%4+1,i%4+1)}
   g.globalAlpha=1;g.strokeStyle=gold;g.lineWidth=2;g.strokeRect(32,32,1016,1856);g.strokeRect(43,43,994,1834);
  }
  let raf;
  function play(rec){
-  cancelAnimationFrame(raf);const start=performance.now();
-  function draw(now){const t=(now-start)/1000;frame(t);if(t<13&&c.isConnected)raf=requestAnimationFrame(draw);else if(rec)rec.stop()}
+  stopClip();cancelAnimationFrame(raf);const start=performance.now();
+  function draw(now){const t=(now-start)/1000;frame(t);if(t<13&&c.isConnected)raf=requestAnimationFrame(draw);else{stopClip();if(rec)rec.stop()}}
   draw(start);
  }
  replay.onclick=()=>play();play();
