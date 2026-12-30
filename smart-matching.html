@@ -76,6 +76,7 @@ input,select,textarea{width:100%;padding:12px;border:1px solid #d2d9d1;border-ra
 <form id="sellerForm" class="hidden">
 <div class="field"><label>Listing as *</label><select name="listerType" required><option value="">Select</option><option value="owner">Property owner</option><option value="broker">Authorized broker</option></select></div>
 <div class="field full"><label>Property Title *</label><input name="title" required maxlength="120" placeholder="e.g. JDA North Facing Plot in Vaishali Nagar"></div>
+<div class="field full"><label for="listingHighlights">Description / Property Highlights (optional)</label><textarea id="listingHighlights" name="description" maxlength="1500" rows="5" style="box-sizing:border-box;width:100%;padding:12px;border:1px solid #c6d2cf;border-radius:10px;font:inherit;resize:vertical" placeholder="जैसे कॉर्नर प्लॉट, 120 फीट रोड, दुकान के लिए उपयुक्त, पार्किंग या आसपास की सुविधाएँ"></textarea><small>Up to 1,500 characters. Only include confirmed details. No phone numbers, links, exact address or personal information.</small></div>
 <div class="field"><label>Sale / Rent *</label><select name="transactionType"><option value="sale">For Sale</option><option value="rent">For Rent</option></select></div>
 <div class="field"><label>Property Type *</label><select name="propertyType" required><option value="">Select</option><option>Plot</option><option>Independent House</option><option>Flat / Apartment</option><option>Villa</option><option>Commercial</option><option>Agricultural Land</option><option>Other</option></select></div>
 <div class="field"><label>City *</label><input name="city" required value="Jaipur"></div>
@@ -701,7 +702,9 @@ async function loadOwnerQueue(){
     const img=document.createElement("img");img.src=url;img.alt=label.textContent;img.loading="lazy";img.style.cssText="width:100%;max-height:180px;object-fit:cover;border-radius:8px";
     wrap.append(label,img);publicMedia.append(wrap);
    });
-   card.append(h,detail,publicMedia);for(const src of [p.videoUrl,...(Array.isArray(p.extraVideoUrls)?p.extraVideoUrls:[])]){if(!src||!src.startsWith("https://ik.imagekit.io/"))continue;const video=document.createElement("video");video.src=src;video.controls=true;video.preload="metadata";video.style.cssText="display:block;width:100%;max-width:540px;max-height:300px;margin:10px 0;border-radius:8px";card.append(video);}
+   card.append(h,detail);
+   if(p.description){const info=document.createElement("p");info.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere";info.textContent="Property highlights (public)\n"+p.description;card.append(info);}
+   card.append(publicMedia);for(const src of [p.videoUrl,...(Array.isArray(p.extraVideoUrls)?p.extraVideoUrls:[])]){if(!src||!src.startsWith("https://ik.imagekit.io/"))continue;const video=document.createElement("video");video.src=src;video.controls=true;video.preload="metadata";video.style.cssText="display:block;width:100%;max-width:540px;max-height:300px;margin:10px 0;border-radius:8px";card.append(video);}
    const privateDataSnap=await getDoc(doc(db,"marketplacePrivate",p.proofDocumentId));
    if(privateDataSnap.exists()){const mapLink=document.createElement("a");mapLink.href=privateDataSnap.data().mapPin;mapLink.target="_blank";mapLink.rel="noopener";mapLink.textContent="Open exact property pin (Owner only)";mapLink.style.cssText="display:block;margin:8px 0;color:#064d2b;font-weight:bold";card.append(mapLink);}
    const proof=document.createElement("div");proof.className="notice";proof.textContent="Loading private proof document…";
@@ -1210,6 +1213,7 @@ async function reviewProperty(id,p,nextStatus,proofStatus,approve,reject,autoCon
    const exact=coordinatesFromMapPin(privateData.mapPin);
    const publicArea=publicAreaFromExact(exact);
    const publicListing={
+    description:String(p.description||"").trim(),
     ...publicArea,
     title:p.title||p.propertyType+" in "+(p.locality||p.city||"Jaipur"),
     purpose,transactionType:p.transactionType||"sale",propertyType:p.propertyType||"Other",
@@ -1375,7 +1379,7 @@ $("sellerForm").onsubmit=async e=>{
  e.preventDefault();const button=e.submitter;button.disabled=true;
  try{
  const d=formData(e.currentTarget),frontPhoto=$("propertyFrontPhoto").files[0],interiorPhoto=$("propertyInteriorPhoto").files[0],photos=[frontPhoto,interiorPhoto].filter(Boolean),video=$("propertyVideo").files[0],proof=$("proofDocument").files[0];
- const sellerText=[d.title,d.city,d.locality,d.facing,d.roadWidth,d.additionalRequirements,...photos.map(x=>x.name),video?.name].filter(Boolean).join(" ");
+ const sellerText=[d.title,d.description,d.city,d.locality,d.facing,d.roadWidth,d.additionalRequirements,...photos.map(x=>x.name),video?.name].filter(Boolean).join(" ");
  if(findContactLeak(sellerText))throw new Error("Contact information, phone numbers, links or social IDs are not allowed in property text or file names.");
  if(!frontPhoto||!interiorPhoto||photos.length!==2)throw new Error("Upload exactly 2 property photos: 1 front view and 1 interior photo.");
  if(!video)throw new Error("One property video is required.");
@@ -1393,7 +1397,7 @@ $("sellerForm").onsubmit=async e=>{
  const privateRef=doc(collection(db,"marketplacePrivate"));
  const publicRef=doc(collection(db,"marketplaceProperties"));
  await setDoc(privateRef,{recordType:"seller_property",recordId:publicRef.id,createdBy:currentUser.uid,createdByName:userProfile.name||"",contactEmail:currentUser.email||"",mapPin:d.mapPin.trim(),...(proofResult?{proofFileId:proofResult.fileId,proofFilePath:proofResult.filePath,proofFileSize:proofResult.fileSize,proofMimeType:proofResult.fileType}:{}),proofStatus:"pending",createdAt:serverTimestamp()});
- await setDoc(publicRef,{...readDimensions(d),title:d.title.trim(),transactionType:d.transactionType,propertyType:d.propertyType,city:d.city.trim(),locality:d.locality.trim(),approxArea:d.locality.trim()+", "+d.city.trim(),askingPrice:Number(d.askingPrice),area:Number(d.area),areaUnit:d.areaUnit,facing:d.facing.trim(),roadWidth:d.roadWidth.trim(),photoUrls:photoResults.map(x=>x.url),photoTypes:["front","interior"],videoUrl:videoResult.url,videoDurationSeconds:Math.round(duration*10)/10,videoFileSize:videoResult.fileSize,photoCount:photoResults.length,proofDocumentId:privateRef.id,proofStatus:"pending",status:"pending_verification",createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+ await setDoc(publicRef,{...readDimensions(d),description:(d.description||"").trim(),title:d.title.trim(),transactionType:d.transactionType,propertyType:d.propertyType,city:d.city.trim(),locality:d.locality.trim(),approxArea:d.locality.trim()+", "+d.city.trim(),askingPrice:Number(d.askingPrice),area:Number(d.area),areaUnit:d.areaUnit,facing:d.facing.trim(),roadWidth:d.roadWidth.trim(),photoUrls:photoResults.map(x=>x.url),photoTypes:["front","interior"],videoUrl:videoResult.url,videoDurationSeconds:Math.round(duration*10)/10,videoFileSize:videoResult.fileSize,photoCount:photoResults.length,proofDocumentId:privateRef.id,proofStatus:"pending",status:"pending_verification",createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
 
  e.currentTarget.reset();say("Property submitted for Owner verification. It is not public or match-eligible until Owner reviews the listing.","success");
  }catch(err){say(err.message+" If media was uploaded before this error, please contact Owner so unused uploads can be cleaned up.","error");}finally{button.disabled=false;}

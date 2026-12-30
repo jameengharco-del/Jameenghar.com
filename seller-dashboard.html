@@ -48,6 +48,7 @@
 <label>Mobile for draft follow-up (optional)</label><input name="contactMobile" type="tel" inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10" autocomplete="tel-national">
 <label>Listing as *</label><select name="listerType" required><option value="">Select</option><option value="owner">Property owner</option><option value="broker">Authorized broker</option></select>
 <div class="field full"><label>Property Title *</label><input name="title" required maxlength="120" placeholder="e.g. JDA North Facing Plot in Vaishali Nagar"></div>
+<div class="field full"><label for="listingHighlights">Description / Property Highlights (optional)</label><textarea id="listingHighlights" name="description" maxlength="1500" rows="5" style="box-sizing:border-box;width:100%;padding:12px;border:1px solid #c6d2cf;border-radius:10px;font:inherit;resize:vertical" placeholder="जैसे कॉर्नर प्लॉट, 120 फीट रोड, दुकान के लिए उपयुक्त, पार्किंग या आसपास की सुविधाएँ"></textarea><small>Up to 1,500 characters. Only include confirmed details. No phone numbers, links, exact address or personal information.</small></div>
 <div class="field"><label>Sale / Rent *</label><select name="transactionType"><option value="sale">For Sale</option><option value="rent">For Rent</option></select></div>
 <div class="field"><label>Property Type *</label><select name="propertyType" required><option value="">Select</option><option>Plot</option><option>Independent House</option><option>Flat / Apartment</option><option>Villa</option><option>Commercial</option><option>Agricultural Land</option><option>Other</option></select></div>
 <div class="field"><label>City *</label><input name="city" required value="Jaipur"></div>
@@ -76,7 +77,7 @@
 </form>
 <p id="sellerInboxNotice" class="privacy-highlight" hidden role="status"></p>
 <p id="status" role="status" aria-live="polite"></p></main>
-<link rel="stylesheet" href="./report-drilldown.css?v=1"><script type="module" src="./seller-onboarding.js?v=media2"></script><link rel="stylesheet" href="./whatsapp-assistant/widget.css?v=1">
+<link rel="stylesheet" href="./report-drilldown.css?v=1"><script type="module" src="./seller-onboarding.js?v=highlights1"></script><link rel="stylesheet" href="./whatsapp-assistant/widget.css?v=1">
 <script type="module" src="./whatsapp-assistant/widget.js?v=1"></script>
 </body></html>
 

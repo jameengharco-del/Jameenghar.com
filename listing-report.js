@@ -33,6 +33,10 @@ export function mountListingDetails(container,getListings){
   const b=e.target.closest("[data-listing-detail]");if(!b)return;
   const p=getListings().find(x=>x.id===b.dataset.listingDetail);if(!p)return;
   dialog.replaceChildren(el("h2",p.title),el("p",p.location),el("p",p.purpose+" · "+p.kind+" · ₹"+Number(p.price).toLocaleString("en-IN")),el("p",p.area));
+  if(p.description){
+   const text=el("p",p.description);text.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere";
+   dialog.append(el("h3","Property highlights"),text);
+  }
   if(p.dimensions)dialog.append(el("p","Dimensions · "+p.dimensions));
   const front=publicMediaUrl(p.photoUrls?.[p.photoTypes?.length?p.photoTypes.indexOf("front"):0])
   const aura=String(p.title).startsWith("The Aura | 1, 2 & 3 BHK | 550–1698 sq ft | From ₹30.23 lakh + charges") && /Jagatpura Extension, Bilwa Kallan/i.test(p.location) && /Jaipur/i.test(p.location)

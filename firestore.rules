@@ -1038,7 +1038,10 @@ service cloud.firestore {
         ((isApprovedCRM() || isApprovedPropertyUploader() || (hasSellerUploadPermit() && validSelfSellerProperty())) && !request.resource.data.keys().hasAny(["demoTestOnly"]))
         || (isAdmin()
           && request.resource.data.demoTestOnly == true
-          && request.resource.data.title is string
+          && (!("description" in request.resource.data) || (request.resource.data.description is string
+          && request.resource.data.description.size() <= 1500
+          && !request.resource.data.description.matches("(?is).*(@|https?://|www[.]|[0-9]{10}).*")))
+        && request.resource.data.title is string
           && request.resource.data.title.matches("^DEMO ONLY.*"))
       )
         && request.resource.data.status == "pending_verification"
@@ -1048,7 +1051,7 @@ service cloud.firestore {
             && request.resource.data.plotWidth is number && request.resource.data.plotWidth > 0 && request.resource.data.plotWidth <= 100000
             && request.resource.data.dimensionUnit in ["ft","m"]))
         && request.resource.data.keys().hasOnly([
-          "title", "transactionType", "propertyType", "city", "locality",
+          "title", "description", "transactionType", "propertyType", "city", "locality",
           "approxArea", "askingPrice", "area", "areaUnit", "plotLength", "plotWidth", "dimensionUnit", "facing",
           "roadWidth", "photoUrls", "photoTypes", "extraVideoUrls", "videoUrl", "videoDurationSeconds",
           "photoCount", "videoFileSize", "proofStatus", "proofDocumentId", "status", "createdAt",

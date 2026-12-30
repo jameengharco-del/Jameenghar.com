@@ -8,7 +8,7 @@ import {createDemandMap} from "./demand-map.js?v=location-2";
 import {attachLocalitySearch} from "./locality-search.js?v=seller-1";
 import {readDimensions,mountDimensionHelp} from "./property-dimensions.js?v=1";
 import {startSellerListingDraft} from "./seller-listing-draft.js?v=keep-draft-2";
-import {initSellerDashboard} from "./seller-dashboard.js?v=media2";
+import {initSellerDashboard} from "./seller-dashboard.js?v=highlights1";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendEmailVerification,reload,signOut,sendPasswordResetEmail} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
 import {getFirestore,doc,collection,getDoc,getDocs,query,where,setDoc,writeBatch,serverTimestamp} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
@@ -271,7 +271,7 @@ $("sellerForm").onsubmit=async e=>{
   if(images.some(f=>f.size>5*1024*1024)||videos.some(f=>f.size>10*1024*1024)||proof&&proof.size>8*1024*1024)throw new Error("One of the files exceeds the size limit.");
   if(!d.title?.trim()||!d.city?.trim()||!d.locality?.trim()||![d.askingPrice,d.area].every(v=>Number.isFinite(Number(v))&&Number(v)>0))throw Error("Enter a title, city, locality, positive price and area.");
   await Promise.all([...images.map(file=>verifyMedia(file)),...videos.map(file=>verifyMedia(file,true)),...(proof?[verifyMedia(proof)]:[])]);
-  if(findContactLeak([d.title,d.city,d.locality,d.facing,d.roadWidth,...[...images,...videos].map(f=>f.name)].join(" ")))throw new Error("Remove contact details from public text and filenames.");
+  if(findContactLeak([d.title,d.description,d.city,d.locality,d.facing,d.roadWidth,...[...images,...videos].map(f=>f.name)].join(" ")))throw new Error("Remove contact details from public text and filenames.");
   const durations=[];
   for(const video of videos){const duration=await new Promise((resolve,reject)=>{
    const el=document.createElement("video"),url=URL.createObjectURL(video);el.preload="metadata";
@@ -305,7 +305,7 @@ $("sellerForm").onsubmit=async e=>{
   await getPermit(owner,"listing");
   const propertyRef=doc(collection(db,"marketplaceProperties")),proofRef=doc(collection(db,"marketplacePrivate")),batch=writeBatch(db);
   batch.set(proofRef,{recordType:"seller_property",recordId:propertyRef.id,declaredListerType:d.listerType,createdBy:currentUser.uid,createdByName:d.sellerName.trim(),contactEmail:currentUser.email,mapPin:d.mapPin.trim(),...(uploadedProof?{proofFileId:uploadedProof.fileId,proofFilePath:uploadedProof.filePath,proofFileSize:uploadedProof.fileSize,proofMimeType:uploadedProof.fileType}:{}),proofStatus:"pending",createdAt:serverTimestamp()});
-  batch.set(propertyRef,{...dimensions,title:d.title.trim(),transactionType:d.transactionType,propertyType:d.propertyType,city:d.city.trim(),locality:d.locality.trim(),approxArea:d.locality.trim()+", "+d.city.trim(),askingPrice:Number(d.askingPrice),area:Number(d.area),areaUnit:d.areaUnit,facing:d.facing.trim(),roadWidth:d.roadWidth.trim(),photoUrls:photos,photoTypes:[...front.map(()=>"front"),...interior.map(()=>"interior")],extraVideoUrls:clips.slice(1).map(c=>c.url),videoUrl:uploadedVideo.url,videoDurationSeconds:Math.ceil((durations[0]||0)*10)/10,videoFileSize:uploadedVideo.fileSize,photoCount:photos.length,proofStatus:"pending",proofDocumentId:proofRef.id,status:"pending_verification",createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+  batch.set(propertyRef,{...dimensions,description:(d.description||"").trim(),title:d.title.trim(),transactionType:d.transactionType,propertyType:d.propertyType,city:d.city.trim(),locality:d.locality.trim(),approxArea:d.locality.trim()+", "+d.city.trim(),askingPrice:Number(d.askingPrice),area:Number(d.area),areaUnit:d.areaUnit,facing:d.facing.trim(),roadWidth:d.roadWidth.trim(),photoUrls:photos,photoTypes:[...front.map(()=>"front"),...interior.map(()=>"interior")],extraVideoUrls:clips.slice(1).map(c=>c.url),videoUrl:uploadedVideo.url,videoDurationSeconds:Math.ceil((durations[0]||0)*10)/10,videoFileSize:uploadedVideo.fileSize,photoCount:photos.length,proofStatus:"pending",proofDocumentId:proofRef.id,status:"pending_verification",createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
   batch.set(doc(db,"sellerApplications",propertyRef.id),{sellerUid:currentUser.uid,propertyId:propertyRef.id,createdAt:serverTimestamp()});
   batch.set(doc(db,"sellerIdentity",currentUser.uid),{role:d.listerType,displayName:d.sellerName.trim(),email:currentUser.email,updatedAt:serverTimestamp()},{merge:true});
   if(!profileExists)batch.set(doc(db,"sellerProfiles",currentUser.uid),{firstPropertyId:propertyRef.id,createdAt:serverTimestamp()});

@@ -214,6 +214,7 @@ export function initSellerDashboard(db,user,{mediaApi,signOut,resetPassword,hasS
    const card=node("article","property-card");card.dataset.propertyId=p.id;const cover=node("div","cover"),url=safeImage(p.photoUrls?.[0]);
    if(url){const img=node("img");img.src=url;img.alt="Property front view";img.loading="lazy";cover.append(img);}else cover.innerHTML=icon("home");
    const body=node("div","card-body");body.append(badge(p.status==="active"?"Published":p.status==="rejected"?"Rejected":"Pending review"),node("h3","",p.title||"Property"),node("p","",p.propertyType+" · "+p.locality+", "+p.city),node("p","",money(p.askingPrice)+" · "+p.area+" "+p.areaUnit));
+   if(p.description){const info=node("p","",p.description);info.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere";body.append(info);}
    if(dimensionText(p))body.append(node("p","",dimensionText(p)));
    const actions=node("div","card-actions");
    const privatePin=button("Open my private pin",async()=>{

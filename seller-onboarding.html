@@ -35,6 +35,7 @@
 <label>Your full name *</label><input name="sellerName" required minlength="2" maxlength="100" autocomplete="name">
 <label>Listing as *</label><select name="listerType" required><option value="">Select</option><option value="owner">Property owner</option><option value="broker">Authorized broker</option></select>
 <div class="field full"><label>Property Title *</label><input name="title" required maxlength="120" placeholder="e.g. JDA North Facing Plot in Vaishali Nagar"></div>
+<div class="field full"><label for="listingHighlights">Description / Property Highlights (optional)</label><textarea id="listingHighlights" name="description" maxlength="1500" rows="5" style="box-sizing:border-box;width:100%;padding:12px;border:1px solid #c6d2cf;border-radius:10px;font:inherit;resize:vertical" placeholder="जैसे कॉर्नर प्लॉट, 120 फीट रोड, दुकान के लिए उपयुक्त, पार्किंग या आसपास की सुविधाएँ"></textarea><small>Up to 1,500 characters. Only include confirmed details. No phone numbers, links, exact address or personal information.</small></div>
 <div class="field"><label>Sale / Rent *</label><select name="transactionType"><option value="sale">For Sale</option><option value="rent">For Rent</option></select></div>
 <div class="field"><label>Property Type *</label><select name="propertyType" required><option value="">Select</option><option>Plot</option><option>Independent House</option><option>Flat / Apartment</option><option>Villa</option><option>Commercial</option><option>Agricultural Land</option><option>Other</option></select></div>
 <div class="field"><label>City *</label><input name="city" required value="Jaipur"></div>
@@ -61,5 +62,5 @@
 <div class="full"><button type="submit">Submit Property for Owner Verification</button></div>
 </form>
 <p id="status" role="status" aria-live="polite"></p></main>
-<script type="module" src="./seller-onboarding.js?v=media2"></script></body></html>
+<script type="module" src="./seller-onboarding.js?v=highlights1"></script></body></html>
 
