@@ -267,13 +267,13 @@ async function verifyYouTubeReadiness(env) {
       })
     });
     const tokenData = await tokenResponse.json().catch(() => ({}));
-    if (!tokenResponse.ok || !tokenData.access_token) throw new Error("OAuth refresh failed.");
+    if (!tokenResponse.ok || !tokenData.access_token) return {ok:false,status:"verification_failed",publishingEnabled:false,reason:tokenData.error==="invalid_grant"?"Reconnect Google and renew the YouTube refresh token.":tokenData.error==="invalid_client"?"Check the Google app client ID and secret.":"YouTube token refresh failed."};
     const response = await fetch("https://youtube.googleapis.com/youtube/v3/channels?part=id,snippet&mine=true", {
       headers: { authorization: "Bearer " + tokenData.access_token }
     });
     const data = await response.json().catch(() => ({}));
     const channel = (data.items || []).find(item => String(item.id) === String(env.YOUTUBE_CHANNEL_ID));
-    if (!response.ok || !channel) return { ok: false, status: "account_mismatch", publishingEnabled: false };
+    if (!response.ok || !channel) return { ok: false, status: "account_mismatch", reason:response.ok?"Choose the configured YouTube channel.":"Check YouTube Data API access and channel permissions.", publishingEnabled: false };
     return {
       ok: true,
       status: "youtube_channel_verified",
@@ -506,7 +506,69 @@ export function autoConsentMatches(job, approved) {
   });
 }
 
-async function publishApproved(request, env) {
+
+// Only use the delivery receipt stored in the owner-only queue for mutations.
+export async function prepareRemoval(env,platform,id,send=fetch){
+  if(!AUTO_CHANNELS.includes(platform)||typeof id!=="string")throw Error("Invalid receipt");
+  let url,token,account,field;
+  if(platform==="youtube"){
+    if(!/^[\w-]{11}$/.test(id))throw Error("Invalid video ID");
+    const auth=await send("https://oauth2.googleapis.com/token",{method:"POST",body:new URLSearchParams({
+      client_id:env.YOUTUBE_CLIENT_ID,client_secret:env.YOUTUBE_CLIENT_SECRET,
+      refresh_token:env.YOUTUBE_REFRESH_TOKEN,grant_type:"refresh_token"})});
+    token=(await auth.json()).access_token;
+    if(!auth.ok||!token)throw Error("Reconnect YouTube");
+    url="https://www.googleapis.com/youtube/v3/videos?id="+id;
+    account=env.YOUTUBE_CHANNEL_ID;
+  }else{
+    if(!/^\d{5,30}$/.test(id))throw Error("Invalid media ID");
+    url="https://graph.facebook.com/"+(env.META_GRAPH_API_VERSION||"v27.0")+"/"+id;
+    const ig=platform==="instagram";
+    token=ig?env.META_ACCESS_TOKEN:env.META_PAGE_ACCESS_TOKEN;
+    account=ig?env.META_INSTAGRAM_USER_ID:env.META_PAGE_ID;
+    field=ig?"owner":"from";
+  }
+  if(!account||!token)throw Error("Missing account");
+  const headers={authorization:"Bearer "+token};
+  const check=await send(url+(field?"?fields=id,"+field:"&part=snippet"),{headers});
+  const data=await check.json();
+  const media=field?data:data.items?.[0];
+  if(!check.ok||media?.id!==id||(field?media[field]?.id:media.snippet?.channelId)!==account)throw Error("Account mismatch");
+  return async()=>{
+    const response=await send(url,{method:"DELETE",headers});
+    if(!response.ok)throw Error("Deletion not confirmed");
+    if(!field&&response.status===204)return;
+    const answer=await response.json();
+    if(answer!==true&&answer?.success!==true&&answer?.deleted_id!==id)throw Error("No confirmation");
+  };
+}
+async function managePost(request,env){
+  let body;
+  try{body=await request.clone().json()}catch{return json({error:"Invalid request"},400)}
+  const {platform,marketplacePropertyId:id,postId,action}=body||{};
+  if(!AUTO_CHANNELS.includes(platform)||!["delete","repost"].includes(action)||!postId||!/^[\w-]{1,140}$/.test(id||""))return json({error:"Invalid receipt"},400);
+  if(action==="repost")return publishApproved(request,env,true);
+  const token=(request.headers.get("authorization")||"").slice(7);
+  if(!token)return json({error:"Sign in"},401);
+  let claim;
+  try{
+    await verifyFirebaseOwnerToken(token,env);
+    const doc=await readFirestoreDocument(env.FIREBASE_PROJECT_ID,"socialPublishing/"+id,token,"receipt");
+    const receipt=decodeFirestoreMap(doc.fields).channels?.[platform];
+    if(!doc.updateTime||receipt?.status!=="published"||receipt.postId!==postId)return json({status:"receipt_changed"},409);
+    const remove=await prepareRemoval(env,platform,receipt.postId);
+    if(body.dryRun===true)return json({ok:true,status:"verified"});
+    claim=await updateChannel(env,id,token,doc.updateTime,platform,{postId,status:"deleting"});
+    await remove();
+    await updateChannel(env,id,token,claim.updateTime,platform,{postId,status:"deleted",deletedAt:new Date().toISOString()});
+    return json({ok:true,status:"deleted"});
+  }catch{
+    if(claim)try{await updateChannel(env,id,token,claim.updateTime,platform,{postId,status:"deletion_unknown"})}catch{}
+    return json({status:claim?"deletion_unknown":"check_account_or_receipt"},409);
+  }
+}
+
+async function publishApproved(request, env, repost=false) {
   if (String(env.PUBLISHING_ENABLED).toLowerCase() !== "true") {
     return json({ ok: false, status: "publishing_disabled" }, 423);
   }
@@ -538,7 +600,7 @@ async function publishApproved(request, env) {
     if (!social?.updateTime || !j.selectedChannels?.includes(platform) ||
         j.productionStatus !== "rendered" || j.audioStatus !== "ai_voiceover_generated" ||
         !privacyReady || j.renderedFromSourceVideoUrl !== approved.sourceVideoUrl ||
-        !isImageKitUrl(j.renderedVideoUrl) || !["awaiting_render", "ready"].includes(channel?.status)) {
+        !isImageKitUrl(j.renderedVideoUrl) || (repost ? channel?.status!=="deleted" || channel.postId!==body.postId : !["awaiting_render", "ready"].includes(channel?.status))) {
       return json({ ok: false, status: "blocked", reason: "Reviewed media and an available selected channel are required." }, 409);
     }
     let ready;
@@ -547,7 +609,7 @@ async function publishApproved(request, env) {
     else ready = await (await verifyMetaInstagramReadiness(request.clone(), env)).json();
     if (!ready.ok) return json({ ok: false, status: "connector_not_ready", connector: ready }, 409);
     if (body.dryRun === true) return json({ ok: true, status: "ready_to_publish" });
-    const attempt = { status: "publishing", attemptId: crypto.randomUUID(), attemptCount: Number(channel.attemptCount || 0) + 1 };
+    const attempt = { ...(repost?{previousPostId:body.postId}:{}), status: "publishing", attemptId: crypto.randomUUID(), attemptCount: Number(channel.attemptCount || 0) + 1 };
     claim = await updateChannel(env, id, token, social.updateTime, platform, attempt);
     const facts = approved.publicData || {};
     const title = [facts.propertyType || "Property", facts.city].filter(Boolean).join(" in ").slice(0, 100);
@@ -575,7 +637,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    if (url.pathname === "/publish-approved") {
+    if (url.pathname === "/publish-approved" || url.pathname === "/manage-post") {
       const origin = request.headers.get("origin") || "";
       if (request.method === "OPTIONS") {
         if (origin !== OWNER_APP_ORIGIN) return json({ error: "Origin not allowed." }, 403);
@@ -585,14 +647,14 @@ export default {
           "access-control-allow-headers": "authorization, content-type", "vary": "Origin"
         } });
       }
-      if (request.method === "POST") return ownerVerificationCors(await publishApproved(request, env), origin);
+      if (request.method === "POST") return ownerVerificationCors(url.pathname === "/manage-post" ? await managePost(request,env) : await publishApproved(request, env), origin);
     }
 
     if (request.method === "GET" && url.pathname === "/health") {
       return ownerVerificationCors(json({
         ok: true,
         service: "jameenghar-social-publisher",
-        mode: String(env.PUBLISHING_ENABLED).toLowerCase() === "true" ? "publishing-enabled" : "preflight-only",
+        postManagement: 1, mode: String(env.PUBLISHING_ENABLED).toLowerCase() === "true" ? "publishing-enabled" : "preflight-only",
         publishingEnabled: String(env.PUBLISHING_ENABLED).toLowerCase() === "true",
         automaticPublishingEnabled: String(env.AUTO_PUBLISH_ENABLED).toLowerCase() === "true"
       }), request.headers.get("origin") || "");

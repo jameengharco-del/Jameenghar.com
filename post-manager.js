@@ -1,3 +1,44 @@
+import {getAuth} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
+const service="https://jameenghar-social-publisher-preview.jameenghar-co.workers.dev";
+function bulk(card,id,d,output){
+ const keys=["facebook","instagram","youtube"].filter(k=>d.channels?.[k]?.postId);
+ card.append(node("p",keys.map(k=>k+" · "+d.channels[k].status).join(" / ")));
+ for(const action of ["delete","repost"]){
+  const targets=keys.filter(k=>d.channels[k].status===(action==="delete"?"published":"deleted"));
+  if(!targets.length)continue;
+  const label=action==="delete"?"Delete":"Repost";
+  const btn=node("button",label+" on "+targets.join(", "),"oc-action");
+  btn.type="button";card.append(btn);
+  btn.onclick=async()=>{
+   if(output.dataset.busy)return;
+   output.dataset.busy="true";btn.disabled=true;
+   output.textContent="Checking all selected channels…";
+   try{
+    const health=await (await fetch(service+"/health",{cache:"no-store"})).json();
+    if(health.postManagement!==1)throw Error("Cloudflare update required. No posts changed.");
+    const user=getAuth().currentUser;
+    if(!user)throw Error("Sign in as Owner.");
+    async function run(platform,dryRun){
+     const res=await fetch(service+"/manage-post",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+await user.getIdToken()},
+      body:JSON.stringify({marketplacePropertyId:id,platform,action,dryRun,automatic:!!d.autoPublishConsent,postId:d.channels[platform].postId})});
+     const data=await res.json();
+     if(!res.ok||!data.ok)throw Error(platform+" · "+(data.reason||data.status||"check access"));
+     return data.status;
+    }
+    for(const k of targets)await run(k,true);
+    if(!confirm(label+" "+(d.propertyTitle||id)+" on "+targets.join(", ")+"? "+(action==="delete"?"Views and comments may be permanently lost.":"This creates new public posts."))){
+     output.textContent="Cancelled. No changes.";return;
+    }
+    output.textContent="Keep this page open.";
+    for(const k of targets){
+     try{output.append(node("p",k+" · "+await run(k,false)))}
+     catch(e){output.append(node("p",k+" · Check the account before retrying. "+e.message))}
+    }
+   }catch(e){output.textContent="Preflight stopped. "+e.message}
+   finally{delete output.dataset.busy;btn.disabled=false}
+  };
+ }
+}
 import {collection,onSnapshot} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
 const meta="https://business.facebook.com/latest/posts?business_id=1467080753159566&asset_id=1467068986494076";
 const studio="https://studio.youtube.com/channel/UCImzmjXbk7Rs961VD1aTGqA/videos/short";
@@ -40,10 +81,10 @@ function actions(box,entry,job,task){
  box.append(list);
 }
 export function mountPostManager(root,db){
- const section=node("section");root.append(section);
+ const section=node("section"),output=node("div");output.setAttribute("role","status");root.append(output,section);
  return onSnapshot(collection(db,"socialPublishing"),snap=>{
-  section.replaceChildren(node("h3","Manage social posts"),node("p","Recorded posts · automatic deletion and reposting unavailable. Use the platform steps below."));
-  let count=0;
+  section.replaceChildren(node("h3","Manage social posts"),node("p","Channel delivery uses verified post IDs. Repost is available after confirmed deletion. Older manual posts use platform steps."));
+  section.append(link("Check connections & automatic posting","/smart-matching.html#owner-publishing"));let count=0;
   for(const s of snap.docs){
    const d=s.data();
    for(const item of records(s.id,d)){
@@ -53,6 +94,7 @@ export function mountPostManager(root,db){
     if(item.cross)card.append(node("p","Facebook + Instagram · "+item.cross));
     if(item.youtube)card.append(link("Watch on YouTube ↗","https://youtube.com/shorts/"+encodeURIComponent(item.youtube)));
     if(item.file)card.append(link("Watch on website ↗","/vatika/video/"));
+    if(item.label==="Channel delivery")bulk(card,s.id,d,output);
     for(const task of ["Delete","Repost"]){
      const btn=node("button",task+" · platform steps","oc-action");btn.type="button";btn.onclick=()=>actions(box,item,d,task);card.append(btn);
     }

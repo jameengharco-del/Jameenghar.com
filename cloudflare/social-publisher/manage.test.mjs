@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import worker,{prepareRemoval} from './worker.js';
+const env={META_ACCESS_TOKEN:'test',META_PAGE_ACCESS_TOKEN:'test',META_PAGE_ID:'123',META_INSTAGRAM_USER_ID:'123',YOUTUBE_CHANNEL_ID:'123'};
+for(const platform of ['youtube','instagram','facebook']){
+ test(platform+' verifies ownership before deletion',async()=>{
+  let count=0;
+  const id='12345678901';
+  const send=async(url,opts)=>{
+   if(opts.method==='POST')return Response.json({access_token:'test'});
+   if(opts.method==='DELETE'){count++;return platform==='youtube'?new Response(null,{status:204}):Response.json({success:true})}
+   return Response.json({id,owner:{id:'123'},from:{id:'123'},items:[{id,snippet:{channelId:'123'}}]});
+  };
+  await assert.rejects(prepareRemoval({...env,META_PAGE_ID:'x',META_INSTAGRAM_USER_ID:'x',YOUTUBE_CHANNEL_ID:'x'},platform,id,send));
+  const remove=await prepareRemoval(env,platform,id,send);
+  assert.equal(count,0);
+  await remove();assert.equal(count,1);
+ });
+}
+for(const action of ['delete','repost'])test(action+' fails closed without owner credentials',async()=>{
+ const req=new Request('https://example.org/manage-post',{method:'POST',headers:{origin:'https://jameenghar.com'},body:JSON.stringify({action,platform:'facebook',marketplacePropertyId:'test',postId:'12345'})});
+ assert.equal((await worker.fetch(req,{PUBLISHING_ENABLED:'true'})).status,401);
+});
