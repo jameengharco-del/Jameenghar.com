@@ -122,6 +122,8 @@ def main():
     parser.add_argument("--logo", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--voice", default="af_sarah")
+    parser.add_argument("--legacy", action="store_true", help="Use original length instead of the buyer walkthrough")
+    parser.add_argument("--photo", action="append", type=Path, default=[])
     parser.add_argument("--max-size-mb", type=float, help="Target size for upload, in MiB")
     args = parser.parse_args()
     url = urlparse(args.property_url)
@@ -134,6 +136,11 @@ def main():
     duration, info = media_info(ffmpeg, args.source)
     if "Video:" not in info or not 3 <= duration <= 60.5:
         raise ValueError("Source must be an approved video of 3 to 60 seconds.")
+    if not args.legacy:
+        from story45 import render
+        args.output.parent.mkdir(parents=True,exist_ok=True)
+        print(json.dumps(render(facts,args.property_url,args.output,args.logo,source=args.source,photos=args.photo,mb=args.max_size_mb or 9)))
+        return
     duration = min(duration, 60)
     model = BASE / "models/kokoro-v1.0.int8.onnx"
     voices = BASE / "models/voices-v1.0.bin"

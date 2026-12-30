@@ -34,7 +34,7 @@ export function mountListingDetails(container,getListings){
   const p=getListings().find(x=>x.id===b.dataset.listingDetail);if(!p)return;
   dialog.replaceChildren(el("h2",p.title),el("p",p.location),el("p",p.purpose+" · "+p.kind+" · ₹"+Number(p.price).toLocaleString("en-IN")),el("p",p.area));
   if(p.id==="smart_vJZ3zmYeZTU1uXV3kufY" && Number(p.price)===3500000 && p.dimensions==="25 × 10 ft"){
-   const film=el("video");film.src="/vatika/listing.mp4";film.controls=true;film.playsInline=true;film.preload="metadata";film.className="listing-detail-media";film.style.maxHeight="65vh";dialog.append(film);
+   const film=el("video");film.src="/vatika/buyer45.mp4";film.controls=true;film.playsInline=true;film.preload="metadata";film.className="listing-detail-media";film.style.maxHeight="65vh";dialog.append(film);
   }
   if(p.description){
    const text=el("p",p.description);text.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere";

@@ -59,9 +59,31 @@ def render_approved(verified):
             temp = Path(directory)
             (temp / "source").write_bytes(video)
             (temp / "facts.json").write_text(json.dumps(facts))
+            photo_args = []
+            seen = set()
+            for link in (public.get("photoUrls") or [])[:5]:
+                parsed = urlparse(link)
+                if parsed.scheme != "https" or parsed.netloc != "ik.imagekit.io":
+                    raise ValueError("Invalid approved photo URL.")
+                with urllib.request.build_opener(NoRedirect).open(link,timeout=25) as response:
+                    data = response.read(5242881)
+                if not data or len(data)>5242880:
+                    raise ValueError("Invalid photo size.")
+                digest = hashlib.sha256(data).digest()
+                if digest in seen:
+                    continue
+                seen.add(digest)
+                from PIL import Image
+                file = temp / ("photo-" + str(len(seen)))
+                file.write_bytes(data)
+                with Image.open(file) as im:
+                    if im.format not in ("JPEG","PNG","WEBP") or im.width*im.height>25000000 or getattr(im,"is_animated",False):
+                        raise ValueError("Invalid photo.")
+                    im.verify()
+                photo_args.extend(["--photo", str(file)])
             result = subprocess.run([sys.executable, str(BASE / "render.py"), "--source", str(temp / "source"),
                 "--facts", str(temp / "facts.json"), "--property-url", property_url, "--logo", str(BASE / "logo.png"),
-                "--output", str(output), "--max-size-mb", "9"], capture_output=True, text=True, timeout=900)
+                "--output", str(output), "--max-size-mb", "9", *photo_args], capture_output=True, text=True, timeout=900)
             if result.returncode:
                 raise ValueError("Rendering failed. Check the approved video and public facts.")
             media = json.loads(result.stdout)

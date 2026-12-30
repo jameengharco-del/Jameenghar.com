@@ -26,7 +26,7 @@ if [ ! -x "$base/venv/bin/python" ]; then
   "$base/bin/uv" venv --python "$python" "$base/venv"
 fi
 "$base/bin/uv" pip install --python "$base/venv/bin/python" \
-  kokoro-onnx==0.6.1 onnxruntime==1.32.0 imageio-ffmpeg==0.8.2 soundfile==0.14.0 pillow==13.0.0
+  kokoro-onnx==0.6.1 onnxruntime==1.32.0 imageio-ffmpeg==0.8.2 soundfile==0.14.0 pillow==13.0.0 qrcode==8.2
 fetch_verified "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/kokoro-v1.0.int8.onnx" \
   "$base/models/kokoro-v1.0.int8.onnx" "ae315a79b623f244700e4afb9246c46a26066782e049ba174bf3ba433970ee9c"
 fetch_verified "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/voices-v1.0.bin" \
