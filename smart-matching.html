@@ -1141,6 +1141,20 @@ async function loadSocialDeliveryQueue(){
    const channels=d.channels||{};
    detail.textContent="Video production: "+(d.productionStatus||"not started")+" · AI voice-over: "+(d.audioStatus||"pending")+" · "+Object.keys(labels).map(k=>labels[k]+": "+(channels[k]?.status||"not selected")).join(" · ");
    card.append(detail);
+   if(d.websiteStatus==="published"&&d.propertyId==="smart_"+item.id){
+    const preview=document.createElement("button");preview.textContent="Preview gold video";preview.type="button";
+    preview.onclick=async()=>{
+     try{
+      const p=(await getDoc(doc(db,"properties",d.propertyId))).data();
+      if(!p?.isPublished)throw Error("Listing is unavailable.");
+      const {reveal}=await import("./gold-reveal.js");
+      const box=document.createElement("dialog"),close=document.createElement("button");
+      close.textContent="Close";box.append(close);box.style.cssText="background:#080706;color:#edc484;border:1px solid #806333;padding:10px";
+      box.onclose=()=>box.remove();close.onclick=()=>box.close();document.body.append(box);box.showModal();
+      reveal(box,{...p,purpose:p.purpose==="Rent"?"For rent":"For sale"});
+     }catch(e){say(e.message,"error")}
+    };card.append(preview);
+   }
    if(d.status==="not_selected"&&!d.autoPublishConsent&&!d.selectedChannels?.length){
     detail.textContent=(d.deliveryReason||(!d.sourceVideoUrl?"No video for Reels or Shorts":"No automatic channels selected"))+". YouTube and LinkedIn were not queued.";
     if(d.metaCrosspostId){

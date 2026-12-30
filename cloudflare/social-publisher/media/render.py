@@ -54,6 +54,38 @@ def media_info(ffmpeg, path):
     return hours * 3600 + minutes * 60 + seconds, info
 
 
+def gold_cards(temp, facts):
+    gold = "#edc77e"
+    for ending in (False, True):
+        card = Image.new("RGB", (1080, 1920), "#090807")
+        pen = ImageDraw.Draw(card)
+        for inset in (34, 45):
+            pen.rectangle((inset, inset, 1080-inset, 1920-inset), outline=gold, width=2)
+        for sign in (-1, 1):
+            for i in range(13):
+                x = 540 + sign*i*44
+                pen.line((x, 45, x, 465-26*i), fill="#72542c", width=2)
+            pen.line((540,465,540+sign*495,165),fill=gold,width=6)
+            pen.line((540,1480,540+sign*495,1780),fill=gold,width=6)
+        def label(value, y, size, color=gold):
+            while size > 10:
+                try:
+                    font = ImageFont.truetype("/System/Library/Fonts/Supplemental/Georgia.ttf",size)
+                except OSError:
+                    font = ImageFont.load_default(size=size)
+                if pen.textlength(value, font=font) < 938:
+                    break
+                size -= 2
+            pen.text((540,y),value,fill=color,font=font,anchor="mm")
+        pen.line([(345,740),(540,610),(735,740)],fill=gold,width=9)
+        pen.line([(411,704),(411,834),(669,834),(669,704)],fill=gold,width=7)
+        label("JameenGhar.com" if ending else "JameenGhar",975,110)
+        pen.line((340,1080,740,1080),fill=gold,width=2)
+        label("Arrange a site visit" if ending else facts.get("propertyType","Property"),1180,66,"#fff1db")
+        label("MESSAGE US" if ending else "  ·  ".join(filter(None,[facts.get("locality"),facts.get("city")])),1310,48)
+        card.save(temp / ("end.png" if ending else "cover.png"))
+
+
 def make_overlay(logo_path, url, output):
     canvas = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
     draw = ImageDraw.Draw(canvas)
@@ -117,10 +149,16 @@ def main():
             speech_seconds = audio.getnframes() / audio.getframerate()
         if speech_seconds + 0.5 > duration:
             raise ValueError("Narration is longer than the source clip. Reduce the public facts.")
+        gold_cards(temp, facts)
         make_overlay(args.logo, args.property_url, overlay)
         filters = ("[0:v]scale=1080:1920:force_original_aspect_ratio=decrease,"
-                   "pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=0x101820,setsar=1[base];"
-                   "[base][2:v]overlay=0:0,format=yuv420p[out]")
+                   "pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=0x0b0907,setsar=1[base];"
+                   "[base][2:v]overlay=0:0[branded];"
+                   "[3:v]split[left][right];[left]crop=540:1920:0:0[l];[right]crop=540:1920:540:0[r];"
+                   "[branded][l]overlay=x='-540*clip((t-1.6)/1.1,0,1)'[a];"
+                   "[a][r]overlay=x='540+540*clip((t-1.6)/1.1,0,1)'[b];"
+                   f"[4:v]format=rgba,fade=in:st={duration-2.4}:d=0.6:alpha=1[end];"
+                   "[b][end]overlay=0:0,format=yuv420p[out]")
         args.output.parent.mkdir(parents=True, exist_ok=True)
         video_options = ["-crf", "23"]
         if args.max_size_mb is not None:
@@ -130,6 +168,7 @@ def main():
             video_options = ["-b:v", str(bitrate), "-maxrate", str(int(bitrate * 1.1)), "-bufsize", str(bitrate * 2)]
         subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin", "-n",
                         "-i", str(args.source), "-i", str(speech), "-loop", "1", "-i", str(overlay),
+                        "-loop", "1", "-i", str(temp / "cover.png"), "-loop", "1", "-i", str(temp / "end.png"),
                         "-filter_complex", filters, "-map", "[out]", "-map", "1:a",
                         "-af", "apad", "-t", str(duration), "-r", "30", "-c:v", "libx264",
                         "-preset", "fast", *video_options, "-c:a", "aac", "-b:a", "128k",
