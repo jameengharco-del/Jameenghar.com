@@ -1289,6 +1289,23 @@ service cloud.firestore {
 
     // Owner-only social publishing queue and delivery receipts.
     // External API credentials stay in Cloudflare Worker secrets.
+    match /propertySizeRequests/{id} {
+      function mine() {
+        return ownSellerProperty(id) && get(/databases/$(database)/documents/sellerApplications/$(id)).data.sellerUid == request.auth.uid;
+      }
+      function validSize() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['uid','requestedAt','area','areaUnit','plotLength','plotWidth','dimensionUnit'])
+          && d.uid == request.auth.uid && d.requestedAt == request.time
+          && d.area is number && d.area > 0 && d.area <= 10000000000 && d.areaUnit in ['Sq Ft','Sq Meter','Gaj','Bigha']
+          && d.plotLength is number && d.plotLength > 0 && d.plotLength <= 100000
+          && d.plotWidth is number && d.plotWidth > 0 && d.plotWidth <= 100000 && d.dimensionUnit in ['ft','m'];
+      }
+      allow read, delete: if isAdmin();
+      allow get: if isSignedIn() && get(/databases/$(database)/documents/sellerApplications/$(id)).data.sellerUid == request.auth.uid;
+      allow create, update: if mine() && validSize();
+    }
+
     match /socialPublishing/{propertyId} {
       allow get: if isAdmin() || ownsSellerApplication(propertyId);
       allow list, write: if isAdmin();

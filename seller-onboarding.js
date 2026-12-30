@@ -3,7 +3,7 @@ import {appendOwnerActivity} from "./owner-activity-log.js?v=2";
 import {offerListingHandoff} from "./whatsapp-assistant/listing-handoff.js";
 import {parseGoogleMapsPin} from "./property-location.js?v=2";
 import {rememberDashboard} from "./dashboard-return.js?v=1";
-import {mountSellerGuidance} from "./seller-form-guidance.js?v=media-optional-1";
+import {mountSellerGuidance} from "./seller-form-guidance.js?v=size1";
 import {createDemandMap} from "./demand-map.js?v=location-2";
 import {attachLocalitySearch} from "./locality-search.js?v=seller-1";
 import {readDimensions,mountDimensionHelp} from "./property-dimensions.js?v=1";

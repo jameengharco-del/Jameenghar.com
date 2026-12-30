@@ -1,3 +1,4 @@
+import {editSize} from "./size-edits.js";
 import {openCountList,countButton} from "./count-navigation.js?v=1";
 import {recordOwnerActivity,appendOwnerActivity} from "./owner-activity-log.js?v=2";
 import {mountChatAlerts} from "./chat-alerts.js?v=sound-1";
@@ -46,7 +47,7 @@ function propertyListing(p){return {kind:p.propertyType,purpose:p.transactionTyp
 function matchFor(d,p){return p.status==="active"?matchBuyerListing(d,propertyListing(p)):null;}
 export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProfile=true}={}){
  const $=id=>document.getElementById(id), root=$("sellerView"), shell=$("dashboard"), form=$("sellerForm"), mount=$("sellerPostMount");
- const state={view:"leads",leads:[],properties:[],items:[],social:{},selected:null,filter:"",purpose:"All",type:"All",period:"all",loading:true,errors:{},matchLead:null};
+ const state={view:location.hash==="#properties"?"properties":"leads",leads:[],properties:[],items:[],social:{},selected:null,filter:"",purpose:"All",type:"All",period:"all",loading:true,errors:{},matchLead:null};
  const savedKey="jgh-seller-saved-leads:"+user.uid;
  let savedLeads=new Set();try{savedLeads=new Set(JSON.parse(localStorage.getItem(savedKey)||"[]").filter(x=>typeof x==="string"));}catch{}
  function toggleSavedLead(id){
@@ -221,10 +222,10 @@ export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProf
      const value=snap.exists()?snap.data().mapPin:"";
      const url=new URL(value);
      if(url.protocol!=="https:"||!((url.hostname==="www.google.com"&&url.pathname.startsWith("/maps"))||url.hostname==="maps.app.goo.gl"||(url.hostname==="goo.gl"&&url.pathname.startsWith("/maps/"))))throw Error();
-     const link=node("a","","Open private pin in Google Maps ↗");link.href=url.href;link.target="_blank";link.rel="noopener noreferrer";actions.replaceChildren(link);
+     const link=node("a","","Open private pin in Google Maps ↗");link.href=url.href;link.target="_blank";link.rel="noopener noreferrer";privatePin.replaceWith(link);
     }catch{privatePin.disabled=false;actions.append(node("span","hint","Private pin unavailable."));}
    });
-   actions.append(privatePin);body.append(actions);card.append(cover,body);grid.append(card);
+   actions.append(privatePin,button("Edit property size",()=>editSize(db,p,user.uid)));body.append(actions);card.append(cover,body);grid.append(card);
   }
  }
  function openTrackerCount(title,items){
@@ -368,8 +369,8 @@ export function initSellerDashboard(db,user,{signOut,resetPassword,hasSellerProf
   if(["workspace","analytics"].includes(state.view)||(["enquiries","visits"].includes(state.view)&&!formOpen))render();
  },()=>{state.errors.items=true;if(!formOpen&&["enquiries","visits"].includes(state.view))render();});
  const requestedView=new URLSearchParams(location.search).get("view");
- recordOwnerActivity(db,user,"seller","open_section",["chat","post"].includes(requestedView)?requestedView:"leads");
- go(["chat","post"].includes(requestedView)?requestedView:"leads");if(hasSellerProfile)loadProperties();else state.loading=false;
+ recordOwnerActivity(db,user,"seller","open_section",["chat","post","properties"].includes(requestedView)?requestedView:"leads");
+ go(["chat","post","properties"].includes(requestedView)?requestedView:"leads");if(hasSellerProfile)loadProperties();else state.loading=false;
  return ()=>{alive=false;stopAlerts();stopChat?.();clearMap();stopLeads?.();stopItems?.();document.removeEventListener("keydown",escape);actions.before(chip);actions.remove();};
 }
 

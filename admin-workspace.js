@@ -1,3 +1,5 @@
+import {watchEdits} from "./size-edits.js";
+let stopEdits;
 import {mountPending} from "./owner-pending.js?v=2";
 let stopPending;
 import {mountOwnerActivity,watchOwnerActivity} from "./owner-activity-panel.js?v=3";
@@ -10,7 +12,7 @@ import {mountLaunchReadiness} from "./owner-launch-readiness.js?v=2";
 let stopOffice,officeVersion=0;
 let stopLaunch=null,mounted=false,stopOperations=null,stopActivity=null,stopTimeline=null,stopControl=null,ownerWatch=null,resumeAdmin=null;
 export function stopAdminOperations(){
- stopPending?.();stopPending=null;
+ stopEdits?.();stopPending?.();stopPending=null;
  officeVersion++;stopOffice?.();stopOffice=null;
  stopOperations?.();stopOperations=null;stopActivity?.();stopActivity=null;stopTimeline?.();stopTimeline=null;
  stopControl?.();stopControl=null;stopLaunch?.();stopLaunch=null;ownerWatch?.stop();ownerWatch=null;
@@ -25,6 +27,7 @@ export function mountAdminWorkspace(db,auth,officeRows,officeProperties){
  const panels={};let current="overview";
  const ws=createWorkspace({label:"Owner Dashboard",items:[
   {id:"overview",label:"Command Center",icon:"overview",group:"Workspace"},
+  {id:"edits",label:"Property edits",icon:"file"},
   {id:"pending",label:"Pending Properties",icon:"file"},
   {id:"office",label:"AI Office",icon:"target"},
   {id:"activity",label:"Buyer & Seller Activity",icon:"leads"},
@@ -59,7 +62,7 @@ export function mountAdminWorkspace(db,auth,officeRows,officeProperties){
   if(["overview","listings","matching","publishing","stays"].includes(id))stopControl=mountOwnerControlCenter(panels[id],db,id,go);
   if(id==="notifications")mountNotificationDiagnostics(auth,db,panels.notifications);
  }
- for(const id of ["overview","pending","office","activity","accounts","leads","reports","drafts","sellerBuyer","listings","matching","publishing","notifications","stays","launch"]){
+ for(const id of ["overview","edits","pending","office","activity","accounts","leads","reports","drafts","sellerBuyer","listings","matching","publishing","notifications","stays","launch"]){
   const p=document.createElement("section");p.className="workspace-view admin-view";p.hidden=id!=="overview";panels[id]=p;ws.content.append(p);
  }
  const append=(id,arr)=>arr.filter(n=>n!==logout).forEach(n=>panels[id].append(n));
@@ -68,6 +71,7 @@ export function mountAdminWorkspace(db,auth,officeRows,officeProperties){
  const sync=document.getElementById("syncSellerDemands"),syncStatus=document.getElementById("sellerDemandSyncStatus");
  if(sync){const block=document.createElement("div");block.className="oc-card";const h=document.createElement("h2");h.textContent="Lead synchronization";block.append(h,sync);if(syncStatus)block.append(syncStatus);panels.leads.prepend(block);}
  function startSubscriptions(){
+  stopEdits=watchEdits(panels.edits,db);
   stopPending=mountPending(panels.pending,db,ws.side);
   stopActivity=mountSellerBuyerActivity(panels.sellerBuyer,db,count=>{
    const btn=[...ws.side.querySelectorAll("button")].find(b=>b.textContent.startsWith("Seller Buyer Activity"));
