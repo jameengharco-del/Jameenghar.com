@@ -1,3 +1,4 @@
+import {mountCorrection} from "./owner-dimensions.js";
 import {watchMedia} from "./media-edits.js";
 let stopMedia;
 import {watchEdits} from "./size-edits.js";
@@ -74,7 +75,7 @@ export function mountAdminWorkspace(db,auth,officeRows,officeProperties){
  if(sync){const block=document.createElement("div");block.className="oc-card";const h=document.createElement("h2");h.textContent="Lead synchronization";block.append(h,sync);if(syncStatus)block.append(syncStatus);panels.leads.prepend(block);}
  function startSubscriptions(){
   const media=document.createElement("section"),sizes=document.createElement("section");
-  panels.edits.replaceChildren(media,sizes);
+  const correct=document.createElement("section");panels.edits.replaceChildren(correct,media,sizes);mountCorrection(correct,db);
   stopMedia=watchMedia(media,db);
   stopEdits=watchEdits(sizes,db);
   stopPending=mountPending(panels.pending,db,ws.side);
