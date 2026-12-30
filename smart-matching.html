@@ -1141,6 +1141,32 @@ async function loadSocialDeliveryQueue(){
    const channels=d.channels||{};
    detail.textContent="Video production: "+(d.productionStatus||"not started")+" · AI voice-over: "+(d.audioStatus||"pending")+" · "+Object.keys(labels).map(k=>labels[k]+": "+(channels[k]?.status||"not selected")).join(" · ");
    card.append(detail);
+   if(d.status==="not_selected"&&!d.autoPublishConsent&&!d.selectedChannels?.length){
+    detail.textContent=(d.deliveryReason||(!d.sourceVideoUrl?"No video for Reels or Shorts":"No automatic channels selected"))+". YouTube and LinkedIn were not queued.";
+    if(d.metaCrosspostId){
+     card.append("Facebook + Instagram · Cross-post recorded · "+d.metaCrosspostId);
+    }else if(!["facebook","instagram"].some(k=>channels[k]?.postId||channels[k]?.attemptCount)){
+     const note=document.createElement("p"),open=document.createElement("a"),input=document.createElement("input"),save=document.createElement("button"),msg=document.createElement("p");
+     note.textContent="Photo post available separately. Check publishing rights, privacy and existing posts before sharing. Only record a confirmed Facebook + Instagram cross-post.";
+     open.href="https://business.facebook.com/";open.target="_blank";open.rel="noopener noreferrer";open.textContent="Open Meta Business Suite ↗";
+     input.placeholder="Published Meta cross-post ID";input.setAttribute("aria-label",input.placeholder);input.inputMode="numeric";
+     save.type="button";save.textContent="Record published cross-post";
+     save.onclick=async()=>{
+      const id=input.value.trim();
+      if(!/^[0-9]{8,25}$/.test(id)){msg.textContent="Enter the numeric ID from Published content.";return;}
+      save.disabled=true;
+      try{
+       await runTransaction(db,async tx=>{
+        const current=(await tx.get(item.ref)).data();
+        if(!current||current.status!=="not_selected"||current.metaCrosspostId||current.autoPublishConsent||current.selectedChannels?.length||["facebook","instagram"].some(k=>current.channels?.[k]?.postId||current.channels?.[k]?.attemptCount))throw Error("Delivery changed. Refresh and check before continuing.");
+        tx.update(item.ref,{metaCrosspostId:id,metaRecordedAt:serverTimestamp(),metaRecordedBy:currentUser.uid,"channels.facebook.status":"published_manually","channels.instagram.status":"published_manually",updatedAt:serverTimestamp()});
+       });
+       await loadSocialDeliveryQueue();
+      }catch(e){msg.textContent=e.message;save.disabled=false;}
+     };
+     card.append(note,open,input,save,msg);
+    }
+   }
    if(d.autoPublishConsent)addAutomaticStatus(card,item);
    if(!d.autoPublishConsent&&d.productionStatus==="awaiting_renderer"&&(d.selectedChannels||[]).length)addLocalRenderControls(card,item,detail);
    if(!d.autoPublishConsent&&d.productionStatus==="rendered"&&d.audioStatus==="ai_voiceover_generated"&&d.privacyReviewStatus==="approved")addPublishControls(card,item);
@@ -1204,11 +1230,12 @@ async function reviewProperty(id,p,nextStatus,proofStatus,approve,reject,autoCon
      sourceVideoUrl:p.videoUrl,channels:selected,publicYouTube:selected.includes("youtube"),publicFacts},
      autoWorkflowStatus:"queued"}:{}),
     status:selected.length?"awaiting_renderer":"not_selected",
+    deliveryReason:!p.videoUrl?"No video for Reels or Shorts":!privateData.proofFileId?"Authorization document missing":!selected.length?"No channels selected":"",
     createdAt:serverTimestamp(),updatedAt:serverTimestamp()
    });
   }
   await batch.commit();
-  say(nextStatus==="active"?"Property approved on JameenGhar. "+(privateData.proofFileId&&autoConsent&&selectedSocialChannels().length?"The verified automatic social workflow is queued.":"Social sharing requires separate review."):"Property rejected. It was not published or shared.","success");
+  say(nextStatus==="active"?"Property approved on JameenGhar. "+(privateData.proofFileId&&p.videoUrl&&autoConsent&&selectedSocialChannels().length?"The verified automatic social workflow is queued.":"Social delivery was not started. Open Social delivery to review options."):"Property rejected. It was not published or shared.","success");
   await loadOwnerQueue();await loadSocialDeliveryQueue();await runSmartMatching();
  }catch(e){say(e.message,"error");approve.disabled=false;reject.disabled=false;}
 }
