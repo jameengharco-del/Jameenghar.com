@@ -530,6 +530,17 @@ export async function prepareRemoval(env,platform,id,send=fetch){
   }
   if(!account||!token)throw Error("Missing account");
   const headers={authorization:"Bearer "+token};
+  if(platform==="instagram"){
+    const grant=await send("https://graph.facebook.com/"+(env.META_GRAPH_API_VERSION||"v27.0")+"/me/permissions",{headers});
+    if(!grant.ok||!(await grant.json()).data?.some(x=>x.permission==="instagram_manage_contents"&&x.status==="granted"))throw Error("instagram_manage_contents");
+  }
+  if(platform==="facebook"){
+    const scoped=account+"_"+id;
+    const endpoint=url.slice(0,url.lastIndexOf("/")+1)+scoped;
+    const post=await send(endpoint+"?fields=id,from",{headers});
+    const details=await post.json();
+    if(post.ok&&details?.id===scoped&&details.from?.id===account){url=endpoint;id=scoped}
+  }
   const check=await send(url+(field?"?fields=id,"+field:"&part=snippet"),{headers});
   const data=await check.json();
   const media=field?data:data.items?.[0];
@@ -629,7 +640,8 @@ async function managePost(request,env){
     await remove();
     await updateChannel(env,id,token,claim.updateTime,platform,{postId,film:receipt.film||"",status:"deleted",deletedAt:new Date().toISOString()});
     return json({ok:true,status:"deleted"});
-  }catch{
+  }catch(err){
+    if(err.message==="instagram_manage_contents")return json({status:"instagram_manage_contents permission required"},409);
     if(claim)try{await updateChannel(env,id,token,claim.updateTime,platform,{postId,status:"deletion_unknown"})}catch{}
     return json({status:claim?"deletion_unknown":"check_account_or_receipt"},409);
   }

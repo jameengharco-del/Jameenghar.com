@@ -7,6 +7,7 @@ for(const platform of ['youtube','instagram','facebook']){
   let count=0;
   const id='12345678901';
   const send=async(url,opts)=>{
+   if(url.endsWith('/me/permissions'))return Response.json({data:[{permission:"instagram_manage_contents",status:"granted"}]});
    if(opts.method==='POST')return Response.json({access_token:'test'});
    if(opts.method==='DELETE'){count++;return platform==='youtube'?new Response(null,{status:204}):Response.json({success:true})}
    return Response.json({id,owner:{id:'123'},from:{id:'123'},items:[{id,snippet:{channelId:'123'}}]});
@@ -32,4 +33,16 @@ test('published film requires matching owner, listing, price, dimensions and sep
  for(const patch of [{price:1},{plotWidth:1},{roadWidth:"60 ft"},{cornerPlot:false},{approvedBy:"x"},{isPublished:false}])assert.ok(!filmEligible(id,j,{...l,...patch},m,"u"));
  assert.ok(!filmEligible(id,{...j,autoPublishConsent:{}},l,m,"u"));
  assert.ok(!filmEligible(id,j,l,{...m,status:"sold"},"u"));
+});
+
+test('scoped Facebook Page post ownership verified before removal',async()=>{
+ let urlUsed='';
+ const remove=await prepareRemoval(env,'facebook','123456',async(url,o)=>{
+  if(o.method==='DELETE'){urlUsed=url;return Response.json({success:true})}
+  return Response.json({id:'123_123456',from:{id:'123'}});
+ });
+ assert.equal(urlUsed,'');await remove();assert.ok(urlUsed.endsWith('/123_123456'));
+});
+test('missing Instagram content management grant stops before any deletion',async()=>{
+ await assert.rejects(prepareRemoval(env,'instagram','123456',async()=>Response.json({data:[]})),/instagram_manage_contents/);
 });
