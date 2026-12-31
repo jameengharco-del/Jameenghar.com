@@ -567,7 +567,7 @@ async function publishFilm(request,env,body){
   const [doc,p,m]=await Promise.all([read("socialPublishing/"+id),read("properties/smart_"+id),read("marketplaceProperties/"+id)]);
   const job=decodeFirestoreMap(doc.fields),receipt=job.channels?.[platform];
   if(!doc.updateTime||!filmEligible(id,job,decodeFirestoreMap(p.fields),decodeFirestoreMap(m.fields),uid))return json({status:"listing_changed"},409);
-  if(action==="publish"?receipt?.postId||receipt?.status!=="not_selected":!postId||receipt?.postId!==postId||receipt?.status!=="deleted"||receipt?.film!==BUYER_FILM)return json({status:"receipt_changed"},409);
+  if(action==="publish"?receipt?.postId||!(receipt?.status==="not_selected"||(platform!=="youtube"&&receipt?.status==="published_manually"&&job.metaCrosspostId==="122120396193559616")):!postId||receipt?.postId!==postId||receipt?.status!=="deleted"||receipt?.film!==BUYER_FILM)return json({status:"receipt_changed"},409);
   stage="media";
   const file=await fetch(BUYER_FILM,{redirect:"error"});
   if(!file.ok||!file.headers.get("content-type")?.startsWith("video/"))throw Error();
@@ -579,7 +579,7 @@ async function publishFilm(request,env,body){
   if(body.dryRun===true)return json({ok:true,status:"verified"});
   if(body.confirmed!==true)return json({status:"confirmation_required"},409);
   stage="claim";
-  const attempt={film:BUYER_FILM,approvedBy:uid,attemptId:crypto.randomUUID(),attemptCount:Number(receipt.attemptCount||0)+1};
+  const attempt={previousManualCrosspost:platform!=="youtube"?job.metaCrosspostId||"":"",film:BUYER_FILM,approvedBy:uid,attemptId:crypto.randomUUID(),attemptCount:Number(receipt.attemptCount||0)+1};
   claim=await updateChannel(env,id,token,doc.updateTime,platform,{...attempt,status:"publishing"});
   const title="Vatika Road, Jaipur | 250 sq ft commercial corner plot | ₹35 lakh";
   const description=title+"\n25 × 10 ft · 120 ft road · ₹14,000 per sq ft\nhttps://jameenghar.com/vatika/\nJameenGhar.com पर Buyer Dashboard बनाएं और Enquire Now से अपनी रुचि बताएं।";
