@@ -548,10 +548,10 @@ const FILM_ID="vJZ3zmYeZTU1uXV3kufY";
 export function filmEligible(id,job,listing,market,uid){
  return id===FILM_ID && job.websiteStatus==="published" && job.propertyId==="smart_"+id &&
  job.marketplacePropertyId===id && !job.sourceVideoUrl && !job.autoPublishConsent &&
- market.status==="active" && market.proofStatus==="approved" && market.reviewedBy===uid &&
+ market.status==="active" && ["approved","not_provided"].includes(market.proofStatus) && market.reviewedBy===uid &&
  !market.demoTestOnly && !listing.demoTestOnly && listing.approvedBy===uid &&
  listing.isPublished===true && listing.sourceMarketplacePropertyId===id &&
- Number(listing.price)===3500000 && listing.dimensions==="25 × 10 ft";
+ Number(listing.price)===3500000 && Number(listing.plotLength)===25 && Number(listing.plotWidth)===10 && listing.dimensionUnit==="ft" && listing.cornerPlot===true && parseFloat(listing.roadWidth)===120 && listing.area==="250 Sq Ft";
 }
 async function publishFilm(request,env,body){
  const {marketplacePropertyId:id,platform,postId,action}=body;

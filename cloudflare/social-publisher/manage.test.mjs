@@ -25,10 +25,11 @@ for(const action of ['delete','repost'])test(action+' fails closed without owner
 import {filmEligible} from './worker.js';
 test('published film requires matching owner, listing, price, dimensions and separate non-automatic job',()=>{
  const id="vJZ3zmYeZTU1uXV3kufY",j={propertyId:"smart_"+id,marketplacePropertyId:id,websiteStatus:"published"};
- const l={sourceMarketplacePropertyId:id,approvedBy:"u",isPublished:true,price:3500000,dimensions:"25 × 10 ft"};
+ const l={sourceMarketplacePropertyId:id,approvedBy:"u",isPublished:true,price:3500000,plotLength:25,plotWidth:10,dimensionUnit:"ft",cornerPlot:true,roadWidth:"120 ft",area:"250 Sq Ft"};
  const m={reviewedBy:"u",proofStatus:"approved",status:"active"};
  assert.ok(filmEligible(id,j,l,m,"u"));
- for(const patch of [{price:1},{dimensions:"other"},{approvedBy:"x"},{isPublished:false}])assert.ok(!filmEligible(id,j,{...l,...patch},m,"u"));
+ assert.ok(!filmEligible(id,j,l,{...m,proofStatus:"rejected"},"u"));
+ for(const patch of [{price:1},{plotWidth:1},{roadWidth:"60 ft"},{cornerPlot:false},{approvedBy:"x"},{isPublished:false}])assert.ok(!filmEligible(id,j,{...l,...patch},m,"u"));
  assert.ok(!filmEligible(id,{...j,autoPublishConsent:{}},l,m,"u"));
  assert.ok(!filmEligible(id,j,l,{...m,status:"sold"},"u"));
 });
