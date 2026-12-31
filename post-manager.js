@@ -2,12 +2,12 @@ import {getAuth} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.j
 const service="https://jameenghar-social-publisher-preview.jameenghar-co.workers.dev";
 const filmURL="https://jameenghar.com/vatika/buyer45.mp4";
 function bulk(card,id,d,output,film=false){
- const keys=["facebook","instagram","youtube"].filter(k=>film?!d.channels?.[k]?.postId&&["not_selected","published_manually"].includes(d.channels?.[k]?.status):d.channels?.[k]?.postId);
+ const keys=["facebook","instagram","youtube"].filter(k=>film?!d.channels?.[k]?.postId&&(["not_selected","published_manually"].includes(d.channels?.[k]?.status)||(k==="instagram"&&d.channels[k]?.status==="delivery_unknown"&&d.channels[k].film===filmURL)):d.channels?.[k]?.postId);
  card.append(node("p",keys.map(k=>k+" · "+d.channels[k].status).join(" / ")));
  for(const action of film?["publish"]:["delete","repost"]){
   const targets=film?keys:keys.filter(k=>d.channels[k].status===(action==="delete"?"published":"deleted"));
   if(!targets.length)continue;
-  const label=film?"Publish 45s Reel":action==="delete"?"Delete":"Repost";
+  const label=film?(d.channels?.instagram?.status==="delivery_unknown"?"Check history and recover 45s Reel":"Publish 45s Reel"):action==="delete"?"Delete":"Repost";
   const btn=node("button",label+" on "+targets.join(", "),"oc-action");
   btn.type="button";card.append(btn);
   btn.onclick=async()=>{
@@ -101,7 +101,7 @@ export function mountPostManager(root,db){
     if(item.cross)card.append(node("p","Facebook + Instagram · "+item.cross));
     if(item.youtube&&!(item.label==="Channel delivery"&&d.channels.youtube.status==="deleted"))card.append(link("Watch on YouTube ↗","https://youtube.com/shorts/"+encodeURIComponent(item.youtube)));
     if(item.file)card.append(link("Watch on website ↗","/vatika/video/"));
-    if(item.label==="Channel delivery")bulk(card,s.id,d,output);
+    if(item.label==="Channel delivery"){bulk(card,s.id,d,output);for(const key of ["facebook","instagram","youtube"])if(item[key])card.append(node("p",key+" ID · "+item[key]))}
     for(const task of ["Delete","Repost"]){
      const btn=node("button",task+" · platform steps","oc-action");btn.type="button";btn.onclick=()=>actions(box,item,d,task);card.append(btn);
     }

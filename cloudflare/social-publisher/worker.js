@@ -567,7 +567,8 @@ async function publishFilm(request,env,body){
   const [doc,p,m]=await Promise.all([read("socialPublishing/"+id),read("properties/smart_"+id),read("marketplaceProperties/"+id)]);
   const job=decodeFirestoreMap(doc.fields),receipt=job.channels?.[platform];
   if(!doc.updateTime||!filmEligible(id,job,decodeFirestoreMap(p.fields),decodeFirestoreMap(m.fields),uid))return json({status:"listing_changed"},409);
-  if(action==="publish"?receipt?.postId||!(receipt?.status==="not_selected"||(platform!=="youtube"&&receipt?.status==="published_manually"&&job.metaCrosspostId==="122120396193559616")):!postId||receipt?.postId!==postId||receipt?.status!=="deleted"||receipt?.film!==BUYER_FILM)return json({status:"receipt_changed"},409);
+  const recover=platform==="instagram"&&action==="publish"&&receipt?.status==="delivery_unknown"&&receipt?.film===BUYER_FILM&&!receipt.postId;
+  if(!recover&&(action==="publish"?receipt?.postId||!(receipt?.status==="not_selected"||(platform!=="youtube"&&receipt?.status==="published_manually"&&job.metaCrosspostId==="122120396193559616")):!postId||receipt?.postId!==postId||receipt?.status!=="deleted"||receipt?.film!==BUYER_FILM))return json({status:"receipt_changed"},409);
   stage="media";
   const file=await fetch(BUYER_FILM,{redirect:"manual"});
   stage="file_"+file.status;
@@ -579,19 +580,32 @@ async function publishFilm(request,env,body){
   stage="connection";
   const ready=platform==="youtube"?await verifyYouTubeReadiness(env):await(await verifyMetaInstagramReadiness(request.clone(),env)).json();
   if(!ready.ok)throw Error();
-  if(body.dryRun===true)return json({ok:true,status:"verified"});
+  const title="Vatika Road, Jaipur | 250 sq ft commercial corner plot | ₹35 lakh";
+  const description=title+"\n25 × 10 ft · 120 ft road · ₹14,000 per sq ft\nhttps://jameenghar.com/vatika/\nJameenGhar.com पर Buyer Dashboard बनाएं और Enquire Now से अपनी रुचि बताएं।";
+  let existing;
+  if(recover){
+    stage="instagram_history";
+    const url="https://graph.facebook.com/"+(env.META_GRAPH_API_VERSION||"v27.0")+"/"+env.META_INSTAGRAM_USER_ID+"/media?fields=id,caption,permalink,timestamp&limit=25";
+    const response=await fetch(url,{headers:{authorization:"Bearer "+env.META_PAGE_ACCESS_TOKEN}});
+    const history=await response.json();
+    if(!response.ok||!Array.isArray(history.data)||!history.data.length)throw Error();
+    const matches=history.data.filter(row=>row.caption?.includes(title)&&row.caption?.includes("jameenghar.com/vatika/"));
+    if(matches.length>1)throw Error();
+    existing=matches[0];
+    if(!existing&&Date.now()-Date.parse(doc.updateTime)<120000)return json({status:"wait_for_processing"},409);
+  }
+  if(body.dryRun===true)return json({ok:true,status:existing?"already_present":"verified"});
   if(body.confirmed!==true)return json({status:"confirmation_required"},409);
   stage="claim";
   const attempt={previousManualCrosspost:platform!=="youtube"?job.metaCrosspostId||"":"",film:BUYER_FILM,approvedBy:uid,attemptId:crypto.randomUUID(),attemptCount:Number(receipt.attemptCount||0)+1};
   claim=await updateChannel(env,id,token,doc.updateTime,platform,{...attempt,status:"publishing"});
-  const title="Vatika Road, Jaipur | 250 sq ft commercial corner plot | ₹35 lakh";
-  const description=title+"\n25 × 10 ft · 120 ft road · ₹14,000 per sq ft\nhttps://jameenghar.com/vatika/\nJameenGhar.com पर Buyer Dashboard बनाएं और Enquire Now से अपनी रुचि बताएं।";
-  const result=await PUBLISHERS[platform](env,{videoUrl:BUYER_FILM,title,description,privacyStatus:"public"});
+  const result=existing?{id:existing.id,url:existing.permalink}:await PUBLISHERS[platform](env,{videoUrl:BUYER_FILM,title,description,privacyStatus:"public"});
   await updateChannel(env,id,token,claim.updateTime,platform,{...attempt,status:"published",postId:String(result.id),url:result.url||""});
   return json({ok:true,status:"published",result});
- }catch{
+ }catch(err){
+  if(claim&&platform==="instagram"&&/^Instagram Reel (creation|processing|publishing)/.test(err.message))stage=err.message.split(" ").slice(0,3).join("_");
   if(claim)try{await updateChannel(env,id,token,claim.updateTime,platform,{status:"delivery_unknown",film:BUYER_FILM})}catch{}
-  return json({status:claim?"delivery_unknown":stage+"_check_failed"},409);
+  return json({status:claim?"delivery_unknown_"+stage:stage+"_check_failed"},409);
  }
 }
 async function managePost(request,env){

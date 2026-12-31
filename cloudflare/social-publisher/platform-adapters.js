@@ -157,7 +157,7 @@ async function publishMetaInstagram(env, item, fetchFn = fetch) {
   }), "Instagram Reel creation");
   if (!created.id) throw new Error("Instagram did not return a media container ID.");
   let status = "IN_PROGRESS";
-  for (let attempt = 0; attempt < 20; attempt++) {
+  for (let attempt = 0; attempt < 32; attempt++) {
     const statusUrl = new URL(base + "/" + encodeURIComponent(created.id));
     statusUrl.searchParams.set("fields", "status_code");
     statusUrl.searchParams.set("access_token", env.META_PAGE_ACCESS_TOKEN);
@@ -165,7 +165,7 @@ async function publishMetaInstagram(env, item, fetchFn = fetch) {
     status = statusResponse.status_code;
     if (status === "FINISHED") break;
     if (status === "ERROR" || status === "EXPIRED") throw new Error("Instagram Reel processing did not complete.");
-    await new Promise(resolve => setTimeout(resolve, 1500));
+    await new Promise(resolve => setTimeout(resolve, 3000));
   }
   if (status !== "FINISHED") throw new Error("Instagram Reel processing timed out; the container was not published.");
   const publish = await responseJson(await fetchFn(base + "/" + encodeURIComponent(env.META_INSTAGRAM_USER_ID) + "/media_publish", {
