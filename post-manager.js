@@ -1,12 +1,13 @@
 import {getAuth} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
 const service="https://jameenghar-social-publisher-preview.jameenghar-co.workers.dev";
-function bulk(card,id,d,output){
- const keys=["facebook","instagram","youtube"].filter(k=>d.channels?.[k]?.postId);
+const filmURL="https://jameenghar.com/vatika/buyer45.mp4";
+function bulk(card,id,d,output,film=false){
+ const keys=["facebook","instagram","youtube"].filter(k=>film?d.channels?.[k]?.status==="not_selected"&&!d.channels[k].postId:d.channels?.[k]?.postId);
  card.append(node("p",keys.map(k=>k+" · "+d.channels[k].status).join(" / ")));
- for(const action of ["delete","repost"]){
-  const targets=keys.filter(k=>d.channels[k].status===(action==="delete"?"published":"deleted"));
+ for(const action of film?["publish"]:["delete","repost"]){
+  const targets=film?keys:keys.filter(k=>d.channels[k].status===(action==="delete"?"published":"deleted"));
   if(!targets.length)continue;
-  const label=action==="delete"?"Delete":"Repost";
+  const label=film?"Publish 45s Reel":action==="delete"?"Delete":"Repost";
   const btn=node("button",label+" on "+targets.join(", "),"oc-action");
   btn.type="button";card.append(btn);
   btn.onclick=async()=>{
@@ -20,13 +21,13 @@ function bulk(card,id,d,output){
     if(!user)throw Error("Sign in as Owner.");
     async function run(platform,dryRun){
      const res=await fetch(service+"/manage-post",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+await user.getIdToken()},
-      body:JSON.stringify({marketplacePropertyId:id,platform,action,dryRun,automatic:!!d.autoPublishConsent,postId:d.channels[platform].postId})});
+      body:JSON.stringify({marketplacePropertyId:id,platform,action,dryRun,confirmed:!dryRun,film:film?filmURL:d.channels[platform].film,automatic:!!d.autoPublishConsent,postId:d.channels[platform].postId})});
      const data=await res.json();
      if(!res.ok||!data.ok)throw Error(platform+" · "+(data.reason||data.status||"check access"));
      return data.status;
     }
     for(const k of targets)await run(k,true);
-    if(!confirm(label+" "+(d.propertyTitle||id)+" on "+targets.join(", ")+"? "+(action==="delete"?"Views and comments may be permanently lost.":"This creates new public posts."))){
+    if(!confirm((film?"Vatika Road · 250 sq ft · ₹35 lakh · 45 seconds. ":"")+label+" "+(d.propertyTitle||id)+" on "+targets.join(", ")+"? "+(action==="delete"?"Views and comments may be permanently lost.":"This creates new public posts."))){
      output.textContent="Cancelled. No changes.";return;
     }
     output.textContent="Keep this page open.";
@@ -87,12 +88,17 @@ export function mountPostManager(root,db){
   section.append(link("Check connections & automatic posting","/smart-matching.html#owner-publishing"));let count=0;
   for(const s of snap.docs){
    const d=s.data();
+   if(s.id==="vJZ3zmYeZTU1uXV3kufY"&&!d.sourceVideoUrl&&!d.autoPublishConsent){
+    const filmCard=node("article","","oc-card");
+    filmCard.append(node("h3","Vatika Road · 45s buyer reel"),link("Preview approved film",filmURL));
+    bulk(filmCard,s.id,d,output,true);section.append(filmCard);
+   }
    for(const item of records(s.id,d)){
     count++;
     const card=node("article","","oc-card"),box=node("div");
     card.append(node("h3",item.label),node("p",d.propertyTitle||s.id));
     if(item.cross)card.append(node("p","Facebook + Instagram · "+item.cross));
-    if(item.youtube)card.append(link("Watch on YouTube ↗","https://youtube.com/shorts/"+encodeURIComponent(item.youtube)));
+    if(item.youtube&&!(item.label==="Channel delivery"&&d.channels.youtube.status==="deleted"))card.append(link("Watch on YouTube ↗","https://youtube.com/shorts/"+encodeURIComponent(item.youtube)));
     if(item.file)card.append(link("Watch on website ↗","/vatika/video/"));
     if(item.label==="Channel delivery")bulk(card,s.id,d,output);
     for(const task of ["Delete","Repost"]){

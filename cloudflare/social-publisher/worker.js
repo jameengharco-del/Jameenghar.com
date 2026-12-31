@@ -542,10 +542,60 @@ export async function prepareRemoval(env,platform,id,send=fetch){
     if(answer!==true&&answer?.success!==true&&answer?.deleted_id!==id)throw Error("No confirmation");
   };
 }
+
+const BUYER_FILM="https://jameenghar.com/vatika/buyer45.mp4";
+const FILM_ID="vJZ3zmYeZTU1uXV3kufY";
+export function filmEligible(id,job,listing,market,uid){
+ return id===FILM_ID && job.websiteStatus==="published" && job.propertyId==="smart_"+id &&
+ job.marketplacePropertyId===id && !job.sourceVideoUrl && !job.autoPublishConsent &&
+ market.status==="active" && market.proofStatus==="approved" && market.reviewedBy===uid &&
+ !market.demoTestOnly && !listing.demoTestOnly && listing.approvedBy===uid &&
+ listing.isPublished===true && listing.sourceMarketplacePropertyId===id &&
+ Number(listing.price)===3500000 && listing.dimensions==="25 × 10 ft";
+}
+async function publishFilm(request,env,body){
+ const {marketplacePropertyId:id,platform,postId,action}=body;
+ if(!AUTO_CHANNELS.includes(platform)||id!==FILM_ID||body.film!==BUYER_FILM||
+ !["publish","repost"].includes(action)||env.PUBLISHING_ENABLED!=="true")return json({status:"invalid_film"},400);
+ const token=(request.headers.get("authorization")||"").slice(7);
+ if(!token)return json({status:"owner_required"},401);
+ let claim,stage="owner";
+ try{
+  const uid=await verifyFirebaseOwnerToken(token,env);
+  stage="listing";
+  const read=path=>readFirestoreDocument(env.FIREBASE_PROJECT_ID,path,token,"listing");
+  const [doc,p,m]=await Promise.all([read("socialPublishing/"+id),read("properties/smart_"+id),read("marketplaceProperties/"+id)]);
+  const job=decodeFirestoreMap(doc.fields),receipt=job.channels?.[platform];
+  if(!doc.updateTime||!filmEligible(id,job,decodeFirestoreMap(p.fields),decodeFirestoreMap(m.fields),uid))return json({status:"listing_changed"},409);
+  if(action==="publish"?receipt?.postId||receipt?.status!=="not_selected":!postId||receipt?.postId!==postId||receipt?.status!=="deleted"||receipt?.film!==BUYER_FILM)return json({status:"receipt_changed"},409);
+  stage="media";
+  const file=await fetch(BUYER_FILM,{redirect:"error"});
+  if(!file.ok||!file.headers.get("content-type")?.startsWith("video/"))throw Error();
+  const digest=await crypto.subtle.digest("SHA-256",await file.arrayBuffer());
+  if(Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,"0")).join("")!=="dbd8dac947155e254583eb7345f3bb9bf9c763462e38673cca9e46e47ff3b1ac")throw Error();
+  stage="connection";
+  const ready=platform==="youtube"?await verifyYouTubeReadiness(env):await(await verifyMetaInstagramReadiness(request.clone(),env)).json();
+  if(!ready.ok)throw Error();
+  if(body.dryRun===true)return json({ok:true,status:"verified"});
+  if(body.confirmed!==true)return json({status:"confirmation_required"},409);
+  stage="claim";
+  const attempt={film:BUYER_FILM,approvedBy:uid,attemptId:crypto.randomUUID(),attemptCount:Number(receipt.attemptCount||0)+1};
+  claim=await updateChannel(env,id,token,doc.updateTime,platform,{...attempt,status:"publishing"});
+  const title="Vatika Road, Jaipur | 250 sq ft commercial corner plot | ₹35 lakh";
+  const description=title+"\n25 × 10 ft · 120 ft road · ₹14,000 per sq ft\nhttps://jameenghar.com/vatika/\nJameenGhar.com पर Buyer Dashboard बनाएं और Enquire Now से अपनी रुचि बताएं।";
+  const result=await PUBLISHERS[platform](env,{videoUrl:BUYER_FILM,title,description,privacyStatus:"public"});
+  await updateChannel(env,id,token,claim.updateTime,platform,{...attempt,status:"published",postId:String(result.id),url:result.url||""});
+  return json({ok:true,status:"published",result});
+ }catch{
+  if(claim)try{await updateChannel(env,id,token,claim.updateTime,platform,{status:"delivery_unknown",film:BUYER_FILM})}catch{}
+  return json({status:claim?"delivery_unknown":stage+"_check_failed"},409);
+ }
+}
 async function managePost(request,env){
   let body;
   try{body=await request.clone().json()}catch{return json({error:"Invalid request"},400)}
   const {platform,marketplacePropertyId:id,postId,action}=body||{};
+  if(body?.film && action!=="delete")return publishFilm(request,env,body);
   if(!AUTO_CHANNELS.includes(platform)||!["delete","repost"].includes(action)||!postId||!/^[\w-]{1,140}$/.test(id||""))return json({error:"Invalid receipt"},400);
   if(action==="repost")return publishApproved(request,env,true);
   const token=(request.headers.get("authorization")||"").slice(7);
@@ -560,7 +610,7 @@ async function managePost(request,env){
     if(body.dryRun===true)return json({ok:true,status:"verified"});
     claim=await updateChannel(env,id,token,doc.updateTime,platform,{postId,status:"deleting"});
     await remove();
-    await updateChannel(env,id,token,claim.updateTime,platform,{postId,status:"deleted",deletedAt:new Date().toISOString()});
+    await updateChannel(env,id,token,claim.updateTime,platform,{postId,film:receipt.film||"",status:"deleted",deletedAt:new Date().toISOString()});
     return json({ok:true,status:"deleted"});
   }catch{
     if(claim)try{await updateChannel(env,id,token,claim.updateTime,platform,{postId,status:"deletion_unknown"})}catch{}
@@ -654,7 +704,7 @@ export default {
       return ownerVerificationCors(json({
         ok: true,
         service: "jameenghar-social-publisher",
-        postManagement: 1, mode: String(env.PUBLISHING_ENABLED).toLowerCase() === "true" ? "publishing-enabled" : "preflight-only",
+        approvedFilm: true, postManagement: 1, mode: String(env.PUBLISHING_ENABLED).toLowerCase() === "true" ? "publishing-enabled" : "preflight-only",
         publishingEnabled: String(env.PUBLISHING_ENABLED).toLowerCase() === "true",
         automaticPublishingEnabled: String(env.AUTO_PUBLISH_ENABLED).toLowerCase() === "true"
       }), request.headers.get("origin") || "");

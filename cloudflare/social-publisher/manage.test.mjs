@@ -21,3 +21,14 @@ for(const action of ['delete','repost'])test(action+' fails closed without owner
  const req=new Request('https://example.org/manage-post',{method:'POST',headers:{origin:'https://jameenghar.com'},body:JSON.stringify({action,platform:'facebook',marketplacePropertyId:'test',postId:'12345'})});
  assert.equal((await worker.fetch(req,{PUBLISHING_ENABLED:'true'})).status,401);
 });
+
+import {filmEligible} from './worker.js';
+test('published film requires matching owner, listing, price, dimensions and separate non-automatic job',()=>{
+ const id="vJZ3zmYeZTU1uXV3kufY",j={propertyId:"smart_"+id,marketplacePropertyId:id,websiteStatus:"published"};
+ const l={sourceMarketplacePropertyId:id,approvedBy:"u",isPublished:true,price:3500000,dimensions:"25 × 10 ft"};
+ const m={reviewedBy:"u",proofStatus:"approved",status:"active"};
+ assert.ok(filmEligible(id,j,l,m,"u"));
+ for(const patch of [{price:1},{dimensions:"other"},{approvedBy:"x"},{isPublished:false}])assert.ok(!filmEligible(id,j,{...l,...patch},m,"u"));
+ assert.ok(!filmEligible(id,{...j,autoPublishConsent:{}},l,m,"u"));
+ assert.ok(!filmEligible(id,j,l,{...m,status:"sold"},"u"));
+});

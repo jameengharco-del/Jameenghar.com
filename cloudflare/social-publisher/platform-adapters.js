@@ -17,6 +17,7 @@ function assertPublishingEnabled(env) {
 }
 
 function assertMediaUrl(value) {
+  if(value==="https://jameenghar.com/vatika/buyer45.mp4")return value;
   const url = new URL(value);
   if (url.protocol !== "https:" || !MEDIA_HOSTS.has(url.hostname) || url.username || url.password) {
     throw new Error("Rendered video must use the approved HTTPS media host.");
@@ -156,7 +157,7 @@ async function publishMetaInstagram(env, item, fetchFn = fetch) {
   }), "Instagram Reel creation");
   if (!created.id) throw new Error("Instagram did not return a media container ID.");
   let status = "IN_PROGRESS";
-  for (let attempt = 0; attempt < 10; attempt++) {
+  for (let attempt = 0; attempt < 20; attempt++) {
     const statusUrl = new URL(base + "/" + encodeURIComponent(created.id));
     statusUrl.searchParams.set("fields", "status_code");
     statusUrl.searchParams.set("access_token", env.META_PAGE_ACCESS_TOKEN);
