@@ -2,7 +2,7 @@ import {getAuth} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.j
 const service="https://jameenghar-social-publisher-preview.jameenghar-co.workers.dev";
 const filmURL="https://jameenghar.com/vatika/buyer45.mp4";
 function bulk(card,id,d,output,film=false){
- const keys=["facebook","instagram","youtube"].filter(k=>film?d.channels?.[k]?.status==="not_selected"&&!d.channels[k].postId:d.channels?.[k]?.postId);
+ const keys=["facebook","instagram","youtube"].filter(k=>film?!d.channels?.[k]?.postId&&["not_selected","published_manually"].includes(d.channels?.[k]?.status):d.channels?.[k]?.postId);
  card.append(node("p",keys.map(k=>k+" · "+d.channels[k].status).join(" / ")));
  for(const action of film?["publish"]:["delete","repost"]){
   const targets=film?keys:keys.filter(k=>d.channels[k].status===(action==="delete"?"published":"deleted"));

@@ -3,12 +3,18 @@
 <main><a href="/admin.html#publishing">← Owner Dashboard</a><h1>JameenGhar · Reels</h1><div id="root">Checking owner access…</div></main>
 <script type="module">
 import {connectFirebase} from './khata-firebase.js';
-import {getFirestore} from 'https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js';
-import {mountPostManager} from './post-manager.js?v=film45';
+import {getFirestore,getDoc,doc} from 'https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js';
+import {mountPostManager} from './post-manager.js?v=film45b';
 let stop;const root=document.getElementById("root");
 connectFirebase(u=>{
  stop?.();root.replaceChildren();
  if(!u){root.textContent="Sign in through Owner Dashboard.";return}
- stop=mountPostManager(root,getFirestore());
+ const db=getFirestore();stop=mountPostManager(root,db);
+ const id="vJZ3zmYeZTU1uXV3kufY";
+ Promise.all(["properties/smart_"+id,"marketplaceProperties/"+id,"socialPublishing/"+id].map(path=>getDoc(doc(db,path)))).then(rows=>{
+ const [l,m,j]=rows.map(r=>r.data());if(!j||!l||!m||u.uid!==l.approvedBy)return;
+ const info=document.createElement("details");const summary=document.createElement("summary");summary.textContent="Listing checks";info.append(summary);
+ const content=document.createElement("p");content.textContent=[l.title,l.price,l.area,l.plotLength,l.plotWidth,l.dimensionUnit,l.cornerPlot,l.roadWidth,"published="+l.isPublished,"source="+(l.sourceMarketplacePropertyId===id),"status="+m.status,"review="+m.proofStatus,"reviewer="+(m.reviewedBy===u.uid),"website="+j.websiteStatus,"property="+(j.propertyId==="smart_"+id),"market="+(j.marketplacePropertyId===id),"original="+!!j.sourceVideoUrl,"consent="+!!j.autoPublishConsent,"FB="+j.channels.facebook.status,"IG="+j.channels.instagram.status].join(" · ");info.append(content);root.prepend(info);
+ }).catch(()=>{});
 },()=>root.textContent="Sign in through Owner Dashboard.").catch(()=>root.textContent="Unable to connect. Please reload.");
 </script></html>
