@@ -84,14 +84,15 @@ function actions(box,entry,job,task){
 export function mountPostManager(root,db){
  const section=node("section"),output=node("div");output.setAttribute("role","status");root.append(output,section);
  return onSnapshot(collection(db,"socialPublishing"),snap=>{
-  section.replaceChildren(node("h3","Manage social posts"),node("p","Channel delivery uses verified post IDs. Repost is available after confirmed deletion. Older manual posts use platform steps."));
+  section.replaceChildren(node("h3","Manage social posts · Reels"),node("p","Channel delivery uses verified post IDs. Repost is available after confirmed deletion. Older manual posts use platform steps."));
   section.append(link("Check connections & automatic posting","/smart-matching.html#owner-publishing"));let count=0;
   for(const s of snap.docs){
    const d=s.data();
-   if(s.id==="vJZ3zmYeZTU1uXV3kufY"&&!d.sourceVideoUrl&&!d.autoPublishConsent){
+   if(s.id==="vJZ3zmYeZTU1uXV3kufY"){
     const filmCard=node("article","","oc-card");
     filmCard.append(node("h3","Vatika Road · 45s buyer reel"),link("Preview approved film",filmURL));
-    bulk(filmCard,s.id,d,output,true);section.append(filmCard);
+    if(d.sourceVideoUrl||d.autoPublishConsent)filmCard.append(node("p","An existing media job needs review."));
+    else bulk(filmCard,s.id,d,output,true);section.append(filmCard);
    }
    for(const item of records(s.id,d)){
     count++;

@@ -1,4 +1,4 @@
-import {mountPostManager} from "./post-manager.js";
+import {mountPostManager} from "./post-manager.js?v=film45";
 import {collection,query,where,orderBy,limit,onSnapshot} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
 import {openOwnerRecordBrowser} from "./owner-record-browser.js?v=1";
 function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}

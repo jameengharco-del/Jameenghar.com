@@ -9,7 +9,7 @@ import {mountOwnerActivity,watchOwnerActivity} from "./owner-activity-panel.js?v
 import {mountSellerBuyerActivity} from "./seller-buyer-activity.js?v=2";
 import {createWorkspace} from "./workspace-shell.js?v=construction-1";
 import {mountSellerOwnerOperations} from "./seller-owner-operations.js?v=4";
-import {mountOwnerControlCenter} from "./owner-control-center.js?v=posts1";
+import {mountOwnerControlCenter} from "./owner-control-center.js?v=film45";
 import {mountNotificationDiagnostics} from "./notification-diagnostics.js?v=1";
 import {mountLaunchReadiness} from "./owner-launch-readiness.js?v=2";
 let stopOffice,officeVersion=0;
