@@ -569,9 +569,12 @@ async function publishFilm(request,env,body){
   if(!doc.updateTime||!filmEligible(id,job,decodeFirestoreMap(p.fields),decodeFirestoreMap(m.fields),uid))return json({status:"listing_changed"},409);
   if(action==="publish"?receipt?.postId||!(receipt?.status==="not_selected"||(platform!=="youtube"&&receipt?.status==="published_manually"&&job.metaCrosspostId==="122120396193559616")):!postId||receipt?.postId!==postId||receipt?.status!=="deleted"||receipt?.film!==BUYER_FILM)return json({status:"receipt_changed"},409);
   stage="media";
-  const file=await fetch(BUYER_FILM,{redirect:"error"});
+  const file=await fetch(BUYER_FILM,{redirect:"manual"});
+  stage="file_"+file.status;
   if(!file.ok||!file.headers.get("content-type")?.startsWith("video/"))throw Error();
+  stage="digest";
   const digest=await crypto.subtle.digest("SHA-256",await file.arrayBuffer());
+  stage="content";
   if(Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,"0")).join("")!=="dbd8dac947155e254583eb7345f3bb9bf9c763462e38673cca9e46e47ff3b1ac")throw Error();
   stage="connection";
   const ready=platform==="youtube"?await verifyYouTubeReadiness(env):await(await verifyMetaInstagramReadiness(request.clone(),env)).json();

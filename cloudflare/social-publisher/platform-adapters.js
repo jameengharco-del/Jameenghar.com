@@ -40,7 +40,7 @@ function responseJson(response, label) {
 }
 
 async function readBoundedVideo(videoUrl, fetchFn) {
-  const response = await fetchFn(assertMediaUrl(videoUrl), { method: "GET", redirect: "error" });
+  const response = await fetchFn(assertMediaUrl(videoUrl), { method: "GET", redirect: "manual" });
   if (!response.ok || !response.body) throw new Error("Rendered video could not be fetched.");
   const type = (response.headers.get("content-type") || "").split(";")[0].toLowerCase();
   const length = Number(response.headers.get("content-length"));
