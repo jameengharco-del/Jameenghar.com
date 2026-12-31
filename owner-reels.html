@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reels · JameenGhar Owner</title>
+<style>body{margin:0;background:#f6f5ef;color:#153b42;font:16px/1.55 system-ui}main{max-width:850px;margin:auto;padding:30px 18px}article,[role=status]:not(:empty){border:1px solid #d4dbd5;background:white;border-radius:18px;padding:22px;margin:18px 0}h3{margin:0}a{color:#155845}.oc-action{display:inline-block;padding:10px 14px;background:#143c46;color:white;border:none;border-radius:10px;font:600 14px system-ui;margin:5px;text-decoration:none;cursor:pointer}button:disabled{opacity:.55}video{width:min(100%,260px);display:block;border-radius:12px;margin:14px 0}summary{cursor:pointer}</style>
+<main><a href="/admin.html#publishing">← Owner Dashboard</a><h1>JameenGhar · Reels</h1><div id="root">Checking owner access…</div></main>
+<script type="module">
+import {connectFirebase} from './khata-firebase.js';
+import {getFirestore} from 'https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js';
+import {mountPostManager} from './post-manager.js?v=film45';
+let stop;const root=document.getElementById("root");
+connectFirebase(u=>{
+ stop?.();root.replaceChildren();
+ if(!u){root.textContent="Sign in through Owner Dashboard.";return}
+ stop=mountPostManager(root,getFirestore());
+},()=>root.textContent="Sign in through Owner Dashboard.").catch(()=>root.textContent="Unable to connect. Please reload.");
+</script></html>
